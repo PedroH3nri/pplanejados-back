@@ -1,0 +1,25 @@
+# Segredos
+.env
+.env.*
+!.env.example
+secrets/
+nginx/certs/
+*.pem
+*.key
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+
+# Ferramentas
+graphify-out/
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,69 @@
+# Segurança: segredos, SAST, dependências e configuração. Falha bloqueia merge.
+name: Security
+
+on:
+  pull_request:
+    branches: [pre-develop, develop, main]
+  push:
+    branches: [pre-develop, develop, main]
+  schedule:
+    - cron: "0 9 * * 1" # segunda, 06h de Brasília
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Segredos (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  semgrep:
+    name: SAST (semgrep)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: >-
+          uvx semgrep==1.187.0 scan --error --metrics off
+          --config p/default --config p/secrets --config p/python
+
+  trivy:
+    name: Vulnerabilidades e misconfig (trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+
+  deps:
+    name: SAST Python e dependências (bandit + pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv sync --frozen
+      - name: bandit
+        run: uv run bandit -r app -c pyproject.toml -ll
+      - name: pip-audit
+        run: |
+          uv export --frozen --no-hashes --format requirements-txt > /tmp/req.txt
+          uv run pip-audit -r /tmp/req.txt --strict

@@ -1,0 +1,29 @@
+# Dependabot: PRs semanais contra pre-develop, que seguem o fluxo normal até main.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    target-branch: pre-develop
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
+    labels: [dependencies]
+
+  - package-ecosystem: docker
+    directory: /
+    target-branch: pre-develop
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: pre-develop
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies]

@@ -1,0 +1,53 @@
+{
+  "env": {
+    "SUPERPOWERS_DISABLE_TELEMETRY": "1"
+  },
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": true
+  },
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./api.env)",
+      "Read(./secrets/**)",
+      "Read(./nginx/certs/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'command -v graphify >/dev/null 2>&1 || exit 0; exec graphify hook-guard search'",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'command -v graphify >/dev/null 2>&1 || exit 0; exec graphify hook-guard read'",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'command -v graphify >/dev/null 2>&1 || exit 0; exec graphify hook-guard compact'",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,53 @@
+# CI: obrigatório para entrar em develop e main.
+name: CI
+
+on:
+  pull_request:
+    branches: [pre-develop, develop, main]
+  push:
+    branches: [pre-develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  branch-flow:
+    name: Fluxo de branches
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validar origem do PR
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          # develop só recebe de pre-develop; main só recebe de develop (ou hotfix/*).
+          if [ "$BASE" = "develop" ] && [ "$HEAD" != "pre-develop" ]; then
+            echo "::error::develop só aceita PR vindo de pre-develop (veio de $HEAD)"; exit 1
+          fi
+          if [ "$BASE" = "main" ] && [ "$HEAD" != "develop" ] && [ "${HEAD#hotfix/}" = "$HEAD" ]; then
+            echo "::error::main só aceita PR vindo de develop ou hotfix/* (veio de $HEAD)"; exit 1
+          fi
+          echo "Fluxo ok: $HEAD -> $BASE"
+
+  backend:
+    name: Lint, docstrings e testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Lint e docstrings (ruff)
+        run: uv run ruff check .
+      - name: Formatação
+        run: uv run ruff format --check .
+      - name: Testes
+        run: uv run pytest -q
