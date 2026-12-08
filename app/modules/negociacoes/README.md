@@ -11,7 +11,7 @@ Oportunidades de venda no quadro de 6 etapas: Possível cliente, Medição, Proj
 
 ## Rotas (ação `negociar`: gerente e vendas)
 
-- `GET /negociacoes` (busca e filtro por vendedor), `GET /negociacoes/{id}`
+- `GET /negociacoes` (busca, filtro por vendedor e `vista`: `andamento`, `ganhas` ou `perdidas`; sem vista, abertas e encerradas dos últimos 30 dias; cada card traz `etapa_desde`), `GET /negociacoes/{id}`
 - `POST /negociacoes`: novo possível cliente, com cliente existente ou novo
 - `POST /negociacoes/configurador/ler` e `POST /negociacoes/configurador`: lê a mensagem colada do WhatsApp e cria cliente e negociação
 - `PATCH /negociacoes/{id}`, `POST /negociacoes/{id}/etapa`, `POST /negociacoes/{id}/interacoes`

@@ -140,6 +140,7 @@ class CartaoFunil(BaseModel):
     etiqueta: Literal["retorno_atrasado", "retorno_hoje"] | None
     motivo_perda: MotivoPerda | None
     atualizado_em: datetime
+    etapa_desde: datetime | None = None
 
 
 class NegociacaoDetalhe(CartaoFunil):

@@ -78,16 +78,14 @@ def visiveis(usuario: Usuario) -> Select[tuple[Negociacao]]:
 
 
 def funil(
-    sessao: Session, usuario: Usuario, busca: str | None, vendedor_id: uuid.UUID | None
+    sessao: Session,
+    usuario: Usuario,
+    busca: str | None,
+    vendedor_id: uuid.UUID | None,
+    vista: str | None = None,
 ) -> list[Negociacao]:
-    """Negociações do quadro; ganhas e perdidas só dos últimos 30 dias."""
-    corte = agora_utc() - timedelta(days=DIAS_ENCERRADAS_NO_FUNIL)
-    consulta = visiveis(usuario).where(
-        or_(
-            Negociacao.etapa.not_in((Etapa.GANHO, Etapa.PERDIDO)),
-            Negociacao.atualizado_em >= corte,
-        )
-    )
+    """Negociações do quadro, filtradas pela vista (andamento, ganhas ou perdidas)."""
+    consulta = visiveis(usuario).where(_condicao_vista(vista))
     if busca:
         por_cliente = select(Cliente.id).where(cliente_service.condicao_busca(busca))
         consulta = consulta.where(Negociacao.cliente_id.in_(por_cliente))
@@ -95,6 +93,19 @@ def funil(
         consulta = consulta.where(Negociacao.vendedor_id == vendedor_id)
     consulta = consulta.order_by(Negociacao.atualizado_em.desc()).limit(LIMITE_CARTOES)
     return list(sessao.scalars(consulta).unique())
+
+
+def _condicao_vista(vista: str | None):
+    """Etapas de cada vista; sem vista, abertas e encerradas nos últimos 30 dias."""
+    encerradas = (Etapa.GANHO, Etapa.PERDIDO)
+    if vista == "andamento":
+        return Negociacao.etapa.not_in(encerradas)
+    if vista == "ganhas":
+        return Negociacao.etapa == Etapa.GANHO
+    if vista == "perdidas":
+        return Negociacao.etapa == Etapa.PERDIDO
+    corte = agora_utc() - timedelta(days=DIAS_ENCERRADAS_NO_FUNIL)
+    return or_(Negociacao.etapa.not_in(encerradas), Negociacao.atualizado_em >= corte)
 
 
 def obter(sessao: Session, usuario: Usuario, negociacao_id: uuid.UUID) -> Negociacao:

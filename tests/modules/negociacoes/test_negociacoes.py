@@ -209,3 +209,20 @@ def test_ultimo_contato_conta_so_contato_registrado(client, auth):
         client.get("/clientes", headers=h).json()["itens"][0]["ultimo_contato"]
         == hoje().isoformat()
     )
+
+
+def test_vistas_do_funil_separam_andamento_ganhas_e_perdidas(client, auth):
+    h = auth("vendas")
+    aberta = _negociacao(client, h)
+    perdida = _negociacao(client, h, cliente_id=aberta["cliente_id"], cliente=None)
+    _mover(client, h, perdida, "perdido", motivo="preco")
+
+    def ids(vista):
+        return [c["id"] for c in client.get(f"/negociacoes?vista={vista}", headers=h).json()]
+
+    assert ids("andamento") == [aberta["id"]]
+    assert ids("perdidas") == [perdida["id"]]
+    assert ids("ganhas") == []
+    cartao = client.get("/negociacoes?vista=andamento", headers=h).json()[0]
+    assert cartao["etapa_desde"] is not None
+    assert client.get("/negociacoes?vista=todas", headers=h).status_code == 422
