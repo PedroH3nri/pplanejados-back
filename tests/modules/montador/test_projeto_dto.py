@@ -105,3 +105,31 @@ def test_chapa_encostada_dentro_entre_laterais_e_valida():
     base = {**CHAPA, "id": "e3", "orient": "horizontal", "L": 564, "x": 18}
     p = Projeto.model_validate(projeto(elementos=[lat_esq, lat_dir, base]))
     assert [e.orient for e in p.elementos] == ["lateral", "lateral", "horizontal"]
+
+
+@pytest.mark.parametrize(
+    "mudanca",
+    [
+        {"n": 1, "abertura": "correr"},
+        {"n": 5, "abertura": "correr"},
+        {"n": 1, "cfgPortas": [{"lado": "esquerda"}, {"lado": "direita"}]},
+        {"n": 1, "cfgPortas": [{"lado": "baixo"}]},
+        {"n": 1, "cfgPortas": [{"folha": "madeira"}]},
+    ],
+)
+def test_caixa_rejeita_portas_invalidas(mudanca):
+    """Correr só com 2 a 4 folhas; configuração não passa do número de portas nem inventa lado."""
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(elementos=[{**CAIXA, **mudanca}]))
+
+
+def test_gavetas_no_vao_exigem_frente_com_tamanho():
+    """Gavetas num vão precisam de frente com largura e altura."""
+    gav = {"id": "e9", "tipo": "gavetas", "L": 564, "A": 400, "P": 532, "G": 2}
+    Projeto.model_validate(
+        projeto(elementos=[{**gav, "fx0": -7, "fx1": 571, "fy0": -7, "fy1": 407}])
+    )
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(
+            projeto(elementos=[{**gav, "fx0": 10, "fx1": 10, "fy0": 0, "fy1": 400}])
+        )

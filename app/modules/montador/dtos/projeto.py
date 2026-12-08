@@ -41,7 +41,8 @@ class Painel(ElementoBase):
     tipo: Literal["painel"]
     orient: Literal["lateral", "horizontal", "vertical"]
     espessura: Espessura = Field(alias="e")
-    mat: Literal["mdf", "mdp", "compensado"] = "mdf"
+    mat: Literal["mdf", "mdp", "compensado", "hdf"] = "mdf"
+    papel: Literal["divisoria", "prateleira", "fundo", "porta"] | None = None
     raio: Literal[0] = 0
     cantos: Literal["todos", "frente", "cima"] = "todos"
     ripado: bool = False
@@ -71,11 +72,91 @@ class CaixaBase(ElementoBase):
         return self
 
 
-class Caixa(CaixaBase):
-    """Caixa em chapa; portas entram na fase 3."""
+class ConfigPorta(Contrato):
+    """Como uma porta abre: lado, dobradiças de caneco, folha e pistão do basculante."""
+
+    lado: Literal["esquerda", "direita", "cima"] | None = None
+    dobradicas: Annotated[int, Field(ge=0, le=8)] = Field(0, alias="dob")
+    tipo_dobradica: Literal["reta", "curva", "supercurva"] = Field("reta", alias="tipoDob")
+    angulo: Literal[110, 165] = 110
+    amortecedor: bool = Field(True, alias="amort")
+    folha: Literal["chapa", "vidro", "espelho"] = "chapa"
+    pistao: bool = True
+
+
+Modelo = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
+Trilho = Literal["telescopico", "oculto"]
+
+
+class Frentes(Contrato):
+    """Campos das frentes (portas e gavetas): material e modelo de puxador do catálogo."""
+
+    mat_portas: Literal["mdf", "mdp", "compensado"] = Field("mdf", alias="matPortas")
+    frente: Literal["lisa"] = "lisa"
+    puxador: Modelo | None = Field(None, alias="puxModelo")
+
+
+class Caixa(CaixaBase, Frentes):
+    """Caixa em chapa com portas de giro (dobradiças) ou de correr (2 a 4)."""
 
     tipo: Literal["caixa"]
-    portas: Literal[0] = Field(0, alias="n")
+    portas: Annotated[int, Field(ge=0, le=8)] = Field(0, alias="n")
+    abertura: Literal["giro", "correr"] = "giro"
+    config_portas: Annotated[list[ConfigPorta], Field(max_length=8)] = Field([], alias="cfgPortas")
+
+    @model_validator(mode="after")
+    def checar_portas(self) -> Self:
+        """Porta de correr vai de 2 a 4 folhas; a configuração não passa do número de portas."""
+        if self.abertura == "correr" and not 2 <= self.portas <= 4:
+            raise ValueError("porta de correr precisa de 2 a 4 folhas")
+        if len(self.config_portas) > max(self.portas, 0):
+            raise ValueError("há mais configurações de porta que portas")
+        return self
+
+
+class Porta(ElementoBase, Frentes):
+    """Porta de giro avulsa, colocada na frente de um vão de chapas."""
+
+    tipo: Literal["porta"]
+    profundidade: Medida | None = Field(None, alias="P")
+    espessura: Espessura = Field(18, alias="e")
+    portas: Literal[1] = Field(1, alias="n")
+    rodape: Literal[0] = Field(0, alias="R")
+    config_portas: Annotated[list[ConfigPorta], Field(max_length=1)] = Field([], alias="cfgPortas")
+
+
+class GavetasBase(Contrato):
+    """Gavetas no padrão de mercado: quantidade, trilho e material das frentes."""
+
+    gavetas: Annotated[int, Field(ge=1, le=8)] = Field(alias="G")
+    trilho: Trilho = "telescopico"
+    mat_frentes: Literal["mdf", "mdp", "compensado"] = Field("mdf", alias="matFrentes")
+    frente: Literal["lisa"] = "lisa"
+    puxador: Modelo | None = Field(None, alias="puxModelo")
+
+
+class Gaveteiro(CaixaBase, GavetasBase):
+    """Caixa com gavetas no lugar das portas."""
+
+    tipo: Literal["gaveteiro"]
+
+
+class Gavetas(ElementoBase, GavetasBase):
+    """Gavetas com trilhos dentro de um vão de chapas, sem caixa externa."""
+
+    tipo: Literal["gavetas"]
+    espessura: Espessura = Field(18, alias="e")
+    frente_x0: Posicao = Field(alias="fx0")
+    frente_x1: Posicao = Field(alias="fx1")
+    frente_y0: Posicao = Field(alias="fy0")
+    frente_y1: Posicao = Field(alias="fy1")
+
+    @model_validator(mode="after")
+    def checar_frente(self) -> Self:
+        """A frente sobreposta precisa ter largura e altura."""
+        if self.frente_x1 <= self.frente_x0 or self.frente_y1 <= self.frente_y0:
+            raise ValueError("frente das gavetas sem largura ou altura")
+        return self
 
 
 class Nicho(CaixaBase):
@@ -110,7 +191,9 @@ class Metalon(ElementoBase):
         return self
 
 
-Elemento = Annotated[Painel | Caixa | Nicho | Metalon, Field(discriminator="tipo")]
+Elemento = Annotated[
+    Painel | Caixa | Nicho | Metalon | Porta | Gaveteiro | Gavetas, Field(discriminator="tipo")
+]
 
 
 class Ambiente(Contrato):

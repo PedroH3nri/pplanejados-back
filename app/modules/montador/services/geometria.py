@@ -8,7 +8,23 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from math import ceil
 
-from app.modules.montador.dtos.projeto import Caixa, CaixaBase, Elemento, Metalon, Nicho, Painel
+from app.modules.montador.dtos.projeto import (
+    Caixa,
+    CaixaBase,
+    ConfigPorta,
+    Elemento,
+    Gavetas,
+    Gaveteiro,
+    Metalon,
+    Nicho,
+    Painel,
+    Porta,
+)
+
+TRILHOS_GAVETA = (250, 300, 350, 400, 450, 500, 550)
+SOBREPOSICAO_CORRER = 40
+FRESTA_PORTA = 3
+PERFIL_VIDRO = 22
 
 
 @dataclass(frozen=True)
@@ -47,6 +63,12 @@ def pecas_do_elemento(el: Elemento) -> list[Peca]:
         return _pecas_caixa(el)
     if isinstance(el, Metalon):
         return _pecas_metalon(el)
+    if isinstance(el, Porta):
+        return _pecas_porta(el)
+    if isinstance(el, Gaveteiro):
+        return _pecas_gaveteiro(el)
+    if isinstance(el, Gavetas):
+        return _pecas_gavetas(el)
     raise ValueError(f"tipo de elemento sem geometria: {el.tipo}")
 
 
@@ -81,6 +103,10 @@ def _dims_base(el: Elemento) -> tuple[float, float]:
         return el.espessura, el.profundidade
     if isinstance(el, Painel) and el.orient == "vertical":
         return el.largura, el.espessura
+    if isinstance(el, Porta):
+        return el.largura, el.espessura
+    if isinstance(el, Gavetas):
+        return el.largura, el.profundidade + 18
     return el.largura, el.profundidade
 
 
@@ -128,12 +154,29 @@ def _ripas(pc: _Pecas, el: Painel) -> None:
 
 
 def _pecas_caixa(el: CaixaBase) -> list[Peca]:
+    """Corpo da caixa e, na caixa com portas, as portas de giro ou de correr."""
+    pc = _Pecas()
+    _corpo_caixa(pc, el, el.divisorias, el.prateleiras)
+    if isinstance(el, Caixa) and el.portas > 0 and el.abertura == "correr":
+        _portas_correr(pc, el)
+    elif isinstance(el, Caixa) and el.portas > 0:
+        _portas_giro(
+            pc,
+            el.largura,
+            el.altura,
+            el.profundidade,
+            el.espessura,
+            el.rodape,
+            _configs(el.config_portas, el.portas),
+        )
+    return pc.lista
+
+
+def _corpo_caixa(pc: _Pecas, el: CaixaBase, d: int, n: int) -> None:
     """Laterais, base, tampo, divisórias, prateleiras (recuo 20), rodapé (recuo 50) e fundo."""
-    largura, alt, prof, e = el.largura, el.altura, el.profundidade, el.espessura
-    d, n, r = el.divisorias, el.prateleiras, el.rodape
+    largura, alt, prof, e, r = el.largura, el.altura, el.profundidade, el.espessura, el.rodape
     vaos = d + 1
     larg_vao = (largura - 2 * e - d * e) / vaos
-    pc = _Pecas()
     pc.add("lateral", 0, e, 0, alt, 0, prof)
     pc.add("lateral", largura - e, largura, 0, alt, 0, prof)
     pc.add("basetampo", e, largura - e, r, r + e, 0, prof)
@@ -151,7 +194,144 @@ def _pecas_caixa(el: CaixaBase) -> list[Peca]:
         pc.add("rodape", e, largura - e, 0, r, prof - 50 - e, prof - 50)
     if el.fundo:
         pc.add("fundo", 2, largura - 2, r + 2, alt - 2, -3, 0)
+
+
+def _configs(cfgs: list[ConfigPorta], n: int) -> list[ConfigPorta]:
+    """Configuração de cada porta; o lado padrão abre para fora a partir do meio."""
+    saida = []
+    for i in range(n):
+        c = cfgs[i] if i < len(cfgs) else ConfigPorta()
+        lado = c.lado or ("esquerda" if i < n / 2 else "direita")
+        saida.append(c.model_copy(update={"lado": lado}))
+    return saida
+
+
+def _portas_giro(
+    pc: _Pecas, largura: float, alt: float, prof: float, e: float, r: float, cfgs: list[ConfigPorta]
+) -> None:
+    """Portas sobrepostas (folga 2 mm, 3 mm entre elas), folha de vidro em perfil e dobradiças."""
+    n = len(cfgs)
+    wd = (largura - 4 - FRESTA_PORTA * (n - 1)) / n
+    py0, py1 = r + 2, alt - 2
+    for i, c in enumerate(cfgs):
+        x = 2 + i * (wd + FRESTA_PORTA)
+        if c.folha in ("vidro", "espelho"):
+            f = PERFIL_VIDRO
+            pc.add("porta", x + f, x + wd - f, py0 + f, py1 - f, prof + e / 2 - 2, prof + e / 2 + 2)
+            pc.add("perfil-porta", x, x + wd, py0, py1, prof, prof + e)
+        else:
+            pc.add("porta", x, x + wd, py0, py1, prof, prof + e)
+        for k in range(c.dobradicas):
+            pc.add("dobradica", *_dobradica(c, k, x, wd, py0, py1, prof, e))
+
+
+def _caixa_dobradica(ov: float) -> tuple[float, float, float, float, float, float]:
+    """Caixa da dobradiça de caneco 35 mm fechada, nas coordenadas da dobradiça."""
+    xs = (0, 9, 4, 13, 5, ov + 2, -ov + 30, -ov + 14, -ov + 16, -ov + 29, -ov + 5, -ov + 40)
+    return min(xs), max(xs), -26, 26, -60, 0
+
+
+def _dobradica(
+    c: ConfigPorta, k: int, x: float, wd: float, py0: float, py1: float, prof: float, e: float
+) -> tuple[float, float, float, float, float, float]:
+    """Caixa da k-ésima dobradiça da porta, distribuída a 100 mm das pontas (80 no basculante)."""
+    hx0, hx1, hy0, hy1, hz0, hz1 = _caixa_dobradica(e - 2)
+    dob, alt = c.dobradicas, py1 - py0
+    if c.lado == "cima":
+        xx = x + wd / 2 if dob == 1 else x + 80 + (wd - 160) * k / (dob - 1)
+        by = py1 - (e - 2)
+        return xx + hy0, xx + hy1, by - hx1, by - hx0, prof + hz0, prof + hz1
+    yy = py0 + alt / 2 if dob == 1 else py0 + 100 + (alt - 200) * k / (dob - 1)
+    if c.lado == "esquerda":
+        bx = x + e - 2
+        return bx + hx0, bx + hx1, yy + hy0, yy + hy1, prof + hz0, prof + hz1
+    bx = x + wd - (e - 2)
+    return bx - hx1, bx - hx0, yy + hy0, yy + hy1, prof + hz0, prof + hz1
+
+
+def _portas_correr(pc: _Pecas, el: Caixa) -> None:
+    """Trilhos de alumínio em cima e embaixo e folhas alternando trilho de trás e da frente."""
+    largura, alt, prof, e, r, n = (
+        el.largura,
+        el.altura,
+        el.profundidade,
+        el.espessura,
+        el.rodape,
+        el.portas,
+    )
+    ov = SOBREPOSICAO_CORRER
+    wd = (largura - 4 + (n - 1) * ov) / n
+    py0, py1, fundo_trilho = r + 14, alt - 24, 2 * e + 14
+    pc.add("trilho-correr", 0, largura, alt - 22, alt, prof, prof + fundo_trilho)
+    pc.add("trilho-correr", 0, largura, r, r + 12, prof, prof + fundo_trilho)
+    for i in range(n):
+        z0 = prof + 3 + (e + 5 if i % 2 == 1 else 0)
+        x = 2 + i * (wd - ov)
+        pc.add("porta", x, x + wd, py0, py1, z0, z0 + e)
+
+
+def _pecas_porta(el: Porta) -> list[Peca]:
+    """Porta avulsa: a mesma porta sobreposta de uma caixa, sem a caixa."""
+    pc = _Pecas()
+    _portas_giro(
+        pc, el.largura + 4, el.altura + 4, 0, el.espessura, 0, _configs(el.config_portas, 1)
+    )
+    return [_deslocar(p, -2, -2, 0) for p in pc.lista]
+
+
+def _deslocar(p: Peca, dx: float, dy: float, dz: float) -> Peca:
+    """Move a peça."""
+    return replace(
+        p, x0=p.x0 + dx, x1=p.x1 + dx, y0=p.y0 + dy, y1=p.y1 + dy, z0=p.z0 + dz, z1=p.z1 + dz
+    )
+
+
+def _pecas_gaveteiro(el: Gaveteiro) -> list[Peca]:
+    """Caixa sem divisórias nem prateleiras e as gavetas no padrão de mercado."""
+    pc = _Pecas()
+    _corpo_caixa(pc, el, 0, 0)
+    _gavetas(
+        pc, el.largura, el.altura, el.profundidade, el.espessura, el.rodape, el.gavetas, el.trilho
+    )
     return pc.lista
+
+
+def _gavetas(
+    pc: _Pecas, largura: float, alt: float, prof: float, e: float, r: float, g: int, trilho: str
+) -> None:
+    """Frentes com 3 mm entre si, caixa da gaveta em 15 mm e trilho a 37 mm da base da frente."""
+    hf = (alt - r - 4 - 3 * (g - 1)) / g
+    tl = max((t for t in TRILHOS_GAVETA if t <= prof - 10), default=0)
+    folga = 21 if trilho == "oculto" else 12.5
+    altura_caixa, t = max(60, hf - 40), 15
+    for k in range(g):
+        y0 = r + 2 + k * (hf + 3)
+        pc.add("frente", 2, largura - 2, y0, y0 + hf, prof, prof + e)
+        if tl <= 0:
+            continue
+        xb0, xb1, yb, z0 = e + folga, largura - e - folga, y0 + 12, prof - 2 - tl
+        y1, zf = yb + altura_caixa, prof - 2
+        pc.add("gav-lateral", xb0, xb0 + t, yb, y1, z0, zf)
+        pc.add("gav-lateral", xb1 - t, xb1, yb, y1, z0, zf)
+        pc.add("gav-traseira", xb0 + t, xb1 - t, yb, y1, z0, z0 + t)
+        pc.add("gav-traseira", xb0 + t, xb1 - t, yb, y1, zf - t, zf)
+        pc.add("gav-fundo", xb0 + t, xb1 - t, yb, yb + 6, z0 + t, zf - t)
+        if trilho == "oculto":
+            for x in (xb0 + 4, xb1 - 30):
+                pc.add("trilho", x, x + 26, yb - 10, yb, z0, zf)
+        else:
+            ty = y0 + 37
+            for a0, a1 in ((e, e + folga), (largura - e - folga, largura - e)):
+                pc.add("trilho", a0, a1, ty - 22.5, ty + 22.5, z0, zf)
+
+
+def _pecas_gavetas(el: Gavetas) -> list[Peca]:
+    """Gavetas num vão de chapas: as do gaveteiro sem a caixa, com a frente sobreposta ao vão."""
+    pc = _Pecas()
+    alt = el.frente_y1 - el.frente_y0 + 4
+    _gavetas(pc, el.largura + 36, alt, el.profundidade, 18, 0, el.gavetas, el.trilho)
+    pecas = [_deslocar(p, -18, el.frente_y0 - 2, 0) for p in pc.lista]
+    return [replace(p, x0=el.frente_x0, x1=el.frente_x1) if p.g == "frente" else p for p in pecas]
 
 
 def niveis_metalon(el: Metalon) -> tuple[list[float], float]:
