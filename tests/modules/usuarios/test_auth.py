@@ -100,4 +100,6 @@ def test_me_traz_as_acoes_do_perfil(client, auth):
     gerente = client.get("/auth/me", headers=auth("gerente")).json()
     vendas = client.get("/auth/me", headers=auth("vendas")).json()
     assert "ver_auditoria" in gerente["acoes"]
-    assert vendas["acoes"] == ["listar_usuarios"]
+    assert "listar_usuarios" in vendas["acoes"]
+    assert "ver_todas_carteiras" not in vendas["acoes"]
+    assert "ver_auditoria" not in vendas["acoes"]

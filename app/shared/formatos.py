@@ -13,3 +13,13 @@ def formatar_documento(documento: str | None) -> str | None:
     if len(d) == 11:
         return f"{d[:3]}.{d[3:6]}.{d[6:9]}-{d[9:]}"
     return f"{d[:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:]}"
+
+
+def mascarar_documento(documento: str | None) -> str | None:
+    """Esconde parte do CPF (***.482.***-07) ou do CNPJ (**.***.***/0001-90)."""
+    if not documento:
+        return None
+    d = documento
+    if len(d) == 11:
+        return f"***.{d[3:6]}.***-{d[9:]}"
+    return f"**.***.***/{d[8:12]}-{d[12:]}"
