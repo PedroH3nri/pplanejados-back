@@ -31,3 +31,8 @@ Na fase 7 (marcenaria, marmoraria e montagem):
   marmoraria e os passos do plano de montagem (gerado pelo back). Diferenças do protótipo: pistão contado
   pelas portas que abrem para cima (a geometria não desenha o pistão); montagem pula eletrodomésticos e
   tampos de pedra; a nota da cuba só aparece quando o tampo tem cuba.
+
+Na fase 9 (AR na obra):
+
+- `exportacao.json`: as malhas do modelo 3D da AR (uma por cor, caixas em metros, chão em y = 0 e móvel
+  centrado), geradas pelo back. Eletrodomésticos, recortes, LED e peças ocultas ficam fora.

@@ -4,6 +4,7 @@ import io
 import json
 import struct
 import zipfile
+from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine
@@ -108,3 +109,22 @@ def test_modelo_ar_do_retrato_e_foto_da_obra(sessao):
         obra.salvar_foto_obra(sessao, "vendas", "ana", foto.model_copy(update={"item": 9}))
     with pytest.raises(obra.SemPermissaoError):
         obra.modelo_ar(sessao, "cliente", r.id, "glb")
+
+
+CASOS = json.loads((Path(__file__).parent / "casos" / "exportacao.json").read_text())
+
+
+@pytest.mark.parametrize("caso", CASOS, ids=[c["nome"] for c in CASOS])
+def test_malhas_iguais_ao_caso_compartilhado(caso):
+    """As mesmas malhas no back e no front (o front confere o mesmo arquivo)."""
+    p = (
+        exemplos()[caso["exemplo"]]
+        if "exemplo" in caso
+        else Projeto.model_validate(caso["projeto"])
+    )
+    saida = [
+        {"nome": m.nome, "cor": [round(v, 6) for v in m.cor],
+         "caixas": [[round(v, 6) for v in c] for c in m.caixas]}
+        for m in malhas(p)
+    ]  # fmt: skip
+    assert saida == caso["saida"]
