@@ -3,13 +3,16 @@
 from typing import Literal
 
 Papel = Literal["gerente", "marceneiro", "vendas"]
-Acao = Literal["usar_montador", "editar_cadastros", "editar_custos", "ver_custos"]
+Acao = Literal[
+    "usar_montador", "editar_cadastros", "editar_custos", "ver_custos", "salvar_orcamento"
+]
 
 _MATRIZ: dict[Acao, frozenset[Papel]] = {
     "usar_montador": frozenset({"gerente", "marceneiro", "vendas"}),
     "editar_cadastros": frozenset({"gerente", "marceneiro"}),
     "editar_custos": frozenset({"gerente"}),
     "ver_custos": frozenset({"gerente", "marceneiro"}),
+    "salvar_orcamento": frozenset({"gerente", "vendas"}),
 }
 
 
