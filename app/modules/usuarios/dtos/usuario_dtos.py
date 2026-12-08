@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     EmailStr,
@@ -17,7 +18,18 @@ from app.shared.campos import Telefone
 from app.shared.permissoes import acoes_do_perfil
 
 Nome = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=120)]
-Senha = Annotated[str, StringConstraints(min_length=10, max_length=128)]
+
+
+def _letras_e_numeros(senha: str) -> str:
+    """Exige pelo menos uma letra e um número na senha."""
+    if not any(c.isalpha() for c in senha) or not any(c.isdigit() for c in senha):
+        raise ValueError("A senha precisa ter letras e números.")
+    return senha
+
+
+Senha = Annotated[
+    str, StringConstraints(min_length=10, max_length=128), AfterValidator(_letras_e_numeros)
+]
 NomePerfil = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
 
 
@@ -39,6 +51,7 @@ class UsuarioSaida(BaseModel):
     perfil: Perfil
     ativo: bool
     tem_foto: bool = False
+    deve_trocar_senha: bool = False
 
     @computed_field
     @property

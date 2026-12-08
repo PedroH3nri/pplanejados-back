@@ -1,6 +1,6 @@
 import enum
 
-from sqlalchemy import Enum, String
+from sqlalchemy import Enum, String, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.banco import Base
@@ -26,6 +26,7 @@ class Usuario(Entidade, Base):
     perfil: Mapped[Perfil] = mapped_column(
         Enum(Perfil, native_enum=False, length=20, values_callable=lambda e: [p.value for p in e])
     )
+    deve_trocar_senha: Mapped[bool] = mapped_column(default=False, server_default=false())
     versao_token: Mapped[int] = mapped_column(default=0, server_default="0")
     telefone: Mapped[str | None] = mapped_column(String(11))
     foto: Mapped[str | None] = mapped_column(String(80))

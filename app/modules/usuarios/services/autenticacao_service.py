@@ -17,6 +17,20 @@ class CredenciaisInvalidas(Exception):
 class MuitasTentativas(Exception):
     """Login bloqueado temporariamente por excesso de erros."""
 
+    def __init__(self, segundos: int) -> None:
+        """Guarda quantos segundos faltam para liberar."""
+        super().__init__(segundos)
+        self.segundos = segundos
+
+
+class SenhaErrada(CredenciaisInvalidas):
+    """Credenciais erradas no login, com as tentativas que ainda restam."""
+
+    def __init__(self, restantes: int) -> None:
+        """Guarda quantas tentativas faltam antes de travar."""
+        super().__init__(restantes)
+        self.restantes = restantes
+
 
 class SessaoInvalida(Exception):
     """Token ausente, vencido ou revogado."""
@@ -26,11 +40,11 @@ def autenticar(sessao: Session, email: str, senha: str, ip: str) -> Usuario:
     """Confere e-mail e senha respeitando o limite de tentativas."""
     chave = f"{email.lower()}|{ip}"
     if limite_login.bloqueado(chave):
-        raise MuitasTentativas
+        raise MuitasTentativas(limite_login.segundos_para_liberar(chave))
     usuario = sessao.scalar(select(Usuario).where(Usuario.email == email.lower()))
     if not senha_confere(senha, usuario.senha_hash if usuario else None) or not usuario.ativo:
         limite_login.registrar_falha(chave)
-        raise CredenciaisInvalidas
+        raise SenhaErrada(limite_login.restantes(chave))
     limite_login.limpar(chave)
     return usuario
 
@@ -101,6 +115,7 @@ def trocar_senha(
     if not senha_confere(atual, usuario.senha_hash):
         raise CredenciaisInvalidas
     usuario.senha_hash = gerar_hash_senha(nova)
+    usuario.deve_trocar_senha = False
     encerrar_outras(sessao, usuario, atual_id)
 
 

@@ -39,6 +39,7 @@ def preparar(
         email=email,
         perfil=dados.perfil,
         senha_hash=gerar_hash_senha(dados.senha_inicial),
+        deve_trocar_senha=autor is not None,
         criado_por=autor.id if autor else None,
     )
     sessao.add(usuario)
@@ -85,6 +86,7 @@ def redefinir_senha(
     if usuario is None:
         raise UsuarioNaoEncontrado
     usuario.senha_hash = gerar_hash_senha(nova_senha)
+    usuario.deve_trocar_senha = True
     derrubar_todas(sessao, usuario)
     registrar(sessao, autor, "usuario", usuario.id, "redefinir_senha", None, None, ip)
     sessao.commit()
