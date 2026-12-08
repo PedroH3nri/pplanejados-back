@@ -13,3 +13,13 @@ Na fase 5 entraram mais dois arquivos, com a mesma regra de cópia:
 - `linhas.json`: entrada da linha de cozinha e os elementos, móveis e texturas esperados, gerados pelo
   protótipo. Uma correção: no protótipo o balcão com rodapé ficava abaixo do chão; aqui ele começa no chão.
 - `conexoes.json`: projetos pequenos e dois exemplos, com a conferência esperada (gerada pelo back).
+
+Na fase 6 (produção e preço) entraram mais dois, com a mesma regra de cópia:
+
+- `corte.json`: listas de peças e o estoque de exemplo, com o plano de corte esperado (chapas, posições,
+  aproveitamento e sobras), gerado pelo protótipo.
+- `calculo.json`: projetos pequenos e dois exemplos com lista de corte, plano, ferragens, custo e preço
+  (gerado pelo back). Diferenças do protótipo corrigidas: ripas, miolo e fundo do metalon entram no corte;
+  a saia de pedra soma 40 mm × comprimento (no protótipo a conta saía em mm × m); caixa sem portas não
+  conta porta nas horas; puxador por metro em gavetas usa a largura; vidro do metalon e prateleira de vidro
+  8 mm entram no custo; linhas iguais (o mesmo puxador em vários elementos) viram uma linha só.

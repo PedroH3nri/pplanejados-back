@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from app.modules.montador.dtos.conexoes import Conexao, Conferencia, Correcao
 from app.modules.montador.dtos.projeto import Ambiente, Aparelho, Elemento, Movel, Painel, Projeto
+from app.modules.montador.services.aparelhos import arred
 from app.modules.montador.services.geometria import Peca, pecas_no_ambiente, recortes_tampo
 
 AMBIENTE_PADRAO = Ambiente(L=3000, P=2200, A=2700)
@@ -57,7 +58,7 @@ _SEM_TIPO = re.compile(r" \((?:" + "|".join(n.lower() for n in NOME_TIPO.values(
 
 def mm(v: float) -> str:
     """Milímetros arredondados com ponto no milhar (1.000)."""
-    return f"{int(round(v)):,}".replace(",", ".")
+    return f"{arred(v):,}".replace(",", ".")
 
 
 def _envolver(pecas: list[Peca]) -> Caixa | None:
@@ -192,7 +193,7 @@ def _par(amb: _Ambiente, a: Elemento, b: Elemento) -> list[Conexao]:
     out = []
     for p, cp, q, cq in ((a, ca, b, cb), (b, cb, a, ca)):
         if abs(cp.y1 - cq.y0) <= 2 and ox > 2 and oz > 2:
-            sobra = round(cq.z1 - cp.z1)
+            sobra = arred(cq.z1 - cp.z1)
             fim = f"; sobra {sobra} mm na frente (pingadeira)." if sobra > 0 else "."
             detalhe = (
                 f"{amb.nome_el(q)} apoiada sobre {amb.nome_el(p)}. "
@@ -239,7 +240,7 @@ def _logo_abaixo(amb: _Ambiente, up: Elemento, u: Caixa) -> Elemento | None:
 
 def _vao(amb: _Ambiente, up: Elemento, u: Caixa, baixo: Elemento) -> list[Conexao]:
     """Confere o vão de um suspenso sobre o elemento de baixo."""
-    vao, mid, ids = round(u.y0 - amb.caixa[baixo.id].y1), amb.movel_de(up), [baixo.id, up.id]
+    vao, mid, ids = arred(u.y0 - amb.caixa[baixo.id].y1), amb.movel_de(up), [baixo.id, up.id]
     if _ap(baixo, "geladeira"):
         return [_sobre_geladeira(amb, up, vao, mid, ids)]
     if isinstance(baixo, Aparelho) and baixo.ap != "fogao":
@@ -275,7 +276,7 @@ def _vao(amb: _Ambiente, up: Elemento, u: Caixa, baixo: Elemento) -> list[Conexa
             if sobre_cooktop
             else f"O mínimo deste projeto é {mm(minimo)} mm."
         )
-        falta = round(minimo - vao)
+        falta = arred(minimo - vao)
         correcao = Correcao(texto=f"Subir o aéreo {falta} mm", movel=mid, dy=falta)
         return [
             Conexao(
@@ -398,7 +399,7 @@ def _corredor(amb: _Ambiente, c: Caixa) -> int | None:
         if min(b.x1, c.x1) - max(b.x0, c.x0) <= 2:
             continue
         distancias.append(c.z0 - b.z1 if b.z1 <= c.z0 + 1 else b.z0 - c.z1)
-    return round(min(distancias)) if distancias else None
+    return arred(min(distancias)) if distancias else None
 
 
 def _na_parede(amb: _Ambiente, m: Movel, c: Caixa, ids: list[str], nome: str) -> Conexao:
