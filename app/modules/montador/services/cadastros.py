@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.modules.montador.dtos.catalogo import ModeloPuxador, Textura
 from app.modules.montador.models.catalogo import MontadorModeloPuxador, MontadorTextura
 from app.modules.montador.services.catalogo import PUXADORES_PADRAO, TEXTURAS_PADRAO
-from app.modules.montador.services.permissoes import pode
+from app.shared.permissoes import pode
 
 _MEDIDAS_PUXADOR = (
     "comprimento",

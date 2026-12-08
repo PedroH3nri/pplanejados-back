@@ -6,7 +6,7 @@ from app.core.banco import Base
 from app.modules.montador.dtos.catalogo import ModeloPuxador
 from app.modules.montador.services import cadastros
 from app.modules.montador.services.catalogo import PUXADORES_PADRAO, TEXTURAS_PADRAO
-from app.modules.montador.services.permissoes import pode
+from app.shared.permissoes import pode
 
 
 @pytest.fixture

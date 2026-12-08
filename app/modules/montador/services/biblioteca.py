@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.modules.montador.dtos.orcamento import MovelSalvo, PedidoMovelSalvo
 from app.modules.montador.dtos.projeto import Projeto
 from app.modules.montador.models.orcamento import MontadorMovelSalvo
-from app.modules.montador.services.permissoes import pode
+from app.shared.permissoes import pode
 
 LIMITE_LISTA = 200
 

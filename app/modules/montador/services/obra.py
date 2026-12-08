@@ -10,7 +10,7 @@ from app.modules.montador.models.orcamento import MontadorFotoObra, MontadorRetr
 from app.modules.montador.services.catalogo import TEXTURAS_PADRAO
 from app.modules.montador.services.exportacao import glb, malhas, usdz
 from app.modules.montador.services.orcamento import RetratoNaoEncontradoError
-from app.modules.montador.services.permissoes import pode
+from app.shared.permissoes import pode
 
 FORMATOS = {"glb": ("model/gltf-binary", glb), "usdz": ("model/vnd.usdz+zip", usdz)}
 

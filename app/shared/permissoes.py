@@ -20,6 +20,11 @@ class Acao(enum.StrEnum):
     EDITAR_CLIENTES = "editar_clientes"
     NEGOCIAR = "negociar"
     VER_TODAS_CARTEIRAS = "ver_todas_carteiras"
+    USAR_MONTADOR = "usar_montador"
+    EDITAR_CADASTROS = "editar_cadastros"
+    VER_CUSTOS = "ver_custos"
+    EDITAR_CUSTOS = "editar_custos"
+    SALVAR_ORCAMENTO = "salvar_orcamento"
 
 
 MATRIZ: dict[Acao, frozenset[Perfil]] = {
@@ -33,12 +38,17 @@ MATRIZ: dict[Acao, frozenset[Perfil]] = {
     Acao.EDITAR_CLIENTES: frozenset({G, V}),
     Acao.NEGOCIAR: frozenset({G, V}),
     Acao.VER_TODAS_CARTEIRAS: frozenset({G}),
+    Acao.USAR_MONTADOR: frozenset({G, M, V}),
+    Acao.EDITAR_CADASTROS: frozenset({G, M}),
+    Acao.VER_CUSTOS: frozenset({G, M}),
+    Acao.EDITAR_CUSTOS: frozenset({G}),
+    Acao.SALVAR_ORCAMENTO: frozenset({G, V}),
 }
 
 
 def pode(perfil: Perfil | str, acao: Acao) -> bool:
-    """Diz se o perfil pode fazer a ação; perfil desconhecido nunca pode."""
-    return perfil in MATRIZ[acao]
+    """Diz se o perfil pode fazer a ação; perfil ou ação desconhecidos nunca podem."""
+    return perfil in MATRIZ.get(acao, frozenset())
 
 
 def acoes_do_perfil(perfil: Perfil) -> list[str]:

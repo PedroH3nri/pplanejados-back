@@ -22,8 +22,8 @@ from app.modules.montador.models.orcamento import MontadorRetrato
 from app.modules.montador.services.calculo import calcular
 from app.modules.montador.services.catalogo import TEXTURAS_PADRAO
 from app.modules.montador.services.custo import GRUPOS
-from app.modules.montador.services.permissoes import pode
 from app.modules.montador.services.producao import fmt
+from app.shared.permissoes import pode
 
 
 class SemPermissaoError(PermissionError):
