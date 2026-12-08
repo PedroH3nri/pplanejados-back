@@ -26,13 +26,18 @@ def login(
     """Confere as credenciais, devolve o token de acesso e grava o refresh em cookie httpOnly."""
     try:
         usuario = servico.autenticar(sessao, dados.email, dados.senha, ip_cliente(request) or "")
-    except servico.MuitasTentativas:
+    except servico.MuitasTentativas as trava:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
             "Muitas tentativas. Tente de novo em alguns minutos.",
+            headers={"Retry-After": str(trava.segundos)},
         ) from None
-    except servico.CredenciaisInvalidas:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "E-mail ou senha incorretos.") from None
+    except servico.SenhaErrada as erro:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "E-mail ou senha incorretos.",
+            headers={"X-Tentativas-Restantes": str(erro.restantes)},
+        ) from None
     aberta = servico.abrir_sessao(sessao, usuario, request.headers.get("user-agent"))
     return _sessao_aberta(usuario, aberta.id, response)
 
