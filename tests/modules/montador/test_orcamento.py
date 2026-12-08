@@ -87,7 +87,7 @@ def test_so_vendas_e_gerente_salvam_no_orcamento(sessao, papel):
         {"nome": "<script>"},
         {"nome": ""},
         {"quantidade": 0},
-        {"ambiente": "Garagem"},
+        {"ambiente": "<b>Cozinha</b>"},
         {"foto": "data:image/svg+xml;base64,PHN2Zz4="},
         {"foto": "javascript:alert(1)"},
     ],

@@ -1,8 +1,19 @@
 """Retratos congelados do orçamento e a biblioteca de móveis salvos."""
 
+import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, Integer, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    JSON,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.banco import Base
@@ -19,7 +30,11 @@ class MontadorRetrato(Base):
     item: Mapped[int] = mapped_column(Integer)
     versao: Mapped[int] = mapped_column(Integer)
     nome: Mapped[str] = mapped_column(String(80))
-    ambiente: Mapped[str] = mapped_column(String(20))
+    ambiente: Mapped[str] = mapped_column(String(80))
+    comodo_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("comodo_orcamento.id"), index=True, nullable=True
+    )
+    removido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     quantidade: Mapped[int] = mapped_column(Integer)
     medidas: Mapped[str] = mapped_column(String(60))
     pedido: Mapped[dict] = mapped_column(JSON)

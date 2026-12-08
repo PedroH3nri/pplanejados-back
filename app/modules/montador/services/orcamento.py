@@ -4,6 +4,8 @@ O retrato guarda o pedido e o cálculo do dia em que foi salvo. Nada aqui altera
 gravado: editar o móvel cria a versão seguinte e recalcular só mostra a diferença.
 """
 
+import uuid
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -66,6 +68,7 @@ def salvar_no_orcamento(
     pedido: PedidoRetrato,
     puxadores: dict[str, ModeloPuxador] | None = None,
     texturas: tuple[Textura, ...] = TEXTURAS_PADRAO,
+    comodo_id: uuid.UUID | None = None,
 ) -> Retrato:
     """Congela o móvel no orçamento como item novo ou como a versão seguinte do item."""
     if not pode(papel, "salvar_orcamento"):
@@ -79,6 +82,7 @@ def salvar_no_orcamento(
         versao=versao,
         nome=pedido.nome,
         ambiente=pedido.ambiente,
+        comodo_id=comodo_id,
         quantidade=pedido.quantidade,
         medidas=medidas_totais(pedido.projeto),
         pedido=_pedido_calculo(pedido).model_dump(mode="json", by_alias=True),

@@ -1,0 +1,197 @@
+"""Móveis do montador no orçamento: salvar por cômodo, versões, recalcular e tirar do rascunho.
+
+O retrato de cada versão é do montador (imutável). Aqui ficam as regras do orçamento: só o
+rascunho muda, o cômodo tem que ser do orçamento e o item continua no orçamento em que nasceu.
+"""
+
+import uuid
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.modules.auditoria.services.auditoria_service import registrar
+from app.modules.montador.dtos.calculo import ParametrosCusto, PedidoCalculo
+from app.modules.montador.dtos.orcamento import (
+    Diferenca,
+    FotoObra,
+    PedidoFotoObra,
+    PedidoRetrato,
+    Retrato,
+)
+from app.modules.montador.models.orcamento import MontadorRetrato
+from app.modules.montador.services import obra
+from app.modules.montador.services import orcamento as retratos
+from app.modules.orcamentos.dtos.movel_dtos import MovelEntrada
+from app.modules.orcamentos.models import Orcamento
+from app.modules.orcamentos.services import orcamento_service as orcamentos
+from app.modules.usuarios.models import Usuario
+from app.shared.entidade import agora_utc
+from app.shared.permissoes import Acao, pode
+
+MARGEM_MINIMA = 25
+
+
+class ItemNaoEncontrado(Exception):
+    """Item (ou versão) que não existe neste orçamento ou já saiu dele."""
+
+
+def salvar(
+    sessao: Session,
+    usuario: Usuario,
+    orcamento_id: uuid.UUID,
+    comodo_id: uuid.UUID,
+    entrada: MovelEntrada,
+    ip: str | None,
+) -> Retrato:
+    """Congela o móvel no cômodo do rascunho, como item novo ou versão seguinte."""
+    orcamento = orcamentos.rascunho(sessao, usuario, orcamento_id)
+    comodo = orcamentos.comodo_do(orcamento, comodo_id)
+    if entrada.item is not None:
+        _ultima(sessao, orcamento, entrada.item)
+    estoque, parametros = _custos_permitidos(usuario, entrada)
+    pedido = PedidoRetrato(
+        projeto=entrada.projeto,
+        estoque=estoque,
+        usarEstoque=bool(estoque) and entrada.usar_estoque,
+        parametros=parametros,
+        orcamento=orcamento.codigo,
+        item=entrada.item,
+        nome=entrada.nome,
+        ambiente=orcamentos.nome_do_comodo(comodo)[:80],
+        quantidade=entrada.quantidade,
+        foto=entrada.foto,
+    )
+    retrato = retratos.salvar_no_orcamento(
+        sessao, usuario.perfil, usuario.nome[:80], pedido, comodo_id=comodo.id
+    )
+    acao = "nova_versao" if entrada.item else "criar"
+    depois = {"orcamento": orcamento.codigo, "item": retrato.item, "versao": retrato.versao}
+    registrar(sessao, usuario, "movel_orcamento", None, acao, None, depois, ip)
+    orcamentos.tocar(orcamento)
+    sessao.commit()
+    return retrato
+
+
+def listar(sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID) -> list[Retrato]:
+    """Última versão de cada item ainda no orçamento, na ordem dos itens."""
+    orcamento = orcamentos.obter(sessao, usuario, orcamento_id)
+    ultima = (
+        select(MontadorRetrato.item, func.max(MontadorRetrato.versao).label("versao"))
+        .where(MontadorRetrato.orcamento == orcamento.codigo)
+        .group_by(MontadorRetrato.item)
+        .subquery()
+    )
+    linhas = sessao.scalars(
+        select(MontadorRetrato)
+        .join(
+            ultima,
+            (MontadorRetrato.item == ultima.c.item) & (MontadorRetrato.versao == ultima.c.versao),
+        )
+        .where(MontadorRetrato.orcamento == orcamento.codigo, MontadorRetrato.removido_em.is_(None))
+        .order_by(MontadorRetrato.item)
+    )
+    return [retratos.retrato(r) for r in linhas]
+
+
+def versoes(sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID, item: int) -> list[Retrato]:
+    """Todas as versões do item, da primeira à última."""
+    orcamento = orcamentos.obter(sessao, usuario, orcamento_id)
+    _ultima(sessao, orcamento, item)
+    return retratos.versoes(sessao, orcamento.codigo, item)
+
+
+def versao(
+    sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID, retrato_id: int
+) -> MontadorRetrato:
+    """Versão do item deste orçamento (para reabrir o projeto no montador)."""
+    orcamento = orcamentos.obter(sessao, usuario, orcamento_id)
+    linha = sessao.get(MontadorRetrato, retrato_id)
+    if linha is None or linha.orcamento != orcamento.codigo or linha.removido_em is not None:
+        raise ItemNaoEncontrado
+    return linha
+
+
+def projeto_de(linha: MontadorRetrato) -> PedidoCalculo:
+    """Pedido congelado da versão (projeto, estoque e parâmetros)."""
+    return PedidoCalculo.model_validate(linha.pedido)
+
+
+def recalcular(
+    sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID, retrato_id: int
+) -> Diferenca:
+    """Diferença de preço da versão com os preços de hoje; nada é gravado."""
+    linha = versao(sessao, usuario, orcamento_id, retrato_id)
+    return retratos.recalcular(sessao, usuario.perfil, linha.id)
+
+
+def remover(
+    sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID, item: int, ip: str | None
+) -> None:
+    """Tira o item do rascunho (todas as versões ficam guardadas, marcadas como removidas)."""
+    orcamento = orcamentos.rascunho(sessao, usuario, orcamento_id)
+    _ultima(sessao, orcamento, item)
+    agora = agora_utc()
+    for linha in sessao.scalars(
+        select(MontadorRetrato).where(
+            MontadorRetrato.orcamento == orcamento.codigo, MontadorRetrato.item == item
+        )
+    ):
+        linha.removido_em = agora
+    depois = {"orcamento": orcamento.codigo, "item": item}
+    registrar(sessao, usuario, "movel_orcamento", None, "remover", None, depois, ip)
+    orcamentos.tocar(orcamento)
+    sessao.commit()
+
+
+def guardar_foto_obra(
+    sessao: Session,
+    usuario: Usuario,
+    orcamento_id: uuid.UUID,
+    item: int,
+    foto: str,
+    legenda: str,
+    ip: str | None,
+) -> FotoObra:
+    """Guarda a foto da obra (tirada pela AR) no item; vale em qualquer situação do orçamento."""
+    orcamento = orcamentos.obter(sessao, usuario, orcamento_id)
+    _ultima(sessao, orcamento, item)
+    pedido = PedidoFotoObra(orcamento=orcamento.codigo, item=item, foto=foto, legenda=legenda)
+    salva = obra.salvar_foto_obra(sessao, usuario.perfil, usuario.nome[:80], pedido)
+    depois = {"orcamento": orcamento.codigo, "item": item}
+    registrar(sessao, usuario, "foto_obra", None, "criar", None, depois, ip)
+    sessao.commit()
+    return salva
+
+
+def fotos_obra(
+    sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID, item: int
+) -> list[FotoObra]:
+    """Fotos da obra do item, da mais antiga à mais nova."""
+    orcamento = orcamentos.obter(sessao, usuario, orcamento_id)
+    _ultima(sessao, orcamento, item)
+    return obra.fotos_obra(sessao, usuario.perfil, orcamento.codigo, item)
+
+
+def _custos_permitidos(usuario: Usuario, entrada: MovelEntrada) -> tuple[list, ParametrosCusto]:
+    """Estoque e parâmetros de custo que valem no preço; só quem edita custos muda os padrões.
+
+    A margem mínima é sempre a da empresa, e indicação só entra na proposta. Sem isso, quem não
+    vê custos poderia baixar o custo ou a margem mínima pelo pedido e fugir da aprovação.
+    """
+    if not pode(usuario.perfil, Acao.EDITAR_CUSTOS):
+        return [], ParametrosCusto(fita=entrada.parametros.fita)
+    ajustes = {"minima": MARGEM_MINIMA, "indicacao": 0}
+    return list(entrada.estoque), entrada.parametros.model_copy(update=ajustes)
+
+
+def _ultima(sessao: Session, orcamento: Orcamento, item: int) -> MontadorRetrato:
+    """Última versão do item no orçamento; erro se não existe ou já foi removido."""
+    linha = sessao.scalar(
+        select(MontadorRetrato)
+        .where(MontadorRetrato.orcamento == orcamento.codigo, MontadorRetrato.item == item)
+        .order_by(MontadorRetrato.versao.desc())
+        .limit(1)
+    )
+    if linha is None or linha.removido_em is not None:
+        raise ItemNaoEncontrado
+    return linha

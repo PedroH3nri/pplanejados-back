@@ -1,7 +1,7 @@
 """Contratos do orçamento e da biblioteca: retrato congelado, diferença de preço e móvel salvo."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import Field
 
@@ -24,7 +24,7 @@ class PedidoRetrato(PedidoCalculo):
     orcamento: CodigoOrcamento
     item: Annotated[int, Field(ge=1)] | None = None
     nome: Nome
-    ambiente: Literal["Cozinha", "Banheiro", "Quarto", "Sala", "Lavanderia"] = "Cozinha"
+    ambiente: Nome = "Cozinha"
     quantidade: Annotated[int, Field(ge=1, le=50)] = 1
     foto: Foto | None = None
 
