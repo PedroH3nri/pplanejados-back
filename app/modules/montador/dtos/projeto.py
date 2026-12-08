@@ -11,6 +11,7 @@ POSICAO_MAXIMA = 50_000
 Identificador = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
 Medida = Annotated[float, Field(gt=0, le=MEDIDA_MAXIMA)]
 Posicao = Annotated[float, Field(ge=-POSICAO_MAXIMA, le=POSICAO_MAXIMA)]
+Altura = Annotated[float, Field(ge=0, le=POSICAO_MAXIMA)]
 Espessura = Annotated[float, Field(gt=0, le=100)]
 
 
@@ -29,7 +30,7 @@ class ElementoBase(Contrato):
     altura: Medida = Field(alias="A")
     profundidade: Medida = Field(alias="P")
     x: Posicao = 0
-    y: Posicao = 0
+    y: Altura = 0
     z: Posicao = 0
     rot: Literal[0, 90, 180, 270] = 0
 

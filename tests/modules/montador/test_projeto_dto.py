@@ -67,3 +67,29 @@ def test_limite_de_elementos():
     muitos = [{**CAIXA, "id": f"e{i}"} for i in range(2001)]
     with pytest.raises(ValidationError):
         Projeto.model_validate(projeto(elementos=muitos))
+
+
+CHAPA = {"id": "e2", "tipo": "painel", "L": 600, "A": 700, "P": 350, "e": 18, "x": 0, "y": 0, "z": 0}
+
+
+@pytest.mark.parametrize("orient", ["lateral", "horizontal", "vertical"])
+def test_chapa_aceita_as_tres_posicoes_do_montador(orient):
+    """Chapa lateral, deitada e de frente são aceitas como o front grava."""
+    p = Projeto.model_validate(projeto(elementos=[CAIXA, {**CHAPA, "orient": orient}]))
+    assert p.elementos[1].orient == orient
+
+
+@pytest.mark.parametrize("mudanca", [{"orient": "frente"}, {"orient": "lateral", "e": 0}, {"orient": "lateral", "y": -1}])
+def test_chapa_rejeita_posicao_ou_medida_invalida(mudanca):
+    """Chapa com posição desconhecida, espessura zero ou abaixo do chão é recusada."""
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(elementos=[CAIXA, {**CHAPA, **mudanca}]))
+
+
+def test_chapa_encostada_dentro_entre_laterais_e_valida():
+    """Resultado de "Encostar em > dentro, na base": base deitada entre duas laterais."""
+    lat_esq = {**CHAPA, "id": "e1", "orient": "lateral"}
+    lat_dir = {**CHAPA, "id": "e2", "orient": "lateral", "x": 582}
+    base = {**CHAPA, "id": "e3", "orient": "horizontal", "L": 564, "x": 18}
+    p = Projeto.model_validate(projeto(elementos=[lat_esq, lat_dir, base]))
+    assert [e.orient for e in p.elementos] == ["lateral", "lateral", "horizontal"]
