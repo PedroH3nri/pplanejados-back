@@ -1,7 +1,7 @@
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
@@ -37,9 +37,10 @@ def funil(
     sessao: SessaoBanco,
     busca: Annotated[str | None, Query(max_length=100)] = None,
     vendedor_id: uuid.UUID | None = None,
+    vista: Literal["andamento", "ganhas", "perdidas"] | None = None,
 ) -> list[CartaoFunil]:
     """Cards do quadro de negociação."""
-    negociacoes = servico.funil(sessao, usuario, busca, vendedor_id)
+    negociacoes = servico.funil(sessao, usuario, busca, vendedor_id, vista)
     retornos = servico.proximos_retornos(sessao, [n.id for n in negociacoes])
     return [CartaoFunil(**_cartao(n, retornos.get(n.id))) for n in negociacoes]
 
@@ -134,6 +135,7 @@ def _cartao(n: Negociacao, retorno) -> dict:
         "etiqueta": servico.etiqueta(n, retorno),
         "motivo_perda": n.motivo_perda,
         "atualizado_em": n.atualizado_em,
+        "etapa_desde": n.etapa_desde,
     }
 
 
