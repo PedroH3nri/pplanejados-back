@@ -6,6 +6,7 @@ from app.modules.auditoria.controllers.auditoria_controller import router as aud
 from app.modules.clientes.controllers.cliente_controller import router as clientes
 from app.modules.equipe.controllers.equipe_controller import router as equipe
 from app.modules.negociacoes.controllers.negociacao_controller import router as negociacoes
+from app.modules.orcamentos.controllers.orcamento_controller import router as orcamentos
 from app.modules.usuarios.controllers.auth_controller import router as auth
 from app.modules.usuarios.controllers.perfil_controller import router as perfil
 from app.modules.usuarios.controllers.usuario_controller import router as usuarios
@@ -30,7 +31,7 @@ def create_app() -> FastAPI:
         """Informa se a API está no ar."""
         return {"status": "ok"}
 
-    for router in (auth, perfil, usuarios, equipe, auditoria, clientes, negociacoes):
+    for router in (auth, perfil, usuarios, equipe, auditoria, clientes, negociacoes, orcamentos):
         app.include_router(router)
     return app
 

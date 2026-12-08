@@ -1,0 +1,327 @@
+"""Contrato do projeto do montador: ambiente, móveis e elementos, no formato salvo em JSONB."""
+
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+VERSAO_ESQUEMA = 1
+MEDIDA_MAXIMA = 20_000
+POSICAO_MAXIMA = 50_000
+
+Identificador = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
+Medida = Annotated[float, Field(gt=0, le=MEDIDA_MAXIMA)]
+Posicao = Annotated[float, Field(ge=-POSICAO_MAXIMA, le=POSICAO_MAXIMA)]
+Altura = Annotated[float, Field(ge=0, le=POSICAO_MAXIMA)]
+Espessura = Annotated[float, Field(gt=0, le=100)]
+Raio = Literal[0, 50, 100, 150]
+
+
+class Contrato(BaseModel):
+    """Base dos DTOs do montador: rejeita campo desconhecido e aceita os nomes do protótipo."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True, frozen=True)
+
+
+class ElementoBase(Contrato):
+    """Campos comuns a todo elemento: identificação, móvel, medidas, posição e giro."""
+
+    id: Identificador
+    movel: Identificador | None = None
+    largura: Medida = Field(alias="L")
+    altura: Medida = Field(alias="A")
+    profundidade: Medida = Field(alias="P")
+    x: Posicao = 0
+    y: Altura = 0
+    z: Posicao = 0
+    rot: Literal[0, 90, 180, 270] = 0
+
+
+class Painel(ElementoBase):
+    """Chapa avulsa (lateral, deitada ou de frente), lisa ou ripada."""
+
+    tipo: Literal["painel"]
+    orient: Literal["lateral", "horizontal", "vertical"]
+    espessura: Espessura = Field(alias="e")
+    mat: Literal["mdf", "mdp", "compensado", "hdf", "pedra"] = "mdf"
+    papel: Literal["divisoria", "prateleira", "fundo", "porta"] | None = None
+    raio: Raio = 0
+    cantos: Literal["todos", "frente", "cima"] = "todos"
+    ripado: bool = False
+    ripa_largura: Annotated[float, Field(gt=0, le=300)] = Field(40, alias="ripaL")
+    ripa_vao: Annotated[float, Field(ge=0, le=300)] = Field(20, alias="ripaV")
+    ripa_profundidade: Annotated[float, Field(gt=0, le=100)] = Field(25, alias="ripaP")
+    pedra: Identificador | None = None
+    borda: Literal["reta", "boleada", "saia"] = "reta"
+    rodabanca: Literal[0, 70, 100] = 0
+    cooktop: Literal[0, 4, 5] = 0
+    cooktop_x: Posicao | None = Field(None, alias="cooktopX")
+    cooktop_z: Posicao | None = Field(None, alias="cooktopZ")
+    cuba: Literal["nenhum", "simples", "dupla"] = "nenhum"
+    cuba_x: Posicao | None = Field(None, alias="cubaX")
+    cuba_z: Posicao | None = Field(None, alias="cubaZ")
+
+    @model_validator(mode="after")
+    def checar_pedra(self) -> Self:
+        """Pedra só no tampo deitado, com a pedra escolhida; recortes só em tampo deitado."""
+        if self.mat == "pedra" and (self.orient != "horizontal" or not self.pedra):
+            raise ValueError("pedra só em tampo deitado e com a pedra escolhida")
+        if (self.cooktop or self.cuba != "nenhum") and self.orient != "horizontal":
+            raise ValueError("recorte de cooktop ou cuba só em tampo deitado")
+        return self
+
+
+class CaixaBase(ElementoBase):
+    """Corpo em chapa com laterais, base, tampo, divisórias, prateleiras, rodapé e fundo."""
+
+    espessura: Espessura = Field(alias="e")
+    divisorias: Annotated[int, Field(ge=0, le=10)] = Field(0, alias="D")
+    prateleiras: Annotated[int, Field(ge=0, le=20)] = Field(0, alias="N")
+    rodape: Annotated[float, Field(ge=0, le=300)] = Field(0, alias="R")
+    fundo: bool = True
+    raio: Raio = 0
+    led: Literal["nenhum", "prateleiras", "laterais", "embaixo"] | None = None
+    led_cor: Literal["quente", "neutra"] = Field("quente", alias="ledCor")
+    led_acionamento: Literal["interruptor", "sensor", "toque"] = Field(
+        "interruptor", alias="ledAcion"
+    )
+    mat_caixa: Literal["mdf", "mdp", "compensado"] = Field("mdf", alias="matCaixa")
+
+    @model_validator(mode="after")
+    def checar_minimo_fisico(self) -> Self:
+        """Exige espaço para as chapas: largura e altura maiores que as espessuras somadas."""
+        if self.largura <= (2 + self.divisorias) * self.espessura:
+            raise ValueError("largura menor que as laterais e divisórias somadas")
+        if self.altura <= self.rodape + (2 + self.prateleiras) * self.espessura:
+            raise ValueError("altura menor que base, tampo, prateleiras e rodapé somados")
+        return self
+
+
+class ConfigPorta(Contrato):
+    """Como uma porta abre: lado, dobradiças de caneco, folha e pistão do basculante."""
+
+    lado: Literal["esquerda", "direita", "cima"] | None = None
+    dobradicas: Annotated[int, Field(ge=0, le=8)] = Field(0, alias="dob")
+    tipo_dobradica: Literal["reta", "curva", "supercurva"] = Field("reta", alias="tipoDob")
+    angulo: Literal[110, 165] = 110
+    amortecedor: bool = Field(True, alias="amort")
+    folha: Literal["chapa", "vidro", "espelho"] = "chapa"
+    pistao: bool = True
+
+
+Modelo = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
+Trilho = Literal["telescopico", "oculto"]
+
+
+class Acabamento(Contrato):
+    """Frente lisa ou com moldura shaker (fresada ou de 4 réguas com miolo) e o puxador."""
+
+    frente: Literal["lisa", "shaker"] = "lisa"
+    moldura_largura: Literal[50, 65, 80] = Field(65, alias="molLarg")
+    moldura_rebaixo: Literal[3, 4, 6] = Field(4, alias="molProf")
+    moldura_perfil: Literal["reto", "chanfrado", "boleado"] = Field("reto", alias="molPerfil")
+    miolo: Literal["chapa", "palhinha", "vidro", "perfurado"] = Field("chapa", alias="molMiolo")
+    furo: Annotated[float, Field(ge=3, le=10)] | None = Field(None, alias="furoD")
+    passo_furo: Annotated[float, Field(ge=5, le=30)] | None = Field(None, alias="furoPasso")
+    puxador: Modelo | None = Field(None, alias="puxModelo")
+
+
+class Frentes(Acabamento):
+    """Campos das portas: material e acabamento."""
+
+    mat_portas: Literal["mdf", "mdp", "compensado"] = Field("mdf", alias="matPortas")
+
+
+class Caixa(CaixaBase, Frentes):
+    """Caixa em chapa com portas de giro (dobradiças) ou de correr (2 a 4)."""
+
+    tipo: Literal["caixa"]
+    portas: Annotated[int, Field(ge=0, le=8)] = Field(0, alias="n")
+    abertura: Literal["giro", "correr"] = "giro"
+    config_portas: Annotated[list[ConfigPorta], Field(max_length=8)] = Field([], alias="cfgPortas")
+
+    @model_validator(mode="after")
+    def checar_portas(self) -> Self:
+        """Porta de correr vai de 2 a 4 folhas; a configuração não passa do número de portas."""
+        if self.abertura == "correr" and not 2 <= self.portas <= 4:
+            raise ValueError("porta de correr precisa de 2 a 4 folhas")
+        if len(self.config_portas) > max(self.portas, 0):
+            raise ValueError("há mais configurações de porta que portas")
+        return self
+
+
+class Porta(ElementoBase, Frentes):
+    """Porta de giro avulsa, colocada na frente de um vão de chapas."""
+
+    tipo: Literal["porta"]
+    profundidade: Medida | None = Field(None, alias="P")
+    espessura: Espessura = Field(18, alias="e")
+    portas: Literal[1] = Field(1, alias="n")
+    rodape: Literal[0] = Field(0, alias="R")
+    config_portas: Annotated[list[ConfigPorta], Field(max_length=1)] = Field([], alias="cfgPortas")
+
+
+class GavetasBase(Acabamento):
+    """Gavetas no padrão de mercado: quantidade, trilho e material das frentes."""
+
+    gavetas: Annotated[int, Field(ge=1, le=8)] = Field(alias="G")
+    trilho: Trilho = "telescopico"
+    mat_frentes: Literal["mdf", "mdp", "compensado"] = Field("mdf", alias="matFrentes")
+
+
+class Gaveteiro(CaixaBase, GavetasBase):
+    """Caixa com gavetas no lugar das portas."""
+
+    tipo: Literal["gaveteiro"]
+
+
+class Gavetas(ElementoBase, GavetasBase):
+    """Gavetas com trilhos dentro de um vão de chapas, sem caixa externa."""
+
+    tipo: Literal["gavetas"]
+    espessura: Espessura = Field(18, alias="e")
+    frente_x0: Posicao = Field(alias="fx0")
+    frente_x1: Posicao = Field(alias="fx1")
+    frente_y0: Posicao = Field(alias="fy0")
+    frente_y1: Posicao = Field(alias="fy1")
+
+    @model_validator(mode="after")
+    def checar_frente(self) -> Self:
+        """A frente sobreposta precisa ter largura e altura."""
+        if self.frente_x1 <= self.frente_x0 or self.frente_y1 <= self.frente_y0:
+            raise ValueError("frente das gavetas sem largura ou altura")
+        return self
+
+
+class Nicho(CaixaBase):
+    """Caixa aberta, sem portas e sem rodapé por padrão."""
+
+    tipo: Literal["nicho"]
+    portas: Literal[0] = Field(0, alias="n")
+    nicho_escuro: bool = Field(False, alias="nichoEscuro")
+
+
+class Metalon(ElementoBase):
+    """Estrutura em tubo de metalon de piso ou suspensa no teto, com prateleiras e portas."""
+
+    tipo: Literal["metalon"]
+    espessura: Espessura = Field(alias="e")
+    prateleiras: Annotated[int, Field(ge=0, le=20)] = Field(0, alias="N")
+    tubo: Annotated[float, Field(ge=15, le=60)] = 30
+    mat_prat: Literal["mdf", "vidro"] = Field("mdf", alias="matPrat")
+    suspenso: bool = False
+    prats: Annotated[int, Field(ge=1, le=10)] = 3
+    vao_prat: Annotated[float, Field(gt=0, le=2000)] = Field(350, alias="vaoPrat")
+    fundo_met: bool = Field(False, alias="fundoMet")
+    portas_met: Annotated[int, Field(ge=0, le=4)] = Field(0, alias="portasMet")
+    folha_met: Literal["vidro", "chapa"] = Field("vidro", alias="folhaMet")
+    pendurado: bool = False
+
+    @model_validator(mode="after")
+    def checar_minimo_fisico(self) -> Self:
+        """Exige que os tubos caibam na largura, na altura e na profundidade."""
+        if min(self.largura, self.profundidade) <= 2 * self.tubo:
+            raise ValueError("largura ou profundidade menor que dois tubos")
+        if self.altura <= 100 + self.tubo + self.espessura:
+            raise ValueError("altura menor que o primeiro nível da estrutura")
+        return self
+
+
+ModeloAparelho = Literal[
+    "geladeira",
+    "fogao",
+    "forno",
+    "micro",
+    "coifa",
+    "lavalouca",
+    "coifailha",
+    "banqueta",
+    "pendente",
+    "vinhos",
+    "barra",
+    "tv",
+    "sofa",
+    "parede",
+    "tapete",
+]
+
+
+class Aparelho(ElementoBase):
+    """Eletrodoméstico ou objeto da casa: só volume de referência, fora do corte e do preço."""
+
+    tipo: Literal["aparelho"]
+    ap: ModeloAparelho
+    escuro: bool = False
+    chamine: bool = False
+    domo: bool = False
+    colunas: Annotated[int, Field(ge=1, le=20)] = Field(5, alias="cols")
+    linhas: Annotated[int, Field(ge=1, le=20)] = Field(3, alias="rows")
+    divisoria: Annotated[float, Field(ge=0, le=60)] | None = Field(None, alias="div")
+    vazias: Annotated[list[Annotated[int, Field(ge=0, le=400)]], Field(max_length=400)] = []
+    chaise: Literal["nenhuma", "esquerda", "direita"] = "nenhuma"
+    prof_assento: Annotated[float, Field(gt=0, le=3000)] | None = Field(None, alias="profAss")
+    chaise_largura: Annotated[float, Field(gt=0, le=5000)] | None = Field(None, alias="chaiseL")
+    couro: bool = False
+    rev: Literal["tijolo", "cimento"] = "tijolo"
+
+
+class Pes(ElementoBase):
+    """Quatro pés palito nos cantos, por baixo de um balcão."""
+
+    tipo: Literal["pes"]
+    diam: Annotated[float, Field(gt=0, le=150)] = 30
+
+
+Elemento = Annotated[
+    Painel | Caixa | Nicho | Metalon | Porta | Gaveteiro | Gavetas | Aparelho | Pes,
+    Field(discriminator="tipo"),
+]
+
+
+class Ambiente(Contrato):
+    """Paredes medidas na obra e vãos mínimos do projeto."""
+
+    largura: Medida = Field(alias="L")
+    profundidade: Medida = Field(alias="P")
+    pe_direito: Medida = Field(alias="A")
+    vao_min: Annotated[float, Field(ge=0, le=2000)] = Field(600, alias="vaoMin")
+    vao_cook: Annotated[float, Field(ge=0, le=2000)] = Field(650, alias="vaoCook")
+
+
+class Movel(Contrato):
+    """Móvel do ambiente; solto marca ilha, peça presa no teto ou objeto no chão."""
+
+    id: Identificador
+    nome: Annotated[str, Field(min_length=1, max_length=80)]
+    solto: Literal["ilha", "teto", "chao"] | None = None
+
+
+class TexturaDaPeca(Contrato):
+    """Textura escolhida para uma peça."""
+
+    tex: Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
+
+
+ChavePeca = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}/[a-z][a-z0-9-]{0,39}$")]
+
+
+class Projeto(Contrato):
+    """Projeto inteiro do montador, como fica guardado e versionado."""
+
+    versao_esquema: Literal[1] = VERSAO_ESQUEMA
+    nome: Annotated[str, Field(min_length=1, max_length=120)]
+    ambiente: Ambiente | None = Field(None, alias="amb")
+    moveis: Annotated[list[Movel], Field(max_length=100)] = []
+    elementos: Annotated[list[Elemento], Field(max_length=2000)]
+    ov: Annotated[dict[ChavePeca, TexturaDaPeca], Field(max_length=20_000)] = {}
+    ocultas: Annotated[dict[ChavePeca, bool], Field(max_length=20_000)] = {}
+
+    @model_validator(mode="after")
+    def checar_referencias(self) -> Self:
+        """Garante ids de elementos únicos e móveis citados existentes."""
+        ids = [el.id for el in self.elementos]
+        if len(ids) != len(set(ids)):
+            raise ValueError("há elementos com o mesmo id")
+        moveis = {m.id for m in self.moveis}
+        if moveis and any(el.movel and el.movel not in moveis for el in self.elementos):
+            raise ValueError("elemento aponta para um móvel que não existe")
+        return self
