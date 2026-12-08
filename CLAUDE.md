@@ -29,7 +29,7 @@ Estas regras valem para qualquer pessoa ou agente que escreva código aqui. Na d
 
 ## Regra 2: organização por módulo
 
-Tudo é organizado **pelo nome do módulo de negócio** (`clientes`, `orcamentos`, `negociacoes`, `pedidos`, `obras`, `avaliacoes`, `portfolio`...), com as subpastas dentro dele. Módulo novo é pasta nova com a mesma estrutura, no back e nos fronts com o mesmo nome.
+Tudo é organizado **pelo nome do módulo de negócio** (`clientes`, `orcamentos`, `negociacoes`, `vendas`, `montagens`, `avaliacoes`, `portfolio`...), com as subpastas dentro dele. Módulo novo é pasta nova com a mesma estrutura, no back e nos fronts com o mesmo nome.
 
 ### Estrutura MDSC deste repositório
 

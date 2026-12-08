@@ -2,6 +2,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
+from app.modules.auditoria.controllers.auditoria_controller import router as auditoria
+from app.modules.equipe.controllers.equipe_controller import router as equipe
+from app.modules.usuarios.controllers.auth_controller import router as auth
+from app.modules.usuarios.controllers.perfil_controller import router as perfil
+from app.modules.usuarios.controllers.usuario_controller import router as usuarios
 
 
 def create_app() -> FastAPI:
@@ -22,6 +27,8 @@ def create_app() -> FastAPI:
         """Informa se a API está no ar."""
         return {"status": "ok"}
 
+    for router in (auth, perfil, usuarios, equipe, auditoria):
+        app.include_router(router)
     return app
 
 
