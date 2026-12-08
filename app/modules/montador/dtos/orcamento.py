@@ -104,3 +104,24 @@ class MovelSalvo(Contrato):
     elementos: int
     autor: str
     criado_em: datetime
+
+
+class PedidoFotoObra(Contrato):
+    """Foto tirada na obra (pela AR ou do móvel instalado) para o item do orçamento."""
+
+    orcamento: CodigoOrcamento
+    item: Annotated[int, Field(ge=1)]
+    foto: Foto
+    legenda: Annotated[str, Field(max_length=120, pattern=r"^[^<>\x00-\x1f]*$")] = ""
+
+
+class FotoObra(Contrato):
+    """Foto da obra guardada no item do orçamento."""
+
+    id: int
+    orcamento: str
+    item: int
+    legenda: str
+    foto: str
+    autor: str
+    criado_em: datetime

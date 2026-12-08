@@ -45,3 +45,17 @@ class MontadorMovelSalvo(Base):
     foto: Mapped[str | None] = mapped_column(Text, nullable=True)
     autor: Mapped[str] = mapped_column(String(80))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MontadorFotoObra(Base):
+    """Foto da obra com o móvel (AR ou instalado), guardada no item do orçamento. Sem IA."""
+
+    __tablename__ = "montador_foto_obra"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    orcamento: Mapped[str] = mapped_column(String(20), index=True)
+    item: Mapped[int] = mapped_column(Integer)
+    legenda: Mapped[str] = mapped_column(String(120), default="")
+    foto: Mapped[str] = mapped_column(Text)
+    autor: Mapped[str] = mapped_column(String(80))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
