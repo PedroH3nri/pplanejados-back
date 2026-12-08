@@ -1,0 +1,38 @@
+# Casos de teste do montador
+
+`geometria.json` é a referência de geometria do montador: cada caso traz um elemento no formato do
+projeto e as peças esperadas (caixas em mm, já giradas). Os valores foram gerados a partir do
+protótipo aprovado do montador.
+
+O mesmo arquivo é usado pelo `pplanejados-front-app` (`src/modules/montador/nucleo/casos/`). O back é a
+origem: ao mudar um caso aqui, copie o arquivo para o front no mesmo par de PRs. Por enquanto a
+igualdade das cópias é conferida na revisão; um job de CI que compara as duas está na issue da fase 1.
+
+Na fase 5 entraram mais dois arquivos, com a mesma regra de cópia:
+
+- `linhas.json`: entrada da linha de cozinha e os elementos, móveis e texturas esperados, gerados pelo
+  protótipo. Uma correção: no protótipo o balcão com rodapé ficava abaixo do chão; aqui ele começa no chão.
+- `conexoes.json`: projetos pequenos e dois exemplos, com a conferência esperada (gerada pelo back).
+
+Na fase 6 (produção e preço) entraram mais dois, com a mesma regra de cópia:
+
+- `corte.json`: listas de peças e o estoque de exemplo, com o plano de corte esperado (chapas, posições,
+  aproveitamento e sobras), gerado pelo protótipo.
+- `calculo.json`: projetos pequenos e dois exemplos com lista de corte, plano, ferragens, custo e preço
+  (gerado pelo back). Diferenças do protótipo corrigidas: ripas, miolo e fundo do metalon entram no corte;
+  a saia de pedra soma 40 mm × comprimento (no protótipo a conta saía em mm × m); caixa sem portas não
+  conta porta nas horas; puxador por metro em gavetas usa a largura; vidro do metalon e prateleira de vidro
+  8 mm entram no custo; linhas iguais (o mesmo puxador em vários elementos) viram uma linha só.
+
+Na fase 7 (marcenaria, marmoraria e montagem):
+
+- `producao.json`: projetos construídos e dois exemplos com a ordem de produção (etapas e horas), as
+  etiquetas das peças (código, medidas, material, chapa de origem, fita e usinagem), os pedidos da
+  marmoraria e os passos do plano de montagem (gerado pelo back). Diferenças do protótipo: pistão contado
+  pelas portas que abrem para cima (a geometria não desenha o pistão); montagem pula eletrodomésticos e
+  tampos de pedra; a nota da cuba só aparece quando o tampo tem cuba.
+
+Na fase 9 (AR na obra):
+
+- `exportacao.json`: as malhas do modelo 3D da AR (uma por cor, caixas em metros, chão em y = 0 e móvel
+  centrado), geradas pelo back. Eletrodomésticos, recortes, LED e peças ocultas ficam fora.
