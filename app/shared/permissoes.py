@@ -16,6 +16,11 @@ class Acao(enum.StrEnum):
     LISTAR_USUARIOS = "listar_usuarios"
     REDEFINIR_SENHA = "redefinir_senha"
     VER_AUDITORIA = "ver_auditoria"
+    VER_CLIENTES = "ver_clientes"
+    EDITAR_CLIENTES = "editar_clientes"
+    VER_DOCUMENTO_CLIENTE = "ver_documento_cliente"
+    NEGOCIAR = "negociar"
+    VER_TODAS_CARTEIRAS = "ver_todas_carteiras"
 
 
 MATRIZ: dict[Acao, frozenset[Perfil]] = {
@@ -25,6 +30,11 @@ MATRIZ: dict[Acao, frozenset[Perfil]] = {
     Acao.LISTAR_USUARIOS: frozenset({G, M, V}),
     Acao.REDEFINIR_SENHA: frozenset({G}),
     Acao.VER_AUDITORIA: frozenset({G}),
+    Acao.VER_CLIENTES: frozenset({G, V}),
+    Acao.EDITAR_CLIENTES: frozenset({G, V}),
+    Acao.VER_DOCUMENTO_CLIENTE: frozenset({G, V}),
+    Acao.NEGOCIAR: frozenset({G, V}),
+    Acao.VER_TODAS_CARTEIRAS: frozenset({G}),
 }
 
 
