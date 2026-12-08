@@ -176,7 +176,10 @@ def situacoes(sessao: Session, clientes: list[Cliente]) -> dict[uuid.UUID, Situa
         sessao.execute(
             select(Negociacao.cliente_id, func.max(Interacao.criado_em))
             .join(Interacao, Interacao.negociacao_id == Negociacao.id)
-            .where(Negociacao.cliente_id.in_(ids), Interacao.tipo != TipoInteracao.ETAPA)
+            .where(
+                Negociacao.cliente_id.in_(ids),
+                Interacao.tipo.not_in((TipoInteracao.ETAPA, TipoInteracao.SISTEMA)),
+            )
             .group_by(Negociacao.cliente_id)
         ).all()
     )

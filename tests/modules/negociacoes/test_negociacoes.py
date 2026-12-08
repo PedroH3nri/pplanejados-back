@@ -196,3 +196,16 @@ def test_um_possivel_cliente_atravessa_o_funil(client, auth):
         n = _mover(client, h, n, etapa).json()
     assert n["etapa"] == "proposta_enviada"
     assert [i["tipo"] for i in n["interacoes"]] == ["etapa", "etapa", "etapa", "sistema"]
+
+
+def test_ultimo_contato_conta_so_contato_registrado(client, auth):
+    h = auth("vendas")
+    n = _negociacao(client, h)
+    _mover(client, h, n, "medicao")
+    assert client.get("/clientes", headers=h).json()["itens"][0]["ultimo_contato"] is None
+    contato = {"tipo": "visita", "nota": "Mediu a cozinha"}
+    client.post(f"/negociacoes/{n['id']}/interacoes", json=contato, headers=h)
+    assert (
+        client.get("/clientes", headers=h).json()["itens"][0]["ultimo_contato"]
+        == hoje().isoformat()
+    )
