@@ -1,10 +1,13 @@
+import enum
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated, Self
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, model_validator
 
 from app.modules.clientes.models import Origem, TipoPessoa
+from app.modules.negociacoes.models import Etapa
 from app.shared.campos import Cep, Telefone, Uf, texto
 from app.shared.documentos import cnpj_valido, cpf_valido, so_digitos
 
@@ -43,8 +46,23 @@ class EnderecoCriar(BaseModel):
     uf: Uf
 
 
+class EnderecoAtualizar(BaseModel):
+    """Alteração parcial de um endereço de obra."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    apelido: texto(60) | None = None
+    cep: Cep | None = None
+    logradouro: texto(200) | None = None
+    numero: texto(20) | None = None
+    complemento: texto(100) | None = None
+    bairro: texto(100) | None = None
+    cidade: texto(100) | None = None
+    uf: Uf | None = None
+
+
 class EnderecoSaida(BaseModel):
-    """Endereço de obra completo (só sai na consulta auditada)."""
+    """Endereço de obra completo."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -93,6 +111,16 @@ class ClienteAtualizar(BaseModel):
     email: EmailStr | None = None
     origem: Origem | None = None
     vendedor_id: uuid.UUID | None = None
+    consentimento_contato: bool | None = None
+
+
+class SituacaoCliente(enum.StrEnum):
+    """Filtro da lista pela situação comercial do cliente."""
+
+    SEM_NEGOCIACAO = "sem_negociacao"
+    EM_NEGOCIACAO = "em_negociacao"
+    VENDA_FECHADA = "venda_fechada"
+    NEGOCIACAO_PERDIDA = "negociacao_perdida"
 
 
 class PessoaResumo(BaseModel):
@@ -120,21 +148,27 @@ class ClienteResumo(BaseModel):
     atualizado_em: datetime
 
 
-class ClienteDetalhe(ClienteResumo):
-    """Ficha do cliente; CPF/CNPJ sai mascarado."""
+class NegociacaoDoCliente(BaseModel):
+    """Negociação resumida na ficha do cliente."""
 
-    documento_mascarado: str | None
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    ambientes: str
+    codigo_configurador: str | None
+    valor_estimado: Decimal | None
+    etapa: Etapa
+
+
+class ClienteDetalhe(ClienteResumo):
+    """Ficha do cliente, com documento, endereços e negociações."""
+
+    documento: str | None
     email: str | None
     consentimento_contato_em: datetime | None
     criado_em: datetime
-    enderecos: int
-
-
-class DadosPessoais(BaseModel):
-    """CPF/CNPJ e endereços completos; cada consulta fica na auditoria."""
-
-    documento: str | None
     enderecos: list[EnderecoSaida]
+    negociacoes: list[NegociacaoDoCliente]
 
 
 class EventoCliente(BaseModel):

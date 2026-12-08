@@ -11,13 +11,14 @@ def _novo(client, headers, **extra):
     return r.json()
 
 
-def test_cadastro_guarda_digitos_e_mascara_cpf(client, auth):
+def test_cadastro_guarda_digitos_e_mostra_cpf_completo(client, auth):
     h = auth("vendas")
     cliente = _novo(client, h, documento=CPF)
     assert cliente["telefone"] == "(45) 99812-3301"
-    assert cliente["documento_mascarado"] == "***.982.***-25"
-    assert "documento" not in cliente
+    assert cliente["documento"] == CPF
     assert cliente["situacao"] == "Sem negociação"
+    assert cliente["enderecos"] == []
+    assert cliente["negociacoes"] == []
 
 
 def test_cpf_invalido_recusado(client, auth):
@@ -29,28 +30,85 @@ def test_cpf_invalido_recusado(client, auth):
     assert r.status_code == 422
 
 
-def test_ver_dados_pessoais_fica_na_auditoria(client, auth, sessao):
+ENDERECO = {
+    "cep": "85851-000",
+    "logradouro": "Rua Almirante Barroso",
+    "numero": "120",
+    "bairro": "Centro",
+    "cidade": "Foz do Iguaçu",
+    "uf": "PR",
+}
+
+
+def test_ficha_traz_enderecos_e_negociacoes(client, auth):
     h = auth("vendas")
-    endereco = {
-        "cep": "85851-000",
-        "logradouro": "Rua Almirante Barroso",
-        "numero": "120",
-        "bairro": "Centro",
-        "cidade": "Foz do Iguaçu",
-        "uf": "PR",
-    }
-    cliente = _novo(client, h, documento=CPF, endereco=endereco)
+    cliente = _novo(client, h, documento=CPF, endereco=ENDERECO)
     assert cliente["bairro"] == "Centro"
-    r = client.get(f"/clientes/{cliente['id']}/dados-pessoais", headers=h)
+    corpo = {"cliente_id": cliente["id"], "ambientes": "Cozinha", "valor_estimado": "28400.00"}
+    assert client.post("/negociacoes", json=corpo, headers=h).status_code == 201
+    ficha = client.get(f"/clientes/{cliente['id']}", headers=h).json()
+    assert ficha["enderecos"][0]["logradouro"] == "Rua Almirante Barroso"
+    assert ficha["negociacoes"][0]["ambientes"] == "Cozinha"
+    assert ficha["negociacoes"][0]["etapa"] == "possivel_cliente"
+
+
+def test_editar_e_remover_endereco_fica_na_auditoria(client, auth, sessao):
+    h = auth("vendas")
+    cliente = _novo(client, h, endereco=ENDERECO)
+    endereco = client.get(f"/clientes/{cliente['id']}", headers=h).json()["enderecos"][0]
+    url = f"/clientes/{cliente['id']}/enderecos/{endereco['id']}"
+    r = client.patch(url, json={"numero": "130", "apelido": "Casa nova"}, headers=h)
     assert r.status_code == 200
-    assert r.json()["documento"] == CPF
-    assert r.json()["enderecos"][0]["logradouro"] == "Rua Almirante Barroso"
-    vistos = [
-        x
+    assert (r.json()["numero"], r.json()["apelido"]) == ("130", "Casa nova")
+    assert client.delete(url, headers=h).status_code == 204
+    assert client.get(f"/clientes/{cliente['id']}", headers=h).json()["enderecos"] == []
+    assert client.patch(url, json={"numero": "1"}, headers=h).status_code == 404
+    acoes = {
+        x.acao
         for x in sessao.query(RegistroAuditoria).all()
-        if x.acao == "ver_dados_pessoais" and str(x.entidade_id) == cliente["id"]
+        if str(x.entidade_id) == endereco["id"]
+    }
+    assert {"alterar", "remover"} <= acoes
+
+
+def test_endereco_de_outro_vendedor_nao_muda(client, auth):
+    cliente = _novo(client, auth("vendas"), endereco=ENDERECO)
+    endereco = client.get(f"/clientes/{cliente['id']}", headers=auth("vendas")).json()["enderecos"][
+        0
     ]
-    assert len(vistos) == 1
+    url = f"/clientes/{cliente['id']}/enderecos/{endereco['id']}"
+    assert client.delete(url, headers=auth("outro_vendedor")).status_code == 404
+    assert client.delete(url, headers=auth("marceneiro")).status_code == 403
+
+
+def test_consentimento_marca_e_limpa(client, auth):
+    h = auth("vendas")
+    cliente = _novo(client, h)
+    url = f"/clientes/{cliente['id']}"
+    assert client.patch(url, json={"consentimento_contato": True}, headers=h).json()[
+        "consentimento_contato_em"
+    ]
+    r = client.patch(url, json={"consentimento_contato": False}, headers=h)
+    assert r.json()["consentimento_contato_em"] is None
+
+
+def test_filtros_tipo_e_situacao(client, auth):
+    h = auth("gerente")
+    pf = _novo(client, h)
+    _novo(client, h, nome="Construtora Iguaçu", tipo="PJ", telefone="4530251180")
+    corpo = {"cliente_id": pf["id"], "ambientes": "Sala"}
+    assert client.post("/negociacoes", json=corpo, headers=h).status_code == 201
+
+    def nomes(**params):
+        return [
+            c["nome"] for c in client.get("/clientes", params=params, headers=h).json()["itens"]
+        ]
+
+    assert nomes(tipo="PJ") == ["Construtora Iguaçu"]
+    assert nomes(situacao="em_negociacao") == ["Ana Paula Ribeiro"]
+    assert nomes(situacao="sem_negociacao") == ["Construtora Iguaçu"]
+    assert nomes(situacao="venda_fechada") == []
+    assert nomes(situacao="negociacao_perdida") == []
 
 
 def test_vendedor_so_ve_os_proprios_clientes(client, auth):
