@@ -1,0 +1,69 @@
+import pytest
+from pydantic import ValidationError
+
+from app.modules.montador.dtos.projeto import Projeto
+
+CAIXA = {
+    "id": "e1",
+    "tipo": "caixa",
+    "L": 800,
+    "A": 700,
+    "P": 540,
+    "e": 18,
+    "D": 0,
+    "N": 1,
+    "n": 0,
+    "R": 100,
+    "fundo": True,
+}
+
+
+def projeto(**extra):
+    base = {"nome": "Cozinha", "elementos": [CAIXA], "moveis": [{"id": "m1", "nome": "Balcão"}]}
+    return {**base, **extra}
+
+
+def test_projeto_valido_aceita_o_json_do_prototipo():
+    p = Projeto.model_validate(projeto(ov={"e1/lateral-1": {"tex": "freijo"}}))
+    assert p.elementos[0].largura == 800
+    assert p.versao_esquema == 1
+
+
+@pytest.mark.parametrize(
+    "mudanca",
+    [
+        {"L": -1},
+        {"L": 0},
+        {"L": 20001},
+        {"rot": 45},
+        {"tipo": "foguete"},
+        {"campo_estranho": 1},
+        {"L": 30, "D": 1},
+        {"A": 100, "N": 5},
+        {"id": "E1; drop"},
+    ],
+)
+def test_elemento_invalido_e_rejeitado(mudanca):
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(elementos=[{**CAIXA, **mudanca}]))
+
+
+def test_ids_repetidos_sao_rejeitados():
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(elementos=[CAIXA, CAIXA]))
+
+
+def test_movel_inexistente_e_rejeitado():
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(elementos=[{**CAIXA, "movel": "m9"}]))
+
+
+def test_chave_de_textura_mal_formada_e_rejeitada():
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(ov={"../etc": {"tex": "freijo"}}))
+
+
+def test_limite_de_elementos():
+    muitos = [{**CAIXA, "id": f"e{i}"} for i in range(2001)]
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(elementos=muitos))
