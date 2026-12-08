@@ -11,8 +11,15 @@ from sqlalchemy.orm import Session
 
 from app.modules.auditoria.services.auditoria_service import registrar
 from app.modules.montador.dtos.calculo import ParametrosCusto, PedidoCalculo
-from app.modules.montador.dtos.orcamento import Diferenca, PedidoRetrato, Retrato
+from app.modules.montador.dtos.orcamento import (
+    Diferenca,
+    FotoObra,
+    PedidoFotoObra,
+    PedidoRetrato,
+    Retrato,
+)
 from app.modules.montador.models.orcamento import MontadorRetrato
+from app.modules.montador.services import obra
 from app.modules.montador.services import orcamento as retratos
 from app.modules.orcamentos.dtos.movel_dtos import MovelEntrada
 from app.modules.orcamentos.models import Orcamento
@@ -134,6 +141,35 @@ def remover(
     registrar(sessao, usuario, "movel_orcamento", None, "remover", None, depois, ip)
     orcamentos.tocar(orcamento)
     sessao.commit()
+
+
+def guardar_foto_obra(
+    sessao: Session,
+    usuario: Usuario,
+    orcamento_id: uuid.UUID,
+    item: int,
+    foto: str,
+    legenda: str,
+    ip: str | None,
+) -> FotoObra:
+    """Guarda a foto da obra (tirada pela AR) no item; vale em qualquer situação do orçamento."""
+    orcamento = orcamentos.obter(sessao, usuario, orcamento_id)
+    _ultima(sessao, orcamento, item)
+    pedido = PedidoFotoObra(orcamento=orcamento.codigo, item=item, foto=foto, legenda=legenda)
+    salva = obra.salvar_foto_obra(sessao, usuario.perfil, usuario.nome[:80], pedido)
+    depois = {"orcamento": orcamento.codigo, "item": item}
+    registrar(sessao, usuario, "foto_obra", None, "criar", None, depois, ip)
+    sessao.commit()
+    return salva
+
+
+def fotos_obra(
+    sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID, item: int
+) -> list[FotoObra]:
+    """Fotos da obra do item, da mais antiga à mais nova."""
+    orcamento = orcamentos.obter(sessao, usuario, orcamento_id)
+    _ultima(sessao, orcamento, item)
+    return obra.fotos_obra(sessao, usuario.perfil, orcamento.codigo, item)
 
 
 def _custos_permitidos(usuario: Usuario, entrada: MovelEntrada) -> tuple[list, ParametrosCusto]:

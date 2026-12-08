@@ -23,6 +23,7 @@
 - `GET /orcamentos/{id}/moveis`: última versão de cada item
 - `POST /orcamentos/{id}/comodos/{comodo_id}/moveis`: salva o móvel do montador (sem `item` = item novo; com `item` = versão seguinte)
 - `GET /orcamentos/{id}/moveis/{item}/versoes`, `DELETE /orcamentos/{id}/moveis/{item}`
+- `POST|GET /orcamentos/{id}/moveis/{item}/fotos-obra`: fotos da obra tiradas pela AR (em qualquer situação)
 - `GET /orcamentos/{id}/versoes/{retrato_id}/projeto` (reabrir no montador), `POST .../recalcular` (preço com os valores de hoje, nada muda)
 
 ## Regras

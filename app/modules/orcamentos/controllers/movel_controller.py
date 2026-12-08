@@ -7,10 +7,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
-from app.modules.montador.dtos.orcamento import Retrato
+from app.modules.montador.dtos.orcamento import FotoObra, Retrato
 from app.modules.montador.models.orcamento import MontadorRetrato
 from app.modules.orcamentos.dtos.movel_dtos import (
     DiferencaMovel,
+    FotoObraEntrada,
     MovelEntrada,
     MovelSaida,
     ProjetoMovel,
@@ -102,6 +103,31 @@ def remover(
     """Tira o item do rascunho."""
     with _erros():
         servico.remover(sessao, usuario, orcamento_id, item, ip_cliente(request))
+
+
+@router.post("/{orcamento_id}/moveis/{item}/fotos-obra", status_code=status.HTTP_201_CREATED)
+def guardar_foto_obra(
+    orcamento_id: uuid.UUID,
+    item: int,
+    entrada: FotoObraEntrada,
+    usuario: Editor,
+    sessao: SessaoBanco,
+    request: Request,
+) -> FotoObra:
+    """Guarda a foto da obra no item."""
+    with _erros():
+        return servico.guardar_foto_obra(
+            sessao, usuario, orcamento_id, item, entrada.foto, entrada.legenda, ip_cliente(request)
+        )
+
+
+@router.get("/{orcamento_id}/moveis/{item}/fotos-obra")
+def fotos_obra(
+    orcamento_id: uuid.UUID, item: int, usuario: Leitor, sessao: SessaoBanco
+) -> list[FotoObra]:
+    """Fotos da obra do item."""
+    with _erros():
+        return servico.fotos_obra(sessao, usuario, orcamento_id, item)
 
 
 def _saida(sessao: SessaoBanco, usuario: Usuario, retrato: Retrato) -> MovelSaida:

@@ -99,3 +99,23 @@ def test_marceneiro_nao_salva_movel_no_orcamento(client, auth):
     orc = _orcamento(client, h)
     comodo = _comodo(client, h, orc)
     assert _salvar(client, auth("marceneiro"), orc, comodo).status_code == 403
+
+
+def test_foto_da_obra_fica_no_item(client, auth):
+    h = auth("vendas")
+    orc = _orcamento(client, h)
+    comodo = _comodo(client, h, orc)
+    _salvar(client, h, orc, comodo)
+    url = f"/orcamentos/{orc['id']}/moveis/1/fotos-obra"
+    corpo = {"foto": "data:image/jpeg;base64,AAAA", "legenda": "Parede da pia"}
+    assert client.post(url, json=corpo, headers=h).status_code == 201
+    fotos = client.get(url, headers=h).json()
+    assert [f["legenda"] for f in fotos] == ["Parede da pia"]
+    ruim = {"foto": "data:image/svg+xml;base64,PHN2Zz4=", "legenda": ""}
+    assert client.post(url, json=ruim, headers=h).status_code == 422
+    assert (
+        client.post(
+            f"/orcamentos/{orc['id']}/moveis/9/fotos-obra", json=corpo, headers=h
+        ).status_code
+        == 404
+    )

@@ -20,6 +20,13 @@ class MovelEntrada(PedidoCalculo):
     foto: Foto | None = None
 
 
+class FotoObraEntrada(BaseModel):
+    """Foto da obra (câmera da AR, sem edição) com legenda curta."""
+
+    foto: Foto
+    legenda: Annotated[str, Field(max_length=120, pattern=r"^[^<>\x00-\x1f]*$")] = ""
+
+
 class MovelSaida(BaseModel):
     """Última versão de um item do orçamento; custo e margem só para quem vê custos."""
 
