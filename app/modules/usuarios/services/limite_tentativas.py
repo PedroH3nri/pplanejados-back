@@ -19,6 +19,20 @@ class LimiteTentativas:
         with self._trava:
             return len(self._recentes(chave)) >= settings.login_max_tentativas
 
+    def restantes(self, chave: str) -> int:
+        """Quantas tentativas erradas ainda cabem antes de travar."""
+        with self._trava:
+            return max(0, settings.login_max_tentativas - len(self._recentes(chave)))
+
+    def segundos_para_liberar(self, chave: str) -> int:
+        """Segundos até a falha mais antiga sair da janela e o login destravar."""
+        with self._trava:
+            recentes = self._recentes(chave)
+        if not recentes:
+            return 0
+        janela = timedelta(minutes=settings.login_bloqueio_minutos)
+        return max(1, int((min(recentes) + janela - datetime.now(UTC)).total_seconds()) + 1)
+
     def registrar_falha(self, chave: str) -> None:
         """Conta uma tentativa errada."""
         with self._trava:

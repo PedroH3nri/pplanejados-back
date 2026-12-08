@@ -154,8 +154,8 @@ def test_historico_mostra_so_o_que_a_pessoa_fez_sem_ip(client, usuarios):
 def test_admin_redefinir_senha_encerra_os_aparelhos_da_pessoa(client, auth, usuarios):
     cab = entrar(client, usuarios["vendas"].email)
     alvo = str(usuarios["vendas"].id)
-    corpo = {"nova_senha": "senha-nova-dada"}
+    corpo = {"nova_senha": "senha-nova-dada-1"}
     client.post(f"/usuarios/{alvo}/senha", json=corpo, headers=auth("gerente"))
-    nova = entrar(client, usuarios["vendas"].email, "senha-nova-dada")
+    nova = entrar(client, usuarios["vendas"].email, "senha-nova-dada-1")
     assert client.get("/perfil", headers=cab).status_code == 401
     assert len(client.get("/perfil/aparelhos", headers=nova).json()) == 1

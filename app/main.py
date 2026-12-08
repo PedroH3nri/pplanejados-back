@@ -22,6 +22,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
+        expose_headers=["Retry-After", "X-Tentativas-Restantes"],
     )
 
     @app.get("/health", tags=["infra"])

@@ -48,6 +48,7 @@ def test_so_gerente_cadastra_e_acesso_cria_login_auditado(client, auth, sessao):
         "/auth/login", json={"email": "nova@realplanejados.com.br", "senha": SENHA}
     )
     assert entrou.status_code == 200
+    assert entrou.json()["usuario"]["deve_trocar_senha"] is True
 
 
 def test_acesso_sem_senha_inicial_e_recusado(client, auth):
