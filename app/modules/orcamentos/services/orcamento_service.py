@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.modules.auditoria.services.auditoria_service import registrar
 from app.modules.clientes.models import Cliente, Endereco
 from app.modules.clientes.services import cliente_service
+from app.modules.montador.models.orcamento import MontadorRetrato
 from app.modules.orcamentos.dtos.orcamento_dtos import ComodoAtualizar
 from app.modules.orcamentos.models import (
     Comodo,
@@ -148,7 +149,7 @@ def adicionar_comodo(
     sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID, ip: str | None
 ) -> Comodo:
     """Inclui um cômodo vazio no fim do rascunho."""
-    orcamento = _rascunho(sessao, usuario, orcamento_id)
+    orcamento = rascunho(sessao, usuario, orcamento_id)
     ordem = max((c.ordem for c in orcamento.comodos), default=-1) + 1
     comodo = Comodo(orcamento_id=orcamento.id, ordem=ordem, criado_por=usuario.id)
     sessao.add(comodo)
@@ -156,7 +157,7 @@ def adicionar_comodo(
     registrar(
         sessao, usuario, "comodo", comodo.id, "criar", None, {"orcamento": orcamento.codigo}, ip
     )
-    _tocar(orcamento)
+    tocar(orcamento)
     sessao.commit()
     return comodo
 
@@ -170,8 +171,8 @@ def atualizar_comodo(
     ip: str | None,
 ) -> Comodo:
     """Grava os campos mudados do cômodo; medidas enviadas substituem as anteriores."""
-    orcamento = _rascunho(sessao, usuario, orcamento_id)
-    comodo = _comodo(orcamento, comodo_id)
+    orcamento = rascunho(sessao, usuario, orcamento_id)
+    comodo = comodo_do(orcamento, comodo_id)
     mudancas = dados.model_dump(exclude_unset=True)
     for campo in ("tipo", "identificacao", "pedido", "combinacao"):
         if campo in mudancas:
@@ -185,7 +186,7 @@ def atualizar_comodo(
     registrar(
         sessao, usuario, "comodo", comodo.id, "alterar", None, {"campos": sorted(mudancas)}, ip
     )
-    _tocar(orcamento)
+    tocar(orcamento)
     sessao.commit()
     return comodo
 
@@ -194,11 +195,18 @@ def remover_comodo(
     sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID, comodo_id: uuid.UUID, ip: str | None
 ) -> None:
     """Tira o cômodo do rascunho (o registro fica guardado)."""
-    orcamento = _rascunho(sessao, usuario, orcamento_id)
-    comodo = _comodo(orcamento, comodo_id)
+    orcamento = rascunho(sessao, usuario, orcamento_id)
+    comodo = comodo_do(orcamento, comodo_id)
     comodo.ativo = False
+    agora = agora_utc()
+    for movel in sessao.scalars(
+        select(MontadorRetrato).where(
+            MontadorRetrato.comodo_id == comodo.id, MontadorRetrato.removido_em.is_(None)
+        )
+    ):
+        movel.removido_em = agora
     registrar(sessao, usuario, "comodo", comodo.id, "remover", None, None, ip)
-    _tocar(orcamento)
+    tocar(orcamento)
     sessao.commit()
 
 
@@ -211,8 +219,8 @@ def adicionar_foto(
     ip: str | None,
 ) -> FotoComodo:
     """Guarda a foto do cômodo (JPEG, PNG ou WebP) com nome aleatório."""
-    orcamento = _rascunho(sessao, usuario, orcamento_id)
-    comodo = _comodo(orcamento, comodo_id)
+    orcamento = rascunho(sessao, usuario, orcamento_id)
+    comodo = comodo_do(orcamento, comodo_id)
     if len(comodo.fotos) >= FOTOS_POR_COMODO:
         raise LimiteDeFotos
     nome = arquivos.salvar_imagem(conteudo, PASTA_FOTOS)
@@ -220,7 +228,7 @@ def adicionar_foto(
     sessao.add(foto)
     sessao.flush()
     registrar(sessao, usuario, "foto_comodo", foto.id, "criar", None, {"comodo_id": comodo.id}, ip)
-    _tocar(orcamento)
+    tocar(orcamento)
     sessao.commit()
     return foto
 
@@ -229,11 +237,11 @@ def remover_foto(
     sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID, foto_id: uuid.UUID, ip: str | None
 ) -> None:
     """Tira a foto do cômodo (o arquivo continua guardado com o registro)."""
-    orcamento = _rascunho(sessao, usuario, orcamento_id)
+    orcamento = rascunho(sessao, usuario, orcamento_id)
     foto = _foto(sessao, orcamento, foto_id)
     foto.ativo = False
     registrar(sessao, usuario, "foto_comodo", foto.id, "remover", None, None, ip)
-    _tocar(orcamento)
+    tocar(orcamento)
     sessao.commit()
 
 
@@ -254,7 +262,7 @@ def nome_do_comodo(comodo: Comodo) -> str:
     return f"{comodo.tipo} {comodo.identificacao}" if comodo.identificacao else comodo.tipo
 
 
-def _rascunho(sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID) -> Orcamento:
+def rascunho(sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID) -> Orcamento:
     """Orçamento visível que ainda está em rascunho."""
     orcamento = obter(sessao, usuario, orcamento_id)
     if orcamento.situacao != SituacaoOrcamento.RASCUNHO:
@@ -262,7 +270,7 @@ def _rascunho(sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID) -> Orc
     return orcamento
 
 
-def _comodo(orcamento: Orcamento, comodo_id: uuid.UUID) -> Comodo:
+def comodo_do(orcamento: Orcamento, comodo_id: uuid.UUID) -> Comodo:
     """Cômodo ativo do orçamento."""
     comodo = next((c for c in orcamento.comodos if c.id == comodo_id), None)
     if comodo is None:
@@ -279,6 +287,6 @@ def _foto(sessao: Session, orcamento: Orcamento, foto_id: uuid.UUID) -> FotoComo
     return foto
 
 
-def _tocar(orcamento: Orcamento) -> None:
+def tocar(orcamento: Orcamento) -> None:
     """Marca o orçamento como alterado agora (sobe na lista)."""
     orcamento.atualizado_em = agora_utc()
