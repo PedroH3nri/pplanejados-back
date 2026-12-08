@@ -11,6 +11,7 @@ from math import ceil
 from app.modules.montador.dtos.catalogo import ModeloPuxador
 from app.modules.montador.dtos.projeto import (
     Acabamento,
+    Aparelho,
     Caixa,
     CaixaBase,
     ConfigPorta,
@@ -20,8 +21,10 @@ from app.modules.montador.dtos.projeto import (
     Metalon,
     Nicho,
     Painel,
+    Pes,
     Porta,
 )
+from app.modules.montador.services.aparelhos import caixas_aparelho, caixas_pes
 from app.modules.montador.services.catalogo import PUXADOR_PADRAO, puxadores_por_id
 from app.modules.montador.services.solidos import (
     altura_puxador,
@@ -97,6 +100,9 @@ def pecas_do_elemento(
         return _pecas_gaveteiro(el, modelo_puxador(el, puxadores))
     if isinstance(el, Gavetas):
         return _pecas_gavetas(el, modelo_puxador(el, puxadores))
+    if isinstance(el, Aparelho | Pes):
+        caixas = caixas_aparelho(el) if isinstance(el, Aparelho) else caixas_pes(el)
+        return [Peca(f"ap{i}", *c) for i, c in enumerate(caixas, 1)]
     raise ValueError(f"tipo de elemento sem geometria: {el.tipo}")
 
 
@@ -159,19 +165,105 @@ def _girar_ponto(x: float, z: float, rot: int, largura: float, prof: float) -> t
 
 
 def _pecas_painel(el: Painel) -> list[Peca]:
-    """Chapa lateral, deitada ou de frente; a de frente pode ser ripada."""
+    """Chapa lateral, deitada ou de frente; a de frente pode ser ripada; tampo de pedra."""
     pc = _Pecas()
     if el.orient == "lateral":
         pc.add("painel", 0, el.espessura, 0, el.altura, 0, el.profundidade)
     elif el.raio > 0:
         _painel_arredondado(pc, el)
+    elif el.orient == "horizontal" and recortes_tampo(el):
+        _tampo_recortado(pc, el)
     elif el.orient == "horizontal":
         pc.add("painel", 0, el.largura, 0, el.espessura, 0, el.profundidade)
     elif el.ripado:
         _ripas(pc, el)
     else:
         pc.add("painel", 0, el.largura, 0, el.altura, 0, el.espessura)
-    return pc.lista
+    pecas = pc.lista
+    if el.mat == "pedra" and el.orient == "horizontal":
+        pecas += _extras_pedra(el)
+    return pecas
+
+
+@dataclass(frozen=True)
+class Recorte:
+    """Recorte de cooktop ou cuba no tampo, com o centro e as medidas típicas de mercado."""
+
+    tipo: str
+    nome: str
+    cx: float
+    cz: float
+    w: float
+    d: float
+    aw: float = 0
+    ad: float = 0
+
+
+COOKTOPS = {
+    4: ("Cooktop 4 bocas", 560, 490, 580, 510),
+    5: ("Cooktop 5 bocas", 730, 500, 750, 520),
+}
+CUBAS = {"simples": ("Cuba inox 50 × 40", 470, 370), "dupla": ("Cuba dupla 80 × 43", 780, 400)}
+
+
+def recortes_tampo(el: Painel) -> list[Recorte]:
+    """Recortes do tampo; a medida final segue o manual do aparelho."""
+    out: list[Recorte] = []
+
+    def zc(d: float) -> float:
+        """Centro padrão do recorte na profundidade do tampo."""
+        return max(d / 2 + 50, min(el.profundidade - d / 2 - 60, el.profundidade / 2 + 10))
+
+    if el.cooktop in COOKTOPS:
+        nome, w, d, aw, ad = COOKTOPS[el.cooktop]
+        cx = el.largura / 2 if el.cooktop_x is None else el.cooktop_x
+        cz = zc(d) if el.cooktop_z is None else el.cooktop_z
+        out.append(Recorte("cooktop", nome, cx, cz, w, d, aw, ad))
+    if el.cuba in CUBAS:
+        nome, w, d = CUBAS[el.cuba]
+        cx = el.largura / 4 if el.cuba_x is None else el.cuba_x
+        cz = zc(d) if el.cuba_z is None else el.cuba_z
+        out.append(Recorte("cuba", nome, cx, cz, w, d))
+    return out
+
+
+QUEIMADORES_5 = ((0.2, 0.3, 55), (0.2, 0.72, 45), (0.5, 0.5, 70), (0.8, 0.3, 45), (0.8, 0.72, 55))
+QUEIMADORES_4 = ((0.27, 0.3, 50), (0.27, 0.72, 40), (0.73, 0.3, 40), (0.73, 0.72, 55))
+
+
+def _tampo_recortado(pc: _Pecas, el: Painel) -> None:
+    """Tampo com os furos, o cooktop com queimadores e a cuba pendurada por baixo."""
+    lg, e, p = el.largura, el.espessura, el.profundidade
+    furos = sorted(
+        (
+            (r, max(1, r.cx - r.w / 2), min(lg - 1, r.cx + r.w / 2))
+            + (max(1, r.cz - r.d / 2), min(p - 1, r.cz + r.d / 2))
+            for r in recortes_tampo(el)
+        ),
+        key=lambda f: f[1],
+    )
+    pc.add("painel", 0, lg, 0, e, 0, p)
+    for r, x0, x1, z0, z1 in furos:
+        if r.tipo == "cooktop":
+            m, n = (r.aw - r.w) / 2, (r.ad - r.d) / 2
+            pc.add("cooktop", x0 - m, x1 + m, e, e + 6, z0 - n, z1 + n)
+            for u, v, raio in QUEIMADORES_5 if r.w > 600 else QUEIMADORES_4:
+                cx, cz = x0 - m + u * r.aw, z0 - n + v * r.ad
+                pc.add("queimador", cx - raio, cx + raio, e + 6, e + 9, cz - raio, cz + raio)
+        else:
+            pc.add("cuba", x0 + 2, x1 - 2, -180, e, z0 + 2, z1 - 2)
+
+
+def _extras_pedra(el: Painel) -> list[Peca]:
+    """Rodabanca encostada na parede e saia de 40 mm na frente do tampo de pedra."""
+    out = []
+    if el.rodabanca > 0:
+        e = el.espessura
+        out.append(Peca("rodabanca-1", "rodabanca", 0, el.largura, e, e + el.rodabanca, 0, e))
+    if el.borda == "saia":
+        p = el.profundidade
+        out.append(Peca("saia-1", "saia", 0, el.largura, -40, 0, p - el.espessura, p))
+    return out
 
 
 def _painel_arredondado(pc: _Pecas, el: Painel) -> None:

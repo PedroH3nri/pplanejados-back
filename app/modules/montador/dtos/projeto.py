@@ -42,7 +42,7 @@ class Painel(ElementoBase):
     tipo: Literal["painel"]
     orient: Literal["lateral", "horizontal", "vertical"]
     espessura: Espessura = Field(alias="e")
-    mat: Literal["mdf", "mdp", "compensado", "hdf"] = "mdf"
+    mat: Literal["mdf", "mdp", "compensado", "hdf", "pedra"] = "mdf"
     papel: Literal["divisoria", "prateleira", "fundo", "porta"] | None = None
     raio: Raio = 0
     cantos: Literal["todos", "frente", "cima"] = "todos"
@@ -50,6 +50,24 @@ class Painel(ElementoBase):
     ripa_largura: Annotated[float, Field(gt=0, le=300)] = Field(40, alias="ripaL")
     ripa_vao: Annotated[float, Field(ge=0, le=300)] = Field(20, alias="ripaV")
     ripa_profundidade: Annotated[float, Field(gt=0, le=100)] = Field(25, alias="ripaP")
+    pedra: Identificador | None = None
+    borda: Literal["reta", "boleada", "saia"] = "reta"
+    rodabanca: Literal[0, 70, 100] = 0
+    cooktop: Literal[0, 4, 5] = 0
+    cooktop_x: Posicao | None = Field(None, alias="cooktopX")
+    cooktop_z: Posicao | None = Field(None, alias="cooktopZ")
+    cuba: Literal["nenhum", "simples", "dupla"] = "nenhum"
+    cuba_x: Posicao | None = Field(None, alias="cubaX")
+    cuba_z: Posicao | None = Field(None, alias="cubaZ")
+
+    @model_validator(mode="after")
+    def checar_pedra(self) -> Self:
+        """Pedra só no tampo deitado, com a pedra escolhida; recortes só em tampo deitado."""
+        if self.mat == "pedra" and (self.orient != "horizontal" or not self.pedra):
+            raise ValueError("pedra só em tampo deitado e com a pedra escolhida")
+        if (self.cooktop or self.cuba != "nenhum") and self.orient != "horizontal":
+            raise ValueError("recorte de cooktop ou cuba só em tampo deitado")
+        return self
 
 
 class CaixaBase(ElementoBase):
@@ -62,7 +80,7 @@ class CaixaBase(ElementoBase):
     fundo: bool = True
     raio: Raio = 0
     led: Literal["nenhum", "prateleiras", "laterais", "embaixo"] | None = None
-    led_cor: Literal[3000, 4000] = Field(3000, alias="ledCor")
+    led_cor: Literal["quente", "neutra"] = Field("quente", alias="ledCor")
     led_acionamento: Literal["interruptor", "sensor", "toque"] = Field(
         "interruptor", alias="ledAcion"
     )
@@ -179,6 +197,7 @@ class Nicho(CaixaBase):
 
     tipo: Literal["nicho"]
     portas: Literal[0] = Field(0, alias="n")
+    nicho_escuro: bool = Field(False, alias="nichoEscuro")
 
 
 class Metalon(ElementoBase):
@@ -195,6 +214,7 @@ class Metalon(ElementoBase):
     fundo_met: bool = Field(False, alias="fundoMet")
     portas_met: Annotated[int, Field(ge=0, le=4)] = Field(0, alias="portasMet")
     folha_met: Literal["vidro", "chapa"] = Field("vidro", alias="folhaMet")
+    pendurado: bool = False
 
     @model_validator(mode="after")
     def checar_minimo_fisico(self) -> Self:
@@ -206,8 +226,54 @@ class Metalon(ElementoBase):
         return self
 
 
+ModeloAparelho = Literal[
+    "geladeira",
+    "fogao",
+    "forno",
+    "micro",
+    "coifa",
+    "lavalouca",
+    "coifailha",
+    "banqueta",
+    "pendente",
+    "vinhos",
+    "barra",
+    "tv",
+    "sofa",
+    "parede",
+    "tapete",
+]
+
+
+class Aparelho(ElementoBase):
+    """Eletrodoméstico ou objeto da casa: só volume de referência, fora do corte e do preço."""
+
+    tipo: Literal["aparelho"]
+    ap: ModeloAparelho
+    escuro: bool = False
+    chamine: bool = False
+    domo: bool = False
+    colunas: Annotated[int, Field(ge=1, le=20)] = Field(5, alias="cols")
+    linhas: Annotated[int, Field(ge=1, le=20)] = Field(3, alias="rows")
+    divisoria: Annotated[float, Field(ge=0, le=60)] | None = Field(None, alias="div")
+    vazias: Annotated[list[Annotated[int, Field(ge=0, le=400)]], Field(max_length=400)] = []
+    chaise: Literal["nenhuma", "esquerda", "direita"] = "nenhuma"
+    prof_assento: Annotated[float, Field(gt=0, le=3000)] | None = Field(None, alias="profAss")
+    chaise_largura: Annotated[float, Field(gt=0, le=5000)] | None = Field(None, alias="chaiseL")
+    couro: bool = False
+    rev: Literal["tijolo", "cimento"] = "tijolo"
+
+
+class Pes(ElementoBase):
+    """Quatro pés palito nos cantos, por baixo de um balcão."""
+
+    tipo: Literal["pes"]
+    diam: Annotated[float, Field(gt=0, le=150)] = 30
+
+
 Elemento = Annotated[
-    Painel | Caixa | Nicho | Metalon | Porta | Gaveteiro | Gavetas, Field(discriminator="tipo")
+    Painel | Caixa | Nicho | Metalon | Porta | Gaveteiro | Gavetas | Aparelho | Pes,
+    Field(discriminator="tipo"),
 ]
 
 

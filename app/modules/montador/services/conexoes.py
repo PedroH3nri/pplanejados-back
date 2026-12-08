@@ -1,0 +1,455 @@
+"""Conferência do ambiente: apoio, união lateral, vãos, corredor da ilha, colisão e paredes.
+
+Segue as regras do protótipo aprovado. Os vãos mínimos (bancada e aéreo, sobre o cooktop)
+são do projeto, não fixos.
+"""
+
+import re
+from dataclasses import dataclass
+
+from app.modules.montador.dtos.conexoes import Conexao, Conferencia, Correcao
+from app.modules.montador.dtos.projeto import Ambiente, Aparelho, Elemento, Movel, Painel, Projeto
+from app.modules.montador.services.geometria import Peca, pecas_no_ambiente, recortes_tampo
+
+AMBIENTE_PADRAO = Ambiente(L=3000, P=2200, A=2700)
+FORA_DA_CAIXA = {"cooktop", "queimador", "cuba", "rodabanca"}
+ALTURA_SUSPENSO = 1000
+FOLGA_GELADEIRA = 30
+CORREDOR_MIN, CORREDOR_BOM, CORREDOR_LONGE = 900, 1000, 1300
+NOME_TIPO = {
+    "caixa": "Caixa em chapa",
+    "metalon": "Estrutura em metalon",
+    "gaveteiro": "Gaveteiro",
+    "nicho": "Nicho",
+    "porta": "Porta",
+    "gavetas": "Gavetas",
+    "aparelho": "Eletrodoméstico",
+    "pes": "Pés palito",
+    "painel": "Chapa",
+}
+
+
+@dataclass
+class Caixa:
+    """Caixa que envolve um elemento ou um móvel no ambiente."""
+
+    x0: float
+    x1: float
+    y0: float
+    y1: float
+    z0: float
+    z1: float
+
+    def juntar(self, o: "Caixa") -> "Caixa":
+        """Caixa que envolve as duas."""
+        return Caixa(
+            min(self.x0, o.x0),
+            max(self.x1, o.x1),
+            min(self.y0, o.y0),
+            max(self.y1, o.y1),
+            min(self.z0, o.z0),
+            max(self.z1, o.z1),
+        )
+
+
+_SEM_TIPO = re.compile(r" \((?:" + "|".join(n.lower() for n in NOME_TIPO.values()) + r")\)")
+
+
+def mm(v: float) -> str:
+    """Milímetros arredondados com ponto no milhar (1.000)."""
+    return f"{int(round(v)):,}".replace(",", ".")
+
+
+def _envolver(pecas: list[Peca]) -> Caixa | None:
+    """Caixa que envolve as peças, ou None se não houver peças."""
+    caixas = [Caixa(p.x0, p.x1, p.y0, p.y1, p.z0, p.z1) for p in pecas]
+    if not caixas:
+        return None
+    total = caixas[0]
+    for c in caixas[1:]:
+        total = total.juntar(c)
+    return total
+
+
+def _sobrepoe(a: Caixa, b: Caixa) -> tuple[float, float, float]:
+    """Quanto as caixas se sobrepõem em x, y e z (negativo é folga)."""
+    return (
+        min(a.x1, b.x1) - max(a.x0, b.x0),
+        min(a.y1, b.y1) - max(a.y0, b.y0),
+        min(a.z1, b.z1) - max(a.z0, b.z0),
+    )
+
+
+def _sobre(a: Caixa, b: Caixa) -> bool:
+    """Uma caixa fica em cima (ou embaixo) da outra, olhando de cima."""
+    ox, _, oz = _sobrepoe(a, b)
+    return ox > 2 and oz > 2
+
+
+def _ap(el: Elemento, *nomes: str) -> bool:
+    """O elemento é um dos aparelhos citados."""
+    return isinstance(el, Aparelho) and el.ap in nomes
+
+
+class _Ambiente:
+    """Dados prontos para conferir: peças, caixas por elemento e por móvel, e nomes."""
+
+    def __init__(self, projeto: Projeto) -> None:
+        """Calcula as peças com as portas fechadas e as caixas de cada elemento."""
+        self.amb = projeto.ambiente or AMBIENTE_PADRAO
+        self.els = list(projeto.elementos)
+        self.moveis = list(projeto.moveis) or [Movel(id="m1", nome=projeto.nome)]
+        self.pecas = {el.id: pecas_no_ambiente(el) for el in self.els}
+        self.caixa = {
+            el.id: c
+            for el in self.els
+            if (c := _envolver([p for p in self.pecas[el.id] if p.g not in FORA_DA_CAIXA]))
+        }
+
+    def movel_de(self, el: Elemento) -> str:
+        """Móvel do elemento (m1 quando não tem)."""
+        return el.movel or "m1"
+
+    def nome_movel(self, mid: str) -> str:
+        """Nome do móvel pelo id."""
+        return next((m.nome for m in self.moveis if m.id == mid), "Móvel")
+
+    def nome_el(self, el: Elemento) -> str:
+        """Nome do móvel, com o tipo do elemento quando o móvel tem mais de um."""
+        mid = self.movel_de(el)
+        varios = sum(1 for o in self.els if self.movel_de(o) == mid) > 1
+        return self.nome_movel(mid) + (f" ({NOME_TIPO[el.tipo].lower()})" if varios else "")
+
+    def caixa_movel(self, mid: str) -> Caixa | None:
+        """Caixa que envolve todos os elementos do móvel."""
+        caixas = [
+            self.caixa[e.id] for e in self.els if self.movel_de(e) == mid and e.id in self.caixa
+        ]
+        if not caixas:
+            return None
+        total = caixas[0]
+        for c in caixas[1:]:
+            total = total.juntar(c)
+        return total
+
+    def ids_do_movel(self, mid: str) -> list[str]:
+        """Ids dos elementos do móvel."""
+        return [e.id for e in self.els if self.movel_de(e) == mid]
+
+
+def conferir(projeto: Projeto) -> Conferencia:
+    """Confere o ambiente inteiro e resume em "Tudo encaixado" ou nos pontos para conferir."""
+    amb = _Ambiente(projeto)
+    conexoes: list[Conexao] = []
+    conexoes += _pares(amb)
+    conexoes += _vaos(amb)
+    for m in amb.moveis:
+        conexoes += _movel(amb, m)
+    conexoes = _sem_repetidas(amb, conexoes)
+    n = sum(1 for c in conexoes if c.tipo != "ok")
+    resumo = "Tudo encaixado" if not n else f"{n} {'ponto' if n == 1 else 'pontos'} para conferir"
+    return Conferencia(resumo=resumo, pontos_para_conferir=n, conexoes=conexoes)
+
+
+def _pares(amb: _Ambiente) -> list[Conexao]:
+    """Colisão, apoio e união lateral entre elementos de móveis diferentes."""
+    out: list[Conexao] = []
+    for i, a in enumerate(amb.els):
+        for b in amb.els[i + 1 :]:
+            if amb.movel_de(a) == amb.movel_de(b) or a.id not in amb.caixa or b.id not in amb.caixa:
+                continue
+            out += _par(amb, a, b)
+    return out
+
+
+def _sofa_em_l(el: Elemento) -> bool:
+    """Sofá com chaise: a caixa dele tem um canto vazio."""
+    return isinstance(el, Aparelho) and el.ap == "sofa" and el.chaise != "nenhuma"
+
+
+def _pecas_batem(amb: _Ambiente, a: Elemento, b: Elemento) -> bool:
+    """Alguma peça de um elemento ocupa o espaço de uma peça do outro."""
+    for p in amb.pecas[a.id]:
+        cp = Caixa(p.x0, p.x1, p.y0, p.y1, p.z0, p.z1)
+        for q in amb.pecas[b.id]:
+            if min(_sobrepoe(cp, Caixa(q.x0, q.x1, q.y0, q.y1, q.z0, q.z1))) > 2:
+                return True
+    return False
+
+
+def _par(amb: _Ambiente, a: Elemento, b: Elemento) -> list[Conexao]:
+    """Confere um par de elementos de móveis diferentes."""
+    ca, cb = amb.caixa[a.id], amb.caixa[b.id]
+    ox, oy, oz = _sobrepoe(ca, cb)
+    if min(ox, oy, oz) > 2:
+        if (_sofa_em_l(a) or _sofa_em_l(b)) and not _pecas_batem(amb, a, b):
+            return []
+        detalhe = (
+            f"{amb.nome_el(a)} e {amb.nome_el(b)} ocupam o mesmo espaço "
+            f"({mm(min(ox, oy, oz))} mm). Afaste um dos dois."
+        )
+        return [Conexao(tipo="erro", ids=[a.id, b.id], titulo="Colisão", detalhe=detalhe)]
+    out = []
+    for p, cp, q, cq in ((a, ca, b, cb), (b, cb, a, ca)):
+        if abs(cp.y1 - cq.y0) <= 2 and ox > 2 and oz > 2:
+            sobra = round(cq.z1 - cp.z1)
+            fim = f"; sobra {sobra} mm na frente (pingadeira)." if sobra > 0 else "."
+            detalhe = (
+                f"{amb.nome_el(q)} apoiada sobre {amb.nome_el(p)}. "
+                f"Fixar com cantoneira por baixo e silicone{fim}"
+            )
+            out.append(Conexao(tipo="ok", ids=[p.id, q.id], titulo="Apoio", detalhe=detalhe))
+        if abs(cp.x1 - cq.x0) <= 2 and oy > 2 and oz > 2:
+            n = max(2, -(-oy // 400))
+            detalhe = (
+                f"{amb.nome_el(p)} encosta em {amb.nome_el(q)}: "
+                f"{int(n)} parafusos de união, frentes alinhadas."
+            )
+            out.append(
+                Conexao(tipo="ok", ids=[p.id, q.id], titulo="União lateral", detalhe=detalhe)
+            )
+    return out
+
+
+def _vaos(amb: _Ambiente) -> list[Conexao]:
+    """Vão entre a bancada (ou o que estiver logo abaixo) e cada elemento suspenso."""
+    out = []
+    for up in amb.els:
+        u = amb.caixa.get(up.id)
+        if not u or u.y0 < ALTURA_SUSPENSO:
+            continue
+        baixo = _logo_abaixo(amb, up, u)
+        if baixo:
+            out += _vao(amb, up, u, baixo)
+    return out
+
+
+def _logo_abaixo(amb: _Ambiente, up: Elemento, u: Caixa) -> Elemento | None:
+    """Elemento de outro móvel mais alto que fica embaixo do suspenso."""
+    abaixo = [
+        o
+        for o in amb.els
+        if amb.movel_de(o) != amb.movel_de(up)
+        and o.id in amb.caixa
+        and amb.caixa[o.id].y1 <= u.y0 + 1
+        and _sobre(amb.caixa[o.id], u)
+    ]
+    return max(abaixo, key=lambda o: amb.caixa[o.id].y1, default=None)
+
+
+def _vao(amb: _Ambiente, up: Elemento, u: Caixa, baixo: Elemento) -> list[Conexao]:
+    """Confere o vão de um suspenso sobre o elemento de baixo."""
+    vao, mid, ids = round(u.y0 - amb.caixa[baixo.id].y1), amb.movel_de(up), [baixo.id, up.id]
+    if _ap(baixo, "geladeira"):
+        return [_sobre_geladeira(amb, up, vao, mid, ids)]
+    if isinstance(baixo, Aparelho) and baixo.ap != "fogao":
+        return []
+    if _ap(up, "pendente", "barra", "parede", "tv"):
+        return []
+    mesmo_movel_embaixo = any(
+        o is not up
+        and amb.movel_de(o) == mid
+        and o.id in amb.caixa
+        and abs(amb.caixa[o.id].y1 - u.y0) <= 2
+        and _sobre(amb.caixa[o.id], u)
+        for o in amb.els
+    )
+    if mesmo_movel_embaixo:
+        return []
+    coifa_em_cima = any(
+        _ap(o, "coifa")
+        and amb.movel_de(o) == mid
+        and o.id in amb.caixa
+        and _sobre(amb.caixa[o.id], u)
+        for o in amb.els
+    )
+    if _ap(baixo, "fogao") and not isinstance(up, Aparelho) and coifa_em_cima:
+        return []
+    sobre_cooktop = _ap(baixo, "fogao") or _cooktop_embaixo(baixo, u)
+    minimo = amb.amb.vao_cook if sobre_cooktop else amb.amb.vao_min
+    titulo, entre = f"Vão de {mm(vao)} mm", f"Entre {amb.nome_el(baixo)} e {amb.nome_el(up)}"
+    if vao < minimo:
+        regra = (
+            f"Está em cima do cooktop: o mínimo deste projeto é {mm(minimo)} mm "
+            "(confira o manual do cooktop e da coifa)."
+            if sobre_cooktop
+            else f"O mínimo deste projeto é {mm(minimo)} mm."
+        )
+        falta = round(minimo - vao)
+        correcao = Correcao(texto=f"Subir o aéreo {falta} mm", movel=mid, dy=falta)
+        return [
+            Conexao(
+                tipo="aviso", ids=ids, titulo=titulo, detalhe=f"{entre}. {regra}", correcao=correcao
+            )
+        ]
+    if sobre_cooktop:
+        fim = (
+            f". Sobre o fogão: o mínimo deste projeto é {mm(minimo)} mm "
+            "(confira o manual da coifa)."
+        )
+    elif vao > 800:
+        fim = ". Acima de 800 mm o aéreo fica alto para alcançar."
+    else:
+        fim = f". Dentro do mínimo do projeto ({mm(minimo)} mm)."
+    return [Conexao(tipo="ok", ids=ids, titulo=titulo, detalhe=entre + fim)]
+
+
+def _sobre_geladeira(amb: _Ambiente, up: Elemento, vao: int, mid: str, ids: list[str]) -> Conexao:
+    """Aéreo sobre a geladeira precisa de folga para a ventilação."""
+    if vao < FOLGA_GELADEIRA:
+        falta = FOLGA_GELADEIRA - vao
+        return Conexao(
+            tipo="aviso",
+            ids=ids,
+            titulo=f"Folga de {mm(vao)} mm",
+            detalhe=(
+                f"{amb.nome_el(up)} sobre a geladeira: deixe pelo menos 30 mm "
+                "para a ventilação (confira o manual)."
+            ),
+            correcao=Correcao(texto=f"Subir o aéreo {falta} mm", movel=mid, dy=falta),
+        )
+    return Conexao(
+        tipo="ok",
+        ids=ids,
+        titulo="Sobre a geladeira",
+        detalhe=f"{amb.nome_el(up)} com {mm(vao)} mm de folga para a ventilação.",
+    )
+
+
+def _cooktop_embaixo(baixo: Elemento, u: Caixa) -> bool:
+    """O tampo de baixo tem recorte de cooktop debaixo do suspenso."""
+    if not isinstance(baixo, Painel):
+        return False
+    return any(
+        r.tipo == "cooktop" and r.cx + baixo.x + r.w / 2 > u.x0 and r.cx + baixo.x - r.w / 2 < u.x1
+        for r in recortes_tampo(baixo)
+    )
+
+
+def _movel(amb: _Ambiente, m: Movel) -> list[Conexao]:
+    """Como o móvel fica preso (parede, piso, teto, ilha) e se cabe nas paredes medidas."""
+    c = amb.caixa_movel(m.id)
+    if not c:
+        return []
+    ids, nome = amb.ids_do_movel(m.id), amb.nome_movel(m.id)
+    if m.solto == "ilha":
+        out = [_ilha(amb, m, c, ids, nome)]
+    elif m.solto == "teto":
+        coifa = any(_ap(e, "coifailha") for e in amb.els if amb.movel_de(e) == m.id)
+        texto = "coifa fixada na laje com chumbador e duto até a saída de ar; " if coifa else ""
+        detalhe = f"{nome}: {texto}pendentes no ponto de luz do teto."
+        out = [Conexao(tipo="ok", ids=ids, titulo="Preso no teto", detalhe=detalhe)]
+    elif m.solto:
+        detalhe = f"{nome}: peças soltas, fora da marcenaria."
+        out = [Conexao(tipo="ok", ids=ids, titulo="Solto", detalhe=detalhe)]
+    else:
+        out = [_na_parede(amb, m, c, ids, nome)]
+    so_revestimento = all(_ap(e, "parede") for e in amb.els if amb.movel_de(e) == m.id)
+    tol = 20 if so_revestimento else 1
+    a = amb.amb
+    if c.x1 > a.largura + tol or c.y1 > a.pe_direito + 1 or c.z1 > a.profundidade + tol:
+        detalhe = f"{nome} passa das paredes medidas. Confira as medidas do ambiente."
+        out.append(Conexao(tipo="erro", ids=ids, titulo="Fora do ambiente", detalhe=detalhe))
+    return out
+
+
+def _ilha(amb: _Ambiente, m: Movel, c: Caixa, ids: list[str], nome: str) -> Conexao:
+    """Corredor entre a ilha e o balcão da parede: de 900 a 1.200 mm."""
+    cor = _corredor(amb, c)
+    if cor is None:
+        detalhe = f"{nome} solta no ambiente, sem balcão em frente."
+        return Conexao(tipo="ok", ids=ids, titulo="Ilha", detalhe=detalhe)
+    titulo, entre = f"Corredor de {mm(cor)} mm", f"Entre {nome.lower()} e o balcão da parede"
+    if cor < CORREDOR_MIN:
+        detalhe = (
+            f"{entre}. Para duas pessoas e porta de lava-louças aberta, deixe de 900 a 1.200 mm."
+        )
+        correcao = Correcao(texto="Afastar para 1.000 mm", movel=m.id, dz=CORREDOR_BOM - cor)
+        return Conexao(tipo="aviso", ids=ids, titulo=titulo, detalhe=detalhe, correcao=correcao)
+    if cor > CORREDOR_LONGE:
+        fim = ". Acima de 1.300 mm a cozinha fica com passos demais entre pia e cooktop."
+    else:
+        tem_cooktop = any(
+            isinstance(e, Painel) and any(r.tipo == "cooktop" for r in recortes_tampo(e))
+            for e in amb.els
+            if amb.movel_de(e) == m.id
+        )
+        energia = (
+            "; elétrica do cooktop pelo piso."
+            if tem_cooktop
+            else "; tomada no piso ou na lateral da ilha para os eletroportáteis."
+        )
+        fim = (
+            f": dentro do recomendado (900 a 1.200 mm). Ilha presa no piso com cantoneiras{energia}"
+        )
+    return Conexao(tipo="ok", ids=ids, titulo=titulo, detalhe=entre + fim)
+
+
+def _corredor(amb: _Ambiente, c: Caixa) -> int | None:
+    """Menor distância entre a ilha e os balcões presos na parede à frente ou atrás dela."""
+    soltos = {m.id for m in amb.moveis if m.solto}
+    distancias = []
+    for e in amb.els:
+        b = amb.caixa.get(e.id)
+        if amb.movel_de(e) in soltos or not b or b.y0 >= ALTURA_SUSPENSO:
+            continue
+        if not (b.z1 <= c.z0 + 1 or b.z0 >= c.z1 - 1):
+            continue
+        if min(b.x1, c.x1) - max(b.x0, c.x0) <= 2:
+            continue
+        distancias.append(c.z0 - b.z1 if b.z1 <= c.z0 + 1 else b.z0 - c.z1)
+    return round(min(distancias)) if distancias else None
+
+
+def _na_parede(amb: _Ambiente, m: Movel, c: Caixa, ids: list[str], nome: str) -> Conexao:
+    """Móvel preso na parede do fundo ou da frente; avisa se ficou afastado."""
+    fundo, frente = c.z0, amb.amb.profundidade - c.z1
+    if min(fundo, frente) > 2:
+        na_frente = frente < fundo
+        dz = frente if na_frente else fundo
+        parede = "da frente" if na_frente else "do fundo"
+        return Conexao(
+            tipo="aviso",
+            ids=ids,
+            titulo="Afastado da parede",
+            detalhe=f"{nome} está a {mm(dz)} mm da parede {parede}.",
+            correcao=Correcao(texto="Encostar na parede", movel=m.id, dz=dz if na_frente else -dz),
+        )
+    if c.y0 >= ALTURA_SUSPENSO:
+        return Conexao(
+            tipo="ok",
+            ids=ids,
+            titulo="Pendurado na parede",
+            detalhe=(
+                f"{nome}: trilho de aço e 2 suportes reguláveis por módulo, bucha 8 na alvenaria."
+            ),
+        )
+    fixacao = (
+        ": rodabanca de 100 mm e silicone na junta com a parede."
+        if c.y0 > 2
+        else ": sapatas reguláveis e 2 cantoneiras na parede."
+    )
+    return Conexao(tipo="ok", ids=ids, titulo="Encostado na parede", detalhe=nome + fixacao)
+
+
+def _sem_repetidas(amb: _Ambiente, conexoes: list[Conexao]) -> list[Conexao]:
+    """Junta conexões com o mesmo título entre os mesmos móveis (sem o tipo do elemento)."""
+    por_id = {e.id: e for e in amb.els}
+
+    def chave(c: Conexao) -> tuple[str, tuple[str, ...]]:
+        """Título e móveis envolvidos."""
+        return c.titulo, tuple(sorted(amb.movel_de(por_id[i]) for i in c.ids if i in por_id))
+
+    out: list[Conexao] = []
+    vistos: dict[tuple[str, tuple[str, ...]], int] = {}
+    for c in conexoes:
+        k = chave(c)
+        if k not in vistos:
+            vistos[k] = len(out)
+            out.append(c)
+            continue
+        j = vistos[k]
+        ids = list(dict.fromkeys(out[j].ids + c.ids))
+        detalhe = _SEM_TIPO.sub("", out[j].detalhe)
+        out[j] = out[j].model_copy(update={"ids": ids, "detalhe": detalhe})
+    return out
