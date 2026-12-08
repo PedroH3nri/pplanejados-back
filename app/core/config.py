@@ -1,3 +1,6 @@
+import secrets
+
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,6 +12,32 @@ class Settings(BaseSettings):
     env: str = "development"
     database_url: str = "postgresql+psycopg://pplanejados:pplanejados@localhost:5432/pplanejados"
     cors_origins: list[str] = ["http://localhost:5173"]
+
+    jwt_secret: SecretStr | None = None
+    acesso_minutos: int = 15
+    refresh_dias: int = 7
+    cookie_path: str = "/api/auth"
+
+    arquivos_dir: str = "arquivos"
+
+    login_max_tentativas: int = 5
+    login_bloqueio_minutos: int = 15
+
+    @model_validator(mode="after")
+    def _exigir_segredo_fora_do_dev(self) -> "Settings":
+        """Exige PPLANEJADOS_JWT_SECRET forte em staging e produção; no dev gera um por processo."""
+        if self.jwt_secret is None:
+            if self.env in ("production", "staging"):
+                raise ValueError("PPLANEJADOS_JWT_SECRET é obrigatório fora do desenvolvimento")
+            self.jwt_secret = SecretStr(secrets.token_urlsafe(48))
+        if len(self.jwt_secret.get_secret_value()) < 32:
+            raise ValueError("PPLANEJADOS_JWT_SECRET precisa ter pelo menos 32 caracteres")
+        return self
+
+    @property
+    def cookie_seguro(self) -> bool:
+        """Diz se o cookie de sessão exige HTTPS (sempre, menos no desenvolvimento local)."""
+        return self.env not in ("development", "test")
 
 
 settings = Settings()
