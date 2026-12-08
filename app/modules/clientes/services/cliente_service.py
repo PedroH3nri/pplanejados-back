@@ -2,7 +2,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, and_, exists, func, not_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -10,10 +10,12 @@ from app.modules.auditoria.services.auditoria_service import registrar
 from app.modules.clientes.dtos.cliente_dtos import (
     ClienteAtualizar,
     ClienteCriar,
+    EnderecoAtualizar,
     EnderecoCriar,
+    SituacaoCliente,
     conferir_documento,
 )
-from app.modules.clientes.models import Cliente, Endereco
+from app.modules.clientes.models import Cliente, Endereco, TipoPessoa
 from app.modules.negociacoes.models import Etapa, Interacao, Negociacao, TipoInteracao
 from app.modules.usuarios.models import Usuario
 from app.shared.datas import FUSO
@@ -21,6 +23,10 @@ from app.shared.entidade import agora_utc
 from app.shared.permissoes import Acao, pode
 
 ENCERRADAS = (Etapa.GANHO, Etapa.PERDIDO)
+
+
+class EnderecoNaoEncontrado(Exception):
+    """Endereço inexistente, removido ou de outro cliente."""
 
 
 class ClienteNaoEncontrado(Exception):
@@ -45,6 +51,8 @@ class FiltroClientes:
 
     busca: str | None = None
     vendedor_id: uuid.UUID | None = None
+    tipo: TipoPessoa | None = None
+    situacao: SituacaoCliente | None = None
     limite: int = 10
     deslocamento: int = 0
 
@@ -69,6 +77,10 @@ def listar(sessao: Session, usuario: Usuario, filtro: FiltroClientes) -> tuple[l
         consulta = consulta.where(Cliente.vendedor_id == filtro.vendedor_id)
     if filtro.busca:
         consulta = consulta.where(condicao_busca(filtro.busca))
+    if filtro.tipo:
+        consulta = consulta.where(Cliente.tipo == filtro.tipo)
+    if filtro.situacao:
+        consulta = consulta.where(condicao_situacao(filtro.situacao))
     total = sessao.scalar(consulta.with_only_columns(func.count(Cliente.id))) or 0
     pagina = consulta.order_by(Cliente.atualizado_em.desc()).limit(filtro.limite)
     return list(sessao.scalars(pagina.offset(filtro.deslocamento)).unique()), total
@@ -115,6 +127,10 @@ def atualizar(
     """Altera dados do cliente; só quem vê todas as carteiras troca o vendedor."""
     cliente = obter(sessao, usuario, cliente_id)
     mudancas = dados.model_dump(exclude_unset=True, exclude_none=True)
+    if "consentimento_contato" in mudancas:
+        aceitou = mudancas.pop("consentimento_contato")
+        if aceitou != (cliente.consentimento_contato_em is not None):
+            mudancas["consentimento_contato_em"] = agora_utc() if aceitou else None
     if "vendedor_id" in mudancas:
         mudancas["vendedor_id"] = vendedor_permitido(sessao, usuario, mudancas["vendedor_id"])
     try:
@@ -135,16 +151,6 @@ def atualizar(
     return cliente
 
 
-def dados_pessoais(
-    sessao: Session, usuario: Usuario, cliente_id: uuid.UUID, ip: str | None
-) -> Cliente:
-    """Libera CPF/CNPJ e endereço completos e registra quem viu, quando e de onde."""
-    cliente = obter(sessao, usuario, cliente_id)
-    registrar(sessao, usuario, "cliente", cliente.id, "ver_dados_pessoais", None, None, ip)
-    sessao.commit()
-    return cliente
-
-
 def adicionar_endereco(
     sessao: Session, usuario: Usuario, cliente_id: uuid.UUID, dados: EnderecoCriar, ip: str | None
 ) -> Endereco:
@@ -158,6 +164,49 @@ def adicionar_endereco(
     )
     sessao.commit()
     return endereco
+
+
+def atualizar_endereco(
+    sessao: Session,
+    usuario: Usuario,
+    cliente_id: uuid.UUID,
+    endereco_id: uuid.UUID,
+    dados: EnderecoAtualizar,
+    ip: str | None,
+) -> Endereco:
+    """Altera um endereço de obra do cliente."""
+    endereco = _endereco(sessao, usuario, cliente_id, endereco_id)
+    mudancas = dados.model_dump(exclude_unset=True)
+    obrigatorios = {"cep", "logradouro", "numero", "bairro", "cidade", "uf"}
+    for campo, valor in mudancas.items():
+        if valor is not None or campo not in obrigatorios:
+            setattr(endereco, campo, valor)
+    registrar(
+        sessao, usuario, "endereco", endereco.id, "alterar", None, {"campos": sorted(mudancas)}, ip
+    )
+    sessao.commit()
+    return endereco
+
+
+def remover_endereco(
+    sessao: Session, usuario: Usuario, cliente_id: uuid.UUID, endereco_id: uuid.UUID, ip: str | None
+) -> None:
+    """Desativa um endereço de obra (o registro fica guardado)."""
+    endereco = _endereco(sessao, usuario, cliente_id, endereco_id)
+    endereco.ativo = False
+    registrar(sessao, usuario, "endereco", endereco.id, "remover", None, None, ip)
+    sessao.commit()
+
+
+def negociacoes_do_cliente(sessao: Session, cliente_id: uuid.UUID) -> list[Negociacao]:
+    """Negociações ativas do cliente, da mais recente para a mais antiga."""
+    return list(
+        sessao.scalars(
+            select(Negociacao)
+            .where(Negociacao.cliente_id == cliente_id, Negociacao.ativo.is_(True))
+            .order_by(Negociacao.criado_em.desc())
+        )
+    )
 
 
 def situacoes(sessao: Session, clientes: list[Cliente]) -> dict[uuid.UUID, Situacao]:
@@ -229,6 +278,20 @@ def condicao_busca(busca: str):
     return or_(*condicoes)
 
 
+def condicao_situacao(situacao: SituacaoCliente):
+    """Filtro SQL com a mesma regra de _texto_situacao."""
+    ativa = and_(Negociacao.cliente_id == Cliente.id, Negociacao.ativo.is_(True))
+    alguma = exists().where(ativa)
+    ganha = exists().where(ativa, Negociacao.etapa == Etapa.GANHO)
+    aberta = exists().where(ativa, Negociacao.etapa.not_in(ENCERRADAS))
+    return {
+        SituacaoCliente.SEM_NEGOCIACAO: not_(alguma),
+        SituacaoCliente.VENDA_FECHADA: ganha,
+        SituacaoCliente.EM_NEGOCIACAO: and_(aberta, not_(ganha)),
+        SituacaoCliente.NEGOCIACAO_PERDIDA: and_(alguma, not_(ganha), not_(aberta)),
+    }[situacao]
+
+
 def por_telefone(sessao: Session, usuario: Usuario, telefone: str) -> Cliente | None:
     """Cliente visível ao usuário com este telefone, se houver."""
     return sessao.scalar(visiveis(usuario).where(Cliente.telefone == telefone).limit(1))
@@ -255,6 +318,17 @@ def salvar(sessao: Session, auditar) -> None:
     except IntegrityError:
         sessao.rollback()
         raise DocumentoEmUso from None
+
+
+def _endereco(
+    sessao: Session, usuario: Usuario, cliente_id: uuid.UUID, endereco_id: uuid.UUID
+) -> Endereco:
+    """Endereço ativo de um cliente visível ao usuário."""
+    cliente = obter(sessao, usuario, cliente_id)
+    endereco = sessao.get(Endereco, endereco_id)
+    if endereco is None or endereco.cliente_id != cliente.id or not endereco.ativo:
+        raise EnderecoNaoEncontrado
+    return endereco
 
 
 def _texto_situacao(etapas: set[Etapa]) -> str:
