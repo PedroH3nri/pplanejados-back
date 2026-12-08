@@ -128,3 +128,27 @@ def test_malhas_iguais_ao_caso_compartilhado(caso):
         for m in malhas(p)
     ]  # fmt: skip
     assert saida == caso["saida"]
+
+
+def test_aereo_fica_na_altura_do_projeto():
+    """Elemento suspenso mantém a distância do chão no modelo da AR."""
+    projeto = Projeto.model_validate(
+        {
+            "nome": "Aéreo",
+            "elementos": [
+                {
+                    "id": "e1",
+                    "tipo": "caixa",
+                    "L": 800,
+                    "A": 700,
+                    "P": 350,
+                    "e": 18,
+                    "N": 1,
+                    "n": 0,
+                    "y": 1500,
+                }
+            ],
+        }
+    )
+    ys = [c[1] for m in malhas(projeto) for c in m.caixas]
+    assert min(ys) == pytest.approx(1.5)

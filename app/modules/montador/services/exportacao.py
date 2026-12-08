@@ -1,6 +1,7 @@
 """Modelo 3D do móvel para a AR na obra: GLB (Android e navegador) e USDZ (iPhone), escala 1:1.
 
-Cada peça sai como caixa em metros, com Y para cima, o chão em y = 0 e o móvel centrado em x e z.
+Cada peça sai como caixa em metros, com Y para cima, o chão do projeto em y = 0 (o aéreo fica
+na altura dele) e o móvel centrado em x e z.
 Peças com a mesma cor viram uma malha só. Eletrodomésticos e objetos de contexto ficam de fora:
 na obra, o que aparece é o que a marcenaria entrega. Sem dependência nova: glTF e USDZ
 são escritos aqui.
@@ -69,7 +70,7 @@ def malhas(
         return []
     cx = (min(p.x0 for p in todas) + max(p.x1 for p in todas)) / 2
     cz = (min(p.z0 for p in todas) + max(p.z1 for p in todas)) / 2
-    y0 = min(p.y0 for p in todas)
+    y0 = min(0, *(p.y0 for p in todas))
     saida = []
     for i, ((hexa, op), ps) in enumerate(sorted(por_cor.items())):
         caixas = [
