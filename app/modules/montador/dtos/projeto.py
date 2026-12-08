@@ -13,6 +13,7 @@ Medida = Annotated[float, Field(gt=0, le=MEDIDA_MAXIMA)]
 Posicao = Annotated[float, Field(ge=-POSICAO_MAXIMA, le=POSICAO_MAXIMA)]
 Altura = Annotated[float, Field(ge=0, le=POSICAO_MAXIMA)]
 Espessura = Annotated[float, Field(gt=0, le=100)]
+Raio = Literal[0, 50, 100, 150]
 
 
 class Contrato(BaseModel):
@@ -43,7 +44,7 @@ class Painel(ElementoBase):
     espessura: Espessura = Field(alias="e")
     mat: Literal["mdf", "mdp", "compensado", "hdf"] = "mdf"
     papel: Literal["divisoria", "prateleira", "fundo", "porta"] | None = None
-    raio: Literal[0] = 0
+    raio: Raio = 0
     cantos: Literal["todos", "frente", "cima"] = "todos"
     ripado: bool = False
     ripa_largura: Annotated[float, Field(gt=0, le=300)] = Field(40, alias="ripaL")
@@ -59,7 +60,12 @@ class CaixaBase(ElementoBase):
     prateleiras: Annotated[int, Field(ge=0, le=20)] = Field(0, alias="N")
     rodape: Annotated[float, Field(ge=0, le=300)] = Field(0, alias="R")
     fundo: bool = True
-    raio: Literal[0] = 0
+    raio: Raio = 0
+    led: Literal["nenhum", "prateleiras", "laterais", "embaixo"] | None = None
+    led_cor: Literal[3000, 4000] = Field(3000, alias="ledCor")
+    led_acionamento: Literal["interruptor", "sensor", "toque"] = Field(
+        "interruptor", alias="ledAcion"
+    )
     mat_caixa: Literal["mdf", "mdp", "compensado"] = Field("mdf", alias="matCaixa")
 
     @model_validator(mode="after")
@@ -88,12 +94,23 @@ Modelo = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
 Trilho = Literal["telescopico", "oculto"]
 
 
-class Frentes(Contrato):
-    """Campos das frentes (portas e gavetas): material e modelo de puxador do catálogo."""
+class Acabamento(Contrato):
+    """Frente lisa ou com moldura shaker (fresada ou de 4 réguas com miolo) e o puxador."""
+
+    frente: Literal["lisa", "shaker"] = "lisa"
+    moldura_largura: Literal[50, 65, 80] = Field(65, alias="molLarg")
+    moldura_rebaixo: Literal[3, 4, 6] = Field(4, alias="molProf")
+    moldura_perfil: Literal["reto", "chanfrado", "boleado"] = Field("reto", alias="molPerfil")
+    miolo: Literal["chapa", "palhinha", "vidro", "perfurado"] = Field("chapa", alias="molMiolo")
+    furo: Annotated[float, Field(ge=3, le=10)] | None = Field(None, alias="furoD")
+    passo_furo: Annotated[float, Field(ge=5, le=30)] | None = Field(None, alias="furoPasso")
+    puxador: Modelo | None = Field(None, alias="puxModelo")
+
+
+class Frentes(Acabamento):
+    """Campos das portas: material e acabamento."""
 
     mat_portas: Literal["mdf", "mdp", "compensado"] = Field("mdf", alias="matPortas")
-    frente: Literal["lisa"] = "lisa"
-    puxador: Modelo | None = Field(None, alias="puxModelo")
 
 
 class Caixa(CaixaBase, Frentes):
@@ -125,14 +142,12 @@ class Porta(ElementoBase, Frentes):
     config_portas: Annotated[list[ConfigPorta], Field(max_length=1)] = Field([], alias="cfgPortas")
 
 
-class GavetasBase(Contrato):
+class GavetasBase(Acabamento):
     """Gavetas no padrão de mercado: quantidade, trilho e material das frentes."""
 
     gavetas: Annotated[int, Field(ge=1, le=8)] = Field(alias="G")
     trilho: Trilho = "telescopico"
     mat_frentes: Literal["mdf", "mdp", "compensado"] = Field("mdf", alias="matFrentes")
-    frente: Literal["lisa"] = "lisa"
-    puxador: Modelo | None = Field(None, alias="puxModelo")
 
 
 class Gaveteiro(CaixaBase, GavetasBase):

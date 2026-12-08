@@ -8,7 +8,9 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from math import ceil
 
+from app.modules.montador.dtos.catalogo import ModeloPuxador
 from app.modules.montador.dtos.projeto import (
+    Acabamento,
     Caixa,
     CaixaBase,
     ConfigPorta,
@@ -20,6 +22,17 @@ from app.modules.montador.dtos.projeto import (
     Painel,
     Porta,
 )
+from app.modules.montador.services.catalogo import PUXADOR_PADRAO, puxadores_por_id
+from app.modules.montador.services.solidos import (
+    altura_puxador,
+    envolvente,
+    extrudar_z,
+    pecas_puxador,
+    quarto_de_anel,
+    ret_arred,
+)
+
+SEM_PUXADOR = ModeloPuxador(id="toque", nome="Sem puxador", forma="toque")
 
 TRILHOS_GAVETA = (250, 300, 350, 400, 450, 500, 550)
 SOBREPOSICAO_CORRER = 40
@@ -54,34 +67,51 @@ class _Pecas:
         self._contagem[g] += 1
         self.lista.append(Peca(f"{g}-{self._contagem[g]}", g, x0, x1, y0, y1, z0, z1))
 
+    def solido(self, g: str, pontos: list[tuple[float, float, float]]) -> None:
+        """Acrescenta uma peça de forma livre pela caixa que envolve os seus pontos."""
+        self.add(g, *envolvente(pontos))
 
-def pecas_do_elemento(el: Elemento) -> list[Peca]:
-    """Devolve as peças do elemento sem giro."""
+
+def modelo_puxador(el: Acabamento, puxadores: dict[str, ModeloPuxador] | None) -> ModeloPuxador:
+    """Modelo de puxador do elemento no catálogo (padrão: alça 160)."""
+    catalogo = puxadores if puxadores is not None else puxadores_por_id()
+    escolhido = catalogo.get(el.puxador or PUXADOR_PADRAO)
+    return escolhido or next(iter(catalogo.values()), SEM_PUXADOR)
+
+
+def pecas_do_elemento(
+    el: Elemento, puxadores: dict[str, ModeloPuxador] | None = None
+) -> list[Peca]:
+    """Devolve as peças do elemento sem giro; puxadores é o catálogo da empresa."""
     if isinstance(el, Painel):
         return _pecas_painel(el)
-    if isinstance(el, Caixa | Nicho):
-        return _pecas_caixa(el)
+    if isinstance(el, Nicho):
+        return _pecas_caixa(el, SEM_PUXADOR)
+    if isinstance(el, Caixa):
+        return _pecas_caixa(el, modelo_puxador(el, puxadores))
     if isinstance(el, Metalon):
         return _pecas_metalon(el)
     if isinstance(el, Porta):
-        return _pecas_porta(el)
+        return _pecas_porta(el, modelo_puxador(el, puxadores))
     if isinstance(el, Gaveteiro):
-        return _pecas_gaveteiro(el)
+        return _pecas_gaveteiro(el, modelo_puxador(el, puxadores))
     if isinstance(el, Gavetas):
-        return _pecas_gavetas(el)
+        return _pecas_gavetas(el, modelo_puxador(el, puxadores))
     raise ValueError(f"tipo de elemento sem geometria: {el.tipo}")
 
 
-def pecas_giradas(el: Elemento) -> list[Peca]:
+def pecas_giradas(el: Elemento, puxadores: dict[str, ModeloPuxador] | None = None) -> list[Peca]:
     """Devolve as peças do elemento já giradas em torno do eixo vertical (0, 90, 180 ou 270)."""
-    pecas = pecas_do_elemento(el)
+    pecas = pecas_do_elemento(el, puxadores)
     if el.rot == 0:
         return pecas
     largura, prof = _dims_base(el)
     return [_girar(p, el.rot, largura, prof) for p in pecas]
 
 
-def pecas_no_ambiente(el: Elemento) -> list[Peca]:
+def pecas_no_ambiente(
+    el: Elemento, puxadores: dict[str, ModeloPuxador] | None = None
+) -> list[Peca]:
     """Devolve as peças giradas e deslocadas para a posição do elemento no ambiente."""
     return [
         replace(
@@ -93,7 +123,7 @@ def pecas_no_ambiente(el: Elemento) -> list[Peca]:
             z0=p.z0 + el.z,
             z1=p.z1 + el.z,
         )
-        for p in pecas_giradas(el)
+        for p in pecas_giradas(el, puxadores)
     ]
 
 
@@ -133,6 +163,8 @@ def _pecas_painel(el: Painel) -> list[Peca]:
     pc = _Pecas()
     if el.orient == "lateral":
         pc.add("painel", 0, el.espessura, 0, el.altura, 0, el.profundidade)
+    elif el.raio > 0:
+        _painel_arredondado(pc, el)
     elif el.orient == "horizontal":
         pc.add("painel", 0, el.largura, 0, el.espessura, 0, el.profundidade)
     elif el.ripado:
@@ -140,6 +172,19 @@ def _pecas_painel(el: Painel) -> list[Peca]:
     else:
         pc.add("painel", 0, el.largura, 0, el.altura, 0, el.espessura)
     return pc.lista
+
+
+def _painel_arredondado(pc: _Pecas, el: Painel) -> None:
+    """Chapa com cantos curvos: todos ou só os da frente (tampo) / de cima (painel)."""
+    deitada = el.orient == "horizontal"
+    lado = min(el.largura, el.profundidade if deitada else el.altura)
+    r = min(el.raio, lado / 2 - 1)
+    so = ["tr", "tl"] if el.cantos == "frente" else None
+    contorno = ret_arred(0, el.largura, 0, el.profundidade if deitada else el.altura, r, 8, so)
+    if deitada:
+        pc.solido("painel", [(u, y, v) for y in (0, el.espessura) for u, v in contorno])
+    else:
+        pc.solido("painel", extrudar_z(contorno, 0, el.espessura))
 
 
 def _ripas(pc: _Pecas, el: Painel) -> None:
@@ -153,47 +198,84 @@ def _ripas(pc: _Pecas, el: Painel) -> None:
         pc.add("ripa", x, x + rl, 0, el.altura, 15, 15 + rp)
 
 
-def _pecas_caixa(el: CaixaBase) -> list[Peca]:
-    """Corpo da caixa e, na caixa com portas, as portas de giro ou de correr."""
+def _pecas_caixa(el: Caixa | Nicho, pux: ModeloPuxador) -> list[Peca]:
+    """Corpo da caixa, as portas de giro ou de correr e o LED."""
     pc = _Pecas()
     _corpo_caixa(pc, el, el.divisorias, el.prateleiras)
     if isinstance(el, Caixa) and el.portas > 0 and el.abertura == "correr":
-        _portas_correr(pc, el)
+        _portas_correr(pc, el, pux)
     elif isinstance(el, Caixa) and el.portas > 0:
-        _portas_giro(
-            pc,
-            el.largura,
-            el.altura,
-            el.profundidade,
-            el.espessura,
-            el.rodape,
-            _configs(el.config_portas, el.portas),
-        )
+        porta = _Porta(el.largura, el.altura, el.profundidade, el.espessura, el.rodape, el.y)
+        _portas_giro(pc, porta, _configs(el.config_portas, el.portas), el, pux, _raio(el))
+    _led(pc, el, el.divisorias)
     return pc.lista
 
 
+def _raio(el: CaixaBase) -> float:
+    """Raio dos cantos que cabe na caixa."""
+    return max(0, min(el.raio, (el.altura - el.rodape) / 2 - 1, el.largura / 2 - 1))
+
+
 def _corpo_caixa(pc: _Pecas, el: CaixaBase, d: int, n: int) -> None:
-    """Laterais, base, tampo, divisórias, prateleiras (recuo 20), rodapé (recuo 50) e fundo."""
-    largura, alt, prof, e, r = el.largura, el.altura, el.profundidade, el.espessura, el.rodape
-    vaos = d + 1
-    larg_vao = (largura - 2 * e - d * e) / vaos
-    pc.add("lateral", 0, e, 0, alt, 0, prof)
-    pc.add("lateral", largura - e, largura, 0, alt, 0, prof)
-    pc.add("basetampo", e, largura - e, r, r + e, 0, prof)
-    pc.add("basetampo", e, largura - e, alt - e, alt, 0, prof)
+    """Laterais, base, tampo (ou cantos curvos), divisórias, prateleiras, rodapé e fundo."""
+    largura, alt, prof, e, rod = el.largura, el.altura, el.profundidade, el.espessura, el.rodape
+    r = _raio(el)
+    if r > 0:
+        pc.add("lateral", 0, e, rod + r, alt - r, 0, prof)
+        pc.add("lateral", largura - e, largura, rod + r, alt - r, 0, prof)
+        pc.add("basetampo", r, largura - r, rod, rod + e, 0, prof)
+        pc.add("basetampo", r, largura - r, alt - e, alt, 0, prof)
+        for cx, cy, a0 in (
+            (r, rod + r, 180),
+            (largura - r, rod + r, 270),
+            (largura - r, alt - r, 0),
+            (r, alt - r, 90),
+        ):
+            pc.solido("canto", extrudar_z(quarto_de_anel(cx, cy, a0, r, max(0, r - e)), 0, prof))
+    else:
+        pc.add("lateral", 0, e, 0, alt, 0, prof)
+        pc.add("lateral", largura - e, largura, 0, alt, 0, prof)
+        pc.add("basetampo", e, largura - e, rod, rod + e, 0, prof)
+        pc.add("basetampo", e, largura - e, alt - e, alt, 0, prof)
+    larg_vao = (largura - 2 * e - d * e) / (d + 1)
     for i in range(d):
         x = e + (i + 1) * larg_vao + i * e
-        pc.add("divisoria", x, x + e, r + e, alt - e, 0, prof)
-    gap = (alt - r - 2 * e - n * e) / (n + 1)
-    for v in range(vaos):
+        pc.add("divisoria", x, x + e, rod + e, alt - e, 0, prof)
+    gap = (alt - rod - 2 * e - n * e) / (n + 1)
+    for v in range(d + 1):
         x = e + v * (larg_vao + e)
         for k in range(n):
-            y = r + e + (k + 1) * gap + k * e
+            y = rod + e + (k + 1) * gap + k * e
             pc.add("prateleira", x + 1, x + larg_vao - 1, y, y + e, 0, prof - 20)
-    if r > 0:
-        pc.add("rodape", e, largura - e, 0, r, prof - 50 - e, prof - 50)
-    if el.fundo:
-        pc.add("fundo", 2, largura - 2, r + 2, alt - 2, -3, 0)
+    if rod > 0:
+        pc.add("rodape", e, largura - e, 0, rod, prof - 50 - e, prof - 50)
+    if el.fundo and r > 0:
+        contorno = ret_arred(2, largura - 2, rod + 2, alt - 2, max(1, r - 2), 6)
+        pc.solido("fundo", extrudar_z(contorno, -3, 0))
+    elif el.fundo:
+        pc.add("fundo", 2, largura - 2, rod + 2, alt - 2, -3, 0)
+
+
+def _led(pc: _Pecas, el: CaixaBase, d: int) -> None:
+    """Fita de LED 12 V em perfil: embaixo do móvel, sob as prateleiras ou nas laterais."""
+    if not el.led or el.led == "nenhum":
+        return
+    largura, alt, prof, e, rod = el.largura, el.altura, el.profundidade, el.espessura, el.rodape
+    larg_vao = (largura - 2 * e - d * e) / (d + 1)
+    for v in range(d + 1):
+        xv = e + v * (larg_vao + e)
+        if el.led == "embaixo":
+            pc.add("led", xv + 10, xv + larg_vao - 10, -8, 0, prof - 60, prof - 42)
+        elif el.led == "prateleiras":
+            pc.add("led", xv + 10, xv + larg_vao - 10, alt - e - 7, alt - e, prof - 45, prof - 28)
+            for p in [p for p in pc.lista if p.g == "prateleira"]:
+                if p.x0 >= xv - 1 and p.x1 <= xv + larg_vao + 1:
+                    pc.add("led", p.x0 + 10, p.x1 - 10, p.y0 - 7, p.y0, p.z1 - 45, p.z1 - 28)
+        else:
+            for x, ponta in ((xv, v == 0), (xv + larg_vao - 7, v == d)):
+                recuo = el.raio if ponta and el.raio > 0 else 0
+                y0, y1 = rod + e + 10 + recuo, alt - e - 10 - recuo
+                pc.add("led", x, x + 7, y0, y1, prof - 45, prof - 28)
 
 
 def _configs(cfgs: list[ConfigPorta], n: int) -> list[ConfigPorta]:
@@ -206,23 +288,71 @@ def _configs(cfgs: list[ConfigPorta], n: int) -> list[ConfigPorta]:
     return saida
 
 
+@dataclass(frozen=True)
+class _Porta:
+    """Medidas do corpo onde as portas se apoiam e altura do elemento no ambiente."""
+
+    largura: float
+    altura: float
+    prof: float
+    e: float
+    rodape: float
+    y: float
+
+
 def _portas_giro(
-    pc: _Pecas, largura: float, alt: float, prof: float, e: float, r: float, cfgs: list[ConfigPorta]
+    pc: _Pecas, c0: _Porta, cfgs: list[ConfigPorta], ac: Acabamento, pux: ModeloPuxador, r: float
 ) -> None:
-    """Portas sobrepostas (folga 2 mm, 3 mm entre elas), folha de vidro em perfil e dobradiças."""
-    n = len(cfgs)
-    wd = (largura - 4 - FRESTA_PORTA * (n - 1)) / n
-    py0, py1 = r + 2, alt - 2
+    """Portas sobrepostas (folga 2, 3 mm entre elas): folha, moldura, dobradiças e puxador."""
+    n, e, prof = len(cfgs), c0.e, c0.prof
+    wd = (c0.largura - 4 - FRESTA_PORTA * (n - 1)) / n
+    py0, py1 = c0.rodape + 2, c0.altura - 2
     for i, c in enumerate(cfgs):
         x = 2 + i * (wd + FRESTA_PORTA)
-        if c.folha in ("vidro", "espelho"):
+        ponta = r > 0 and i in (0, n - 1)
+        cantos = None if n == 1 else ["tl", "bl"] if i == 0 else ["tr", "br"] if i == n - 1 else []
+        if c.folha in ("vidro", "espelho") and not ponta:
             f = PERFIL_VIDRO
             pc.add("porta", x + f, x + wd - f, py0 + f, py1 - f, prof + e / 2 - 2, prof + e / 2 + 2)
             pc.add("perfil-porta", x, x + wd, py0, py1, prof, prof + e)
+        elif r > 0 and (cantos is None or cantos):
+            contorno = ret_arred(x, x + wd, py0, py1, max(1, r - 2), 8, cantos)
+            pc.solido("porta", extrudar_z(contorno, prof, prof + e))
+        elif ac.frente == "shaker" and c.folha == "chapa" and ac.miolo != "chapa":
+            _quadro_miolo(pc, ac, (x, x + wd, py0, py1), prof, e, "porta", "quadro-porta")
         else:
             pc.add("porta", x, x + wd, py0, py1, prof, prof + e)
         for k in range(c.dobradicas):
             pc.add("dobradica", *_dobradica(c, k, x, wd, py0, py1, prof, e))
+        if pux.forma != "toque":
+            cima = c.lado == "cima"
+            borda = "baixo" if cima else "dir" if c.lado == "esquerda" else "esq"
+            sc = wd / 2 if cima else altura_puxador(c0.y, c0.altura, py0, py1 - py0, _comp(pux))
+            for g, pts in pecas_puxador(pux, wd, py1 - py0, borda, sc, False):
+                pc.solido(g, [(x + u, py0 + v, prof + e + t) for u, v, t in pts])
+
+
+def _comp(pux: ModeloPuxador) -> float:
+    """Comprimento do puxador ao longo da porta, para a posição automática."""
+    return pux.comprimento if pux.forma == "sobreposto" and pux.entre_furos > 0 else pux.altura
+
+
+def _quadro_miolo(
+    pc: _Pecas, ac: Acabamento, ret: tuple, z: float, e: float, g_miolo: str, g_quadro: str
+) -> None:
+    """Moldura de 4 réguas com miolo (palhinha, vidro, perfurada) num rebaixo por trás."""
+    x0, x1, y0, y1 = ret
+    w = min(ac.moldura_largura, (x1 - x0) / 2 - 20, (y1 - y0) / 2 - 20)
+    th = {"palhinha": 2, "vidro": 4, "perfurado": 6}.get(ac.miolo, 3)
+    zm = max(2, e - 10 - th)
+    pc.add(g_miolo, x0 + w - 8, x1 - w + 8, y0 + w - 8, y1 - w + 8, z + zm, z + zm + th)
+    for rx0, rx1, ry0, ry1 in (
+        (x0, x0 + w, y0, y1),
+        (x1 - w, x1, y0, y1),
+        (x0 + w, x1 - w, y0, y0 + w),
+        (x0 + w, x1 - w, y1 - w, y1),
+    ):
+        pc.add(g_quadro, rx0, rx1, ry0, ry1, z, z + e)
 
 
 def _caixa_dobradica(ov: float) -> tuple[float, float, float, float, float, float]:
@@ -249,7 +379,7 @@ def _dobradica(
     return bx - hx1, bx - hx0, yy + hy0, yy + hy1, prof + hz0, prof + hz1
 
 
-def _portas_correr(pc: _Pecas, el: Caixa) -> None:
+def _portas_correr(pc: _Pecas, el: Caixa, pux: ModeloPuxador) -> None:
     """Trilhos de alumínio em cima e embaixo e folhas alternando trilho de trás e da frente."""
     largura, alt, prof, e, r, n = (
         el.largura,
@@ -268,14 +398,19 @@ def _portas_correr(pc: _Pecas, el: Caixa) -> None:
         z0 = prof + 3 + (e + 5 if i % 2 == 1 else 0)
         x = 2 + i * (wd - ov)
         pc.add("porta", x, x + wd, py0, py1, z0, z0 + e)
+        if pux.forma == "toque":
+            continue
+        borda = "dir" if i == n - 1 and n > 1 else "esq"
+        sc = altura_puxador(el.y, alt, py0, py1 - py0, _comp(pux))
+        for g, pts in pecas_puxador(pux, wd, py1 - py0, borda, sc, False):
+            pc.solido(g, [(x + u, py0 + v, z0 + e + t) for u, v, t in pts])
 
 
-def _pecas_porta(el: Porta) -> list[Peca]:
+def _pecas_porta(el: Porta, pux: ModeloPuxador) -> list[Peca]:
     """Porta avulsa: a mesma porta sobreposta de uma caixa, sem a caixa."""
     pc = _Pecas()
-    _portas_giro(
-        pc, el.largura + 4, el.altura + 4, 0, el.espessura, 0, _configs(el.config_portas, 1)
-    )
+    corpo = _Porta(el.largura + 4, el.altura + 4, 0, el.espessura, 0, el.y)
+    _portas_giro(pc, corpo, _configs(el.config_portas, 1), el, pux, 0)
     return [_deslocar(p, -2, -2, 0) for p in pc.lista]
 
 
@@ -286,27 +421,41 @@ def _deslocar(p: Peca, dx: float, dy: float, dz: float) -> Peca:
     )
 
 
-def _pecas_gaveteiro(el: Gaveteiro) -> list[Peca]:
-    """Caixa sem divisórias nem prateleiras e as gavetas no padrão de mercado."""
+def _pecas_gaveteiro(el: Gaveteiro, pux: ModeloPuxador) -> list[Peca]:
+    """Caixa sem divisórias nem prateleiras, o LED e as gavetas no padrão de mercado."""
     pc = _Pecas()
     _corpo_caixa(pc, el, 0, 0)
-    _gavetas(
-        pc, el.largura, el.altura, el.profundidade, el.espessura, el.rodape, el.gavetas, el.trilho
-    )
+    _led(pc, el, 0)
+    _gavetas(pc, el, el.largura, el.altura, el.espessura, el.rodape, pux)
     return pc.lista
 
 
 def _gavetas(
-    pc: _Pecas, largura: float, alt: float, prof: float, e: float, r: float, g: int, trilho: str
+    pc: _Pecas,
+    el: Gaveteiro | Gavetas,
+    largura: float,
+    alt: float,
+    e: float,
+    r: float,
+    pux: ModeloPuxador,
 ) -> None:
     """Frentes com 3 mm entre si, caixa da gaveta em 15 mm e trilho a 37 mm da base da frente."""
+    prof, g, trilho = el.profundidade, el.gavetas, el.trilho
     hf = (alt - r - 4 - 3 * (g - 1)) / g
     tl = max((t for t in TRILHOS_GAVETA if t <= prof - 10), default=0)
     folga = 21 if trilho == "oculto" else 12.5
     altura_caixa, t = max(60, hf - 40), 15
     for k in range(g):
         y0 = r + 2 + k * (hf + 3)
-        pc.add("frente", 2, largura - 2, y0, y0 + hf, prof, prof + e)
+        if el.frente == "shaker" and el.miolo != "chapa":
+            _quadro_miolo(pc, el, (2, largura - 2, y0, y0 + hf), prof, e, "frente", "quadro-frente")
+        else:
+            pc.add("frente", 2, largura - 2, y0, y0 + hf, prof, prof + e)
+        if pux.forma != "toque":
+            for gp, pts in pecas_puxador(
+                pux, largura - 4, hf, "cima", (largura - 4) / 2, pux.onde == "centro"
+            ):
+                pc.solido(gp, [(2 + u, y0 + v, prof + e + w) for u, v, w in pts])
         if tl <= 0:
             continue
         xb0, xb1, yb, z0 = e + folga, largura - e - folga, y0 + 12, prof - 2 - tl
@@ -325,13 +474,16 @@ def _gavetas(
                 pc.add("trilho", a0, a1, ty - 22.5, ty + 22.5, z0, zf)
 
 
-def _pecas_gavetas(el: Gavetas) -> list[Peca]:
+def _pecas_gavetas(el: Gavetas, pux: ModeloPuxador) -> list[Peca]:
     """Gavetas num vão de chapas: as do gaveteiro sem a caixa, com a frente sobreposta ao vão."""
     pc = _Pecas()
-    alt = el.frente_y1 - el.frente_y0 + 4
-    _gavetas(pc, el.largura + 36, alt, el.profundidade, 18, 0, el.gavetas, el.trilho)
+    _gavetas(pc, el, el.largura + 36, el.frente_y1 - el.frente_y0 + 4, 18, 0, pux)
     pecas = [_deslocar(p, -18, el.frente_y0 - 2, 0) for p in pc.lista]
-    return [replace(p, x0=el.frente_x0, x1=el.frente_x1) if p.g == "frente" else p for p in pecas]
+    lisa = el.frente == "lisa"
+    return [
+        replace(p, x0=el.frente_x0, x1=el.frente_x1) if p.g == "frente" and lisa else p
+        for p in pecas
+    ]
 
 
 def niveis_metalon(el: Metalon) -> tuple[list[float], float]:
