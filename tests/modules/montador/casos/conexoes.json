@@ -1,0 +1,2110 @@
+[
+ {
+  "nome": "vão curto",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 3000.0,
+    "P": 2200.0,
+    "A": 2700.0
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Móvel m1"
+    },
+    {
+     "id": "m2",
+     "nome": "Móvel m2"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "L": 800.0,
+     "A": 850.0,
+     "P": 540.0,
+     "e": 18.0,
+     "N": 1,
+     "fundo": false,
+     "tipo": "caixa"
+    },
+    {
+     "id": "e2",
+     "movel": "m2",
+     "L": 800.0,
+     "A": 650.0,
+     "P": 350.0,
+     "y": 1400.0,
+     "e": 18.0,
+     "N": 1,
+     "fundo": false,
+     "tipo": "caixa"
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "1 ponto para conferir",
+   "pontos_para_conferir": 1,
+   "conexoes": [
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Vão de 550 mm",
+     "detalhe": "Entre Móvel m1 e Móvel m2. O mínimo deste projeto é 600 mm.",
+     "correcao": {
+      "texto": "Subir o aéreo 50 mm",
+      "movel": "m2",
+      "dx": 0,
+      "dy": 50.0,
+      "dz": 0
+     }
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Móvel m1: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Pendurado na parede",
+     "detalhe": "Móvel m2: trilho de aço e 2 suportes reguláveis por módulo, bucha 8 na alvenaria.",
+     "correcao": null
+    }
+   ]
+  }
+ },
+ {
+  "nome": "vão sobre o cooktop",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 3000.0,
+    "P": 2200.0,
+    "A": 2700.0
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Móvel m1"
+    },
+    {
+     "id": "m2",
+     "nome": "Móvel m2"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "L": 800.0,
+     "A": 850.0,
+     "P": 540.0,
+     "e": 18.0,
+     "N": 1,
+     "fundo": false,
+     "tipo": "caixa"
+    },
+    {
+     "id": "e2",
+     "movel": "m1",
+     "L": 800.0,
+     "A": 20.0,
+     "P": 600.0,
+     "y": 850.0,
+     "tipo": "painel",
+     "orient": "horizontal",
+     "e": 20.0,
+     "mat": "pedra",
+     "pedra": "carrara",
+     "cooktop": 4
+    },
+    {
+     "id": "e3",
+     "movel": "m2",
+     "L": 800.0,
+     "A": 650.0,
+     "P": 350.0,
+     "y": 1490.0,
+     "e": 18.0,
+     "N": 1,
+     "fundo": false,
+     "tipo": "caixa"
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "1 ponto para conferir",
+   "pontos_para_conferir": 1,
+   "conexoes": [
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e2",
+      "e3"
+     ],
+     "titulo": "Vão de 620 mm",
+     "detalhe": "Entre Móvel m1 (chapa) e Móvel m2. Está em cima do cooktop: o mínimo deste projeto é 650 mm (confira o manual do cooktop e da coifa).",
+     "correcao": {
+      "texto": "Subir o aéreo 30 mm",
+      "movel": "m2",
+      "dx": 0,
+      "dy": 30.0,
+      "dz": 0
+     }
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Móvel m1: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e3"
+     ],
+     "titulo": "Pendurado na parede",
+     "detalhe": "Móvel m2: trilho de aço e 2 suportes reguláveis por módulo, bucha 8 na alvenaria.",
+     "correcao": null
+    }
+   ]
+  }
+ },
+ {
+  "nome": "colisão",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 3000.0,
+    "P": 2200.0,
+    "A": 2700.0
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Móvel m1"
+    },
+    {
+     "id": "m2",
+     "nome": "Móvel m2"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "L": 800.0,
+     "A": 850.0,
+     "P": 540.0,
+     "e": 18.0,
+     "N": 1,
+     "fundo": false,
+     "tipo": "caixa"
+    },
+    {
+     "id": "e2",
+     "movel": "m2",
+     "L": 800.0,
+     "A": 850.0,
+     "P": 540.0,
+     "x": 700.0,
+     "e": 18.0,
+     "N": 1,
+     "fundo": false,
+     "tipo": "caixa"
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "1 ponto para conferir",
+   "pontos_para_conferir": 1,
+   "conexoes": [
+    {
+     "tipo": "erro",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Colisão",
+     "detalhe": "Móvel m1 e Móvel m2 ocupam o mesmo espaço (100 mm). Afaste um dos dois.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Móvel m1: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Móvel m2: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    }
+   ]
+  }
+ },
+ {
+  "nome": "apoio e união",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 3000.0,
+    "P": 2200.0,
+    "A": 2700.0
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Móvel m1"
+    },
+    {
+     "id": "m2",
+     "nome": "Móvel m2"
+    },
+    {
+     "id": "m3",
+     "nome": "Móvel m3"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "L": 800.0,
+     "A": 850.0,
+     "P": 540.0,
+     "e": 18.0,
+     "N": 1,
+     "fundo": false,
+     "tipo": "caixa"
+    },
+    {
+     "id": "e2",
+     "movel": "m2",
+     "L": 800.0,
+     "A": 850.0,
+     "P": 540.0,
+     "x": 800.0,
+     "e": 18.0,
+     "N": 1,
+     "fundo": false,
+     "tipo": "caixa"
+    },
+    {
+     "id": "e3",
+     "movel": "m3",
+     "L": 1600.0,
+     "A": 20.0,
+     "P": 600.0,
+     "y": 850.0,
+     "tipo": "painel",
+     "orient": "horizontal",
+     "e": 20.0
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "Tudo encaixado",
+   "pontos_para_conferir": 0,
+   "conexoes": [
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "União lateral",
+     "detalhe": "Móvel m1 encosta em Móvel m2: 3 parafusos de união, frentes alinhadas.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1",
+      "e3"
+     ],
+     "titulo": "Apoio",
+     "detalhe": "Móvel m3 apoiada sobre Móvel m1. Fixar com cantoneira por baixo e silicone; sobra 60 mm na frente (pingadeira).",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e2",
+      "e3"
+     ],
+     "titulo": "Apoio",
+     "detalhe": "Móvel m3 apoiada sobre Móvel m2. Fixar com cantoneira por baixo e silicone; sobra 60 mm na frente (pingadeira).",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Móvel m1: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Móvel m2: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e3"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Móvel m3: rodabanca de 100 mm e silicone na junta com a parede.",
+     "correcao": null
+    }
+   ]
+  }
+ },
+ {
+  "nome": "geladeira",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 3000.0,
+    "P": 2200.0,
+    "A": 2700.0
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Móvel m1"
+    },
+    {
+     "id": "m2",
+     "nome": "Móvel m2"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "L": 700.0,
+     "A": 1800.0,
+     "P": 700.0,
+     "tipo": "aparelho",
+     "ap": "geladeira"
+    },
+    {
+     "id": "e2",
+     "movel": "m2",
+     "L": 800.0,
+     "A": 400.0,
+     "P": 350.0,
+     "y": 1810.0,
+     "e": 18.0,
+     "N": 1,
+     "fundo": false,
+     "tipo": "caixa"
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "1 ponto para conferir",
+   "pontos_para_conferir": 1,
+   "conexoes": [
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Folga de 10 mm",
+     "detalhe": "Móvel m2 sobre a geladeira: deixe pelo menos 30 mm para a ventilação (confira o manual).",
+     "correcao": {
+      "texto": "Subir o aéreo 20 mm",
+      "movel": "m2",
+      "dx": 0,
+      "dy": 20.0,
+      "dz": 0
+     }
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Móvel m1: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Pendurado na parede",
+     "detalhe": "Móvel m2: trilho de aço e 2 suportes reguláveis por módulo, bucha 8 na alvenaria.",
+     "correcao": null
+    }
+   ]
+  }
+ },
+ {
+  "nome": "ilha",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 3000.0,
+    "P": 2200.0,
+    "A": 2700.0
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Balcão"
+    },
+    {
+     "id": "m2",
+     "nome": "Ilha",
+     "solto": "ilha"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "L": 2000.0,
+     "A": 850.0,
+     "P": 540.0,
+     "e": 18.0,
+     "N": 1,
+     "fundo": false,
+     "tipo": "caixa"
+    },
+    {
+     "id": "e2",
+     "movel": "m2",
+     "L": 1500.0,
+     "A": 850.0,
+     "P": 800.0,
+     "z": 1340.0,
+     "e": 18.0,
+     "N": 1,
+     "fundo": false,
+     "tipo": "caixa"
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "1 ponto para conferir",
+   "pontos_para_conferir": 1,
+   "conexoes": [
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Balcão: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Corredor de 800 mm",
+     "detalhe": "Entre ilha e o balcão da parede. Para duas pessoas e porta de lava-louças aberta, deixe de 900 a 1.200 mm.",
+     "correcao": {
+      "texto": "Afastar para 1.000 mm",
+      "movel": "m2",
+      "dx": 0,
+      "dy": 0,
+      "dz": 200.0
+     }
+    }
+   ]
+  }
+ },
+ {
+  "nome": "parede",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 3000.0,
+    "P": 2200.0,
+    "A": 2700.0
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Móvel m1"
+    },
+    {
+     "id": "m2",
+     "nome": "Móvel m2"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "L": 800.0,
+     "A": 850.0,
+     "P": 540.0,
+     "z": 100.0,
+     "e": 18.0,
+     "N": 1,
+     "fundo": false,
+     "tipo": "caixa"
+    },
+    {
+     "id": "e2",
+     "movel": "m2",
+     "L": 800.0,
+     "A": 850.0,
+     "P": 540.0,
+     "x": 2600.0,
+     "e": 18.0,
+     "N": 1,
+     "fundo": false,
+     "tipo": "caixa"
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "2 pontos para conferir",
+   "pontos_para_conferir": 2,
+   "conexoes": [
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e1"
+     ],
+     "titulo": "Afastado da parede",
+     "detalhe": "Móvel m1 está a 100 mm da parede do fundo.",
+     "correcao": {
+      "texto": "Encostar na parede",
+      "movel": "m1",
+      "dx": 0,
+      "dy": 0,
+      "dz": -100.0
+     }
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Móvel m2: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "erro",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Fora do ambiente",
+     "detalhe": "Móvel m2 passa das paredes medidas. Confira as medidas do ambiente.",
+     "correcao": null
+    }
+   ]
+  }
+ },
+ {
+  "nome": "sofá em L",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 3000.0,
+    "P": 2200.0,
+    "A": 2700.0
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Sofá",
+     "solto": "chao"
+    },
+    {
+     "id": "m2",
+     "nome": "Mesa",
+     "solto": "chao"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "L": 2800.0,
+     "A": 850.0,
+     "P": 1600.0,
+     "z": 500.0,
+     "tipo": "aparelho",
+     "ap": "sofa",
+     "chaise": "esquerda"
+    },
+    {
+     "id": "e2",
+     "movel": "m2",
+     "L": 900.0,
+     "A": 400.0,
+     "P": 500.0,
+     "x": 1300.0,
+     "z": 520.0,
+     "e": 18.0,
+     "N": 1,
+     "fundo": false,
+     "tipo": "caixa"
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "Tudo encaixado",
+   "pontos_para_conferir": 0,
+   "conexoes": [
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1"
+     ],
+     "titulo": "Solto",
+     "detalhe": "Sofá: peças soltas, fora da marcenaria.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Solto",
+     "detalhe": "Mesa: peças soltas, fora da marcenaria.",
+     "correcao": null
+    }
+   ]
+  }
+ },
+ {
+  "nome": "exemplo referencia",
+  "projeto": {
+   "nome": "Torre quente",
+   "amb": {
+    "L": 3400.0,
+    "P": 2400.0,
+    "A": 2700.0
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Torre quente"
+    },
+    {
+     "id": "m2",
+     "nome": "Fogão"
+    },
+    {
+     "id": "m3",
+     "nome": "Balcão da pia"
+    },
+    {
+     "id": "m4",
+     "nome": "Geladeira"
+    },
+    {
+     "id": "m5",
+     "nome": "Aéreos"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "L": 600.0,
+     "A": 150.0,
+     "P": 560.0,
+     "tipo": "pes"
+    },
+    {
+     "puxModelo": "cava-reta",
+     "id": "e2",
+     "movel": "m1",
+     "L": 600.0,
+     "A": 700.0,
+     "P": 560.0,
+     "y": 150.0,
+     "e": 18.0,
+     "N": 1,
+     "tipo": "caixa",
+     "n": 1,
+     "cfgPortas": [
+      {
+       "lado": "direita",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "id": "e3",
+     "movel": "m1",
+     "L": 600.0,
+     "A": 450.0,
+     "P": 560.0,
+     "y": 850.0,
+     "e": 18.0,
+     "tipo": "nicho",
+     "nichoEscuro": true
+    },
+    {
+     "id": "e4",
+     "movel": "m1",
+     "L": 600.0,
+     "A": 450.0,
+     "P": 560.0,
+     "y": 1300.0,
+     "e": 18.0,
+     "tipo": "nicho",
+     "nichoEscuro": true
+    },
+    {
+     "puxModelo": "cava-reta",
+     "id": "e5",
+     "movel": "m1",
+     "L": 600.0,
+     "A": 550.0,
+     "P": 560.0,
+     "y": 1750.0,
+     "e": 18.0,
+     "tipo": "caixa",
+     "n": 1,
+     "cfgPortas": [
+      {
+       "lado": "cima",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "id": "e6",
+     "movel": "m1",
+     "L": 450.0,
+     "A": 300.0,
+     "P": 380.0,
+     "x": 75.0,
+     "y": 868.0,
+     "z": 140.0,
+     "tipo": "aparelho",
+     "ap": "forno"
+    },
+    {
+     "id": "e7",
+     "movel": "m1",
+     "L": 480.0,
+     "A": 290.0,
+     "P": 360.0,
+     "x": 60.0,
+     "y": 1318.0,
+     "z": 160.0,
+     "tipo": "aparelho",
+     "ap": "micro"
+    },
+    {
+     "id": "e8",
+     "movel": "m2",
+     "L": 760.0,
+     "A": 900.0,
+     "P": 600.0,
+     "x": 620.0,
+     "tipo": "aparelho",
+     "ap": "fogao"
+    },
+    {
+     "id": "e9",
+     "movel": "m3",
+     "L": 1200.0,
+     "A": 150.0,
+     "P": 540.0,
+     "x": 1400.0,
+     "tipo": "pes"
+    },
+    {
+     "puxModelo": "cava-reta",
+     "id": "e10",
+     "movel": "m3",
+     "L": 800.0,
+     "A": 700.0,
+     "P": 540.0,
+     "x": 1400.0,
+     "y": 150.0,
+     "e": 18.0,
+     "N": 1,
+     "tipo": "caixa",
+     "n": 2,
+     "cfgPortas": [
+      {
+       "lado": "esquerda",
+       "dob": 2
+      },
+      {
+       "lado": "direita",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "puxModelo": "cava-reta",
+     "G": 2,
+     "id": "e11",
+     "movel": "m3",
+     "L": 400.0,
+     "A": 700.0,
+     "P": 540.0,
+     "x": 2200.0,
+     "y": 150.0,
+     "e": 18.0,
+     "tipo": "gaveteiro"
+    },
+    {
+     "id": "e12",
+     "movel": "m3",
+     "L": 1200.0,
+     "A": 600.0,
+     "P": 580.0,
+     "x": 1400.0,
+     "y": 850.0,
+     "tipo": "painel",
+     "orient": "horizontal",
+     "e": 20.0,
+     "mat": "pedra",
+     "pedra": "sao-gabriel",
+     "cuba": "simples",
+     "cubaX": 400.0
+    },
+    {
+     "id": "e13",
+     "movel": "m4",
+     "L": 700.0,
+     "A": 1800.0,
+     "P": 700.0,
+     "x": 2640.0,
+     "tipo": "aparelho",
+     "ap": "geladeira"
+    },
+    {
+     "puxModelo": "cava-reta",
+     "id": "e14",
+     "movel": "m5",
+     "L": 760.0,
+     "A": 400.0,
+     "P": 350.0,
+     "x": 620.0,
+     "y": 1900.0,
+     "e": 18.0,
+     "tipo": "caixa",
+     "n": 1,
+     "cfgPortas": [
+      {
+       "lado": "cima",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "id": "e15",
+     "movel": "m5",
+     "L": 600.0,
+     "A": 100.0,
+     "P": 480.0,
+     "x": 700.0,
+     "y": 1800.0,
+     "tipo": "aparelho",
+     "ap": "coifa"
+    },
+    {
+     "puxModelo": "cava-reta",
+     "id": "e16",
+     "movel": "m5",
+     "L": 1200.0,
+     "A": 650.0,
+     "P": 350.0,
+     "x": 1400.0,
+     "y": 1650.0,
+     "e": 18.0,
+     "D": 1,
+     "N": 1,
+     "led": "embaixo",
+     "ledCor": "neutra",
+     "tipo": "caixa",
+     "n": 2,
+     "cfgPortas": [
+      {
+       "lado": "esquerda",
+       "dob": 2
+      },
+      {
+       "lado": "direita",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "puxModelo": "cava-reta",
+     "id": "e17",
+     "movel": "m5",
+     "L": 740.0,
+     "A": 400.0,
+     "P": 350.0,
+     "x": 2620.0,
+     "y": 1900.0,
+     "e": 18.0,
+     "tipo": "caixa",
+     "n": 1,
+     "cfgPortas": [
+      {
+       "lado": "cima",
+       "dob": 2
+      }
+     ]
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "Tudo encaixado",
+   "pontos_para_conferir": 0,
+   "conexoes": [
+    {
+     "tipo": "ok",
+     "ids": [
+      "e8",
+      "e15"
+     ],
+     "titulo": "Vão de 804 mm",
+     "detalhe": "Entre Fogão e Aéreos (eletrodoméstico). Sobre o fogão: o mínimo deste projeto é 650 mm (confira o manual da coifa).",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e12",
+      "e16"
+     ],
+     "titulo": "Vão de 772 mm",
+     "detalhe": "Entre Balcão da pia (chapa) e Aéreos (caixa em chapa). Dentro do mínimo do projeto (600 mm).",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e13",
+      "e17"
+     ],
+     "titulo": "Sobre a geladeira",
+     "detalhe": "Aéreos (caixa em chapa) com 100 mm de folga para a ventilação.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1",
+      "e2",
+      "e3",
+      "e4",
+      "e5",
+      "e6",
+      "e7"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Torre quente: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e8"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Fogão: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e9",
+      "e10",
+      "e11",
+      "e12"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Balcão da pia: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e13"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Geladeira: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e14",
+      "e15",
+      "e16",
+      "e17"
+     ],
+     "titulo": "Pendurado na parede",
+     "detalhe": "Aéreos: trilho de aço e 2 suportes reguláveis por módulo, bucha 8 na alvenaria.",
+     "correcao": null
+    }
+   ]
+  }
+ },
+ {
+  "nome": "exemplo ilha",
+  "projeto": {
+   "nome": "Torre do café e torre quente",
+   "amb": {
+    "L": 5700.0,
+    "P": 5000.0,
+    "A": 2700.0
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Torre do café e torre quente"
+    },
+    {
+     "id": "m2",
+     "nome": "Balcão"
+    },
+    {
+     "id": "m3",
+     "nome": "Aéreos"
+    },
+    {
+     "id": "m6",
+     "nome": "Coluna da geladeira"
+    },
+    {
+     "id": "m4",
+     "nome": "Ilha",
+     "solto": "ilha"
+    },
+    {
+     "id": "m5",
+     "nome": "Pendentes",
+     "solto": "teto"
+    },
+    {
+     "id": "m7",
+     "nome": "Banquetas",
+     "solto": "chao"
+    }
+   ],
+   "elementos": [
+    {
+     "puxModelo": "perfil-al",
+     "id": "e1",
+     "movel": "m1",
+     "L": 600.0,
+     "A": 850.0,
+     "P": 560.0,
+     "e": 18.0,
+     "N": 1,
+     "R": 100.0,
+     "tipo": "caixa",
+     "n": 1,
+     "cfgPortas": [
+      {
+       "lado": "esquerda",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "id": "e2",
+     "movel": "m1",
+     "L": 600.0,
+     "A": 500.0,
+     "P": 560.0,
+     "y": 850.0,
+     "e": 18.0,
+     "N": 1,
+     "led": "embaixo",
+     "tipo": "nicho"
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e3",
+     "movel": "m1",
+     "L": 600.0,
+     "A": 950.0,
+     "P": 560.0,
+     "y": 1350.0,
+     "e": 18.0,
+     "N": 2,
+     "tipo": "caixa",
+     "n": 1,
+     "cfgPortas": [
+      {
+       "lado": "esquerda",
+       "dob": 3
+      }
+     ]
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e4",
+     "movel": "m1",
+     "L": 600.0,
+     "A": 300.0,
+     "P": 560.0,
+     "y": 2300.0,
+     "e": 18.0,
+     "tipo": "caixa",
+     "n": 1,
+     "cfgPortas": [
+      {
+       "lado": "cima",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "puxModelo": "perfil-al",
+     "G": 2,
+     "id": "e5",
+     "movel": "m1",
+     "L": 650.0,
+     "A": 760.0,
+     "P": 560.0,
+     "x": 600.0,
+     "e": 18.0,
+     "R": 100.0,
+     "tipo": "gaveteiro"
+    },
+    {
+     "id": "e6",
+     "movel": "m1",
+     "L": 650.0,
+     "A": 650.0,
+     "P": 560.0,
+     "x": 600.0,
+     "y": 760.0,
+     "e": 18.0,
+     "tipo": "nicho"
+    },
+    {
+     "id": "e7",
+     "movel": "m1",
+     "L": 560.0,
+     "A": 580.0,
+     "P": 540.0,
+     "x": 645.0,
+     "y": 778.0,
+     "z": 10.0,
+     "tipo": "aparelho",
+     "ap": "forno"
+    },
+    {
+     "id": "e8",
+     "movel": "m1",
+     "L": 650.0,
+     "A": 450.0,
+     "P": 560.0,
+     "x": 600.0,
+     "y": 1410.0,
+     "e": 18.0,
+     "tipo": "nicho"
+    },
+    {
+     "id": "e9",
+     "movel": "m1",
+     "L": 560.0,
+     "A": 360.0,
+     "P": 400.0,
+     "x": 645.0,
+     "y": 1428.0,
+     "z": 150.0,
+     "tipo": "aparelho",
+     "ap": "micro"
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e10",
+     "movel": "m1",
+     "L": 650.0,
+     "A": 440.0,
+     "P": 560.0,
+     "x": 600.0,
+     "y": 1860.0,
+     "e": 18.0,
+     "tipo": "caixa",
+     "n": 1,
+     "cfgPortas": [
+      {
+       "lado": "cima",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e11",
+     "movel": "m1",
+     "L": 650.0,
+     "A": 300.0,
+     "P": 560.0,
+     "x": 600.0,
+     "y": 2300.0,
+     "e": 18.0,
+     "tipo": "caixa",
+     "n": 1,
+     "cfgPortas": [
+      {
+       "lado": "cima",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "id": "e12",
+     "movel": "m1",
+     "L": 1250.0,
+     "A": 100.0,
+     "P": 18.0,
+     "y": 2600.0,
+     "z": 462.0,
+     "tipo": "painel",
+     "orient": "vertical",
+     "e": 18.0
+    },
+    {
+     "puxModelo": "perfil-al",
+     "G": 3,
+     "id": "e13",
+     "movel": "m2",
+     "L": 550.0,
+     "A": 850.0,
+     "P": 560.0,
+     "x": 1250.0,
+     "e": 18.0,
+     "R": 100.0,
+     "tipo": "gaveteiro"
+    },
+    {
+     "puxModelo": "perfil-al",
+     "G": 2,
+     "id": "e14",
+     "movel": "m2",
+     "L": 900.0,
+     "A": 850.0,
+     "P": 560.0,
+     "x": 1800.0,
+     "e": 18.0,
+     "R": 100.0,
+     "tipo": "gaveteiro"
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e15",
+     "movel": "m2",
+     "L": 200.0,
+     "A": 850.0,
+     "P": 560.0,
+     "x": 2700.0,
+     "e": 18.0,
+     "N": 3,
+     "R": 100.0,
+     "tipo": "caixa",
+     "n": 1,
+     "cfgPortas": [
+      {
+       "lado": "direita",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "puxModelo": "perfil-al",
+     "G": 4,
+     "id": "e16",
+     "movel": "m2",
+     "L": 400.0,
+     "A": 850.0,
+     "P": 560.0,
+     "x": 2900.0,
+     "e": 18.0,
+     "R": 100.0,
+     "tipo": "gaveteiro"
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e17",
+     "movel": "m2",
+     "L": 1050.0,
+     "A": 850.0,
+     "P": 560.0,
+     "x": 3300.0,
+     "e": 18.0,
+     "R": 100.0,
+     "tipo": "caixa",
+     "n": 2,
+     "cfgPortas": [
+      {
+       "lado": "esquerda",
+       "dob": 2
+      },
+      {
+       "lado": "direita",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "id": "e18",
+     "movel": "m2",
+     "L": 596.0,
+     "A": 830.0,
+     "P": 580.0,
+     "x": 4352.0,
+     "tipo": "aparelho",
+     "ap": "lavalouca"
+    },
+    {
+     "id": "e19",
+     "movel": "m2",
+     "L": 3700.0,
+     "A": 600.0,
+     "P": 600.0,
+     "x": 1250.0,
+     "y": 850.0,
+     "tipo": "painel",
+     "orient": "horizontal",
+     "e": 20.0,
+     "mat": "pedra",
+     "pedra": "branco-dallas",
+     "rodabanca": 100,
+     "cooktop": 5,
+     "cooktopX": 1000.0,
+     "cuba": "simples",
+     "cubaX": 2575.0
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e20",
+     "movel": "m3",
+     "L": 550.0,
+     "A": 650.0,
+     "P": 350.0,
+     "x": 1250.0,
+     "y": 1650.0,
+     "e": 18.0,
+     "N": 1,
+     "led": "embaixo",
+     "ledCor": "neutra",
+     "tipo": "caixa",
+     "n": 1,
+     "cfgPortas": [
+      {
+       "lado": "esquerda",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e21",
+     "movel": "m3",
+     "L": 900.0,
+     "A": 630.0,
+     "P": 350.0,
+     "x": 1800.0,
+     "y": 1670.0,
+     "e": 18.0,
+     "tipo": "caixa",
+     "n": 2,
+     "cfgPortas": [
+      {
+       "lado": "esquerda",
+       "dob": 2
+      },
+      {
+       "lado": "direita",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "id": "e22",
+     "movel": "m3",
+     "L": 840.0,
+     "A": 100.0,
+     "P": 480.0,
+     "x": 1830.0,
+     "y": 1570.0,
+     "tipo": "aparelho",
+     "ap": "coifa"
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e23",
+     "movel": "m3",
+     "L": 600.0,
+     "A": 650.0,
+     "P": 350.0,
+     "x": 2700.0,
+     "y": 1650.0,
+     "e": 18.0,
+     "N": 1,
+     "led": "embaixo",
+     "ledCor": "neutra",
+     "tipo": "caixa",
+     "n": 1,
+     "cfgPortas": [
+      {
+       "lado": "direita",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e24",
+     "movel": "m3",
+     "L": 1650.0,
+     "A": 650.0,
+     "P": 350.0,
+     "x": 3300.0,
+     "y": 1650.0,
+     "e": 18.0,
+     "D": 2,
+     "N": 1,
+     "led": "prateleiras",
+     "ledAcion": "sensor",
+     "tipo": "caixa",
+     "n": 3,
+     "cfgPortas": [
+      {
+       "lado": "esquerda",
+       "dob": 2,
+       "folha": "vidro"
+      },
+      {
+       "lado": "esquerda",
+       "dob": 2,
+       "folha": "vidro"
+      },
+      {
+       "lado": "direita",
+       "dob": 2,
+       "folha": "vidro"
+      }
+     ]
+    },
+    {
+     "id": "e25",
+     "movel": "m3",
+     "L": 820.0,
+     "A": 220.0,
+     "P": 110.0,
+     "x": 3420.0,
+     "y": 1380.0,
+     "tipo": "aparelho",
+     "ap": "barra"
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e26",
+     "movel": "m3",
+     "L": 550.0,
+     "A": 300.0,
+     "P": 350.0,
+     "x": 1250.0,
+     "y": 2300.0,
+     "e": 18.0,
+     "tipo": "caixa",
+     "n": 1,
+     "cfgPortas": [
+      {
+       "lado": "cima",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e27",
+     "movel": "m3",
+     "L": 900.0,
+     "A": 300.0,
+     "P": 350.0,
+     "x": 1800.0,
+     "y": 2300.0,
+     "e": 18.0,
+     "tipo": "caixa",
+     "n": 2,
+     "cfgPortas": [
+      {
+       "lado": "cima",
+       "dob": 2
+      },
+      {
+       "lado": "cima",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e28",
+     "movel": "m3",
+     "L": 600.0,
+     "A": 300.0,
+     "P": 350.0,
+     "x": 2700.0,
+     "y": 2300.0,
+     "e": 18.0,
+     "tipo": "caixa",
+     "n": 1,
+     "cfgPortas": [
+      {
+       "lado": "cima",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e29",
+     "movel": "m3",
+     "L": 1650.0,
+     "A": 300.0,
+     "P": 350.0,
+     "x": 3300.0,
+     "y": 2300.0,
+     "e": 18.0,
+     "tipo": "caixa",
+     "n": 3,
+     "cfgPortas": [
+      {
+       "lado": "cima",
+       "dob": 2
+      },
+      {
+       "lado": "cima",
+       "dob": 2
+      },
+      {
+       "lado": "cima",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "id": "e30",
+     "movel": "m3",
+     "L": 3700.0,
+     "A": 100.0,
+     "P": 18.0,
+     "x": 1250.0,
+     "y": 2600.0,
+     "z": 252.0,
+     "tipo": "painel",
+     "orient": "vertical",
+     "e": 18.0
+    },
+    {
+     "id": "e31",
+     "movel": "m3",
+     "L": 18.0,
+     "A": 100.0,
+     "P": 210.0,
+     "x": 1250.0,
+     "y": 2600.0,
+     "z": 270.0,
+     "tipo": "painel",
+     "orient": "lateral",
+     "e": 18.0
+    },
+    {
+     "id": "e32",
+     "movel": "m3",
+     "L": 18.0,
+     "A": 100.0,
+     "P": 210.0,
+     "x": 4932.0,
+     "y": 2600.0,
+     "z": 270.0,
+     "tipo": "painel",
+     "orient": "lateral",
+     "e": 18.0
+    },
+    {
+     "id": "e33",
+     "movel": "m6",
+     "L": 18.0,
+     "A": 2600.0,
+     "P": 600.0,
+     "x": 4950.0,
+     "tipo": "painel",
+     "orient": "lateral",
+     "e": 18.0
+    },
+    {
+     "id": "e34",
+     "movel": "m6",
+     "L": 660.0,
+     "A": 1850.0,
+     "P": 680.0,
+     "x": 4990.0,
+     "tipo": "aparelho",
+     "ap": "geladeira"
+    },
+    {
+     "id": "e35",
+     "movel": "m6",
+     "L": 732.0,
+     "A": 700.0,
+     "P": 560.0,
+     "x": 4968.0,
+     "y": 1900.0,
+     "e": 18.0,
+     "D": 4,
+     "N": 3,
+     "tipo": "nicho"
+    },
+    {
+     "id": "e36",
+     "movel": "m6",
+     "L": 696.0,
+     "A": 664.0,
+     "P": 500.0,
+     "x": 4986.0,
+     "y": 1918.0,
+     "z": 40.0,
+     "tipo": "aparelho",
+     "ap": "vinhos",
+     "rows": 4,
+     "vazias": [
+      4,
+      12,
+      18
+     ]
+    },
+    {
+     "id": "e37",
+     "movel": "m6",
+     "L": 750.0,
+     "A": 100.0,
+     "P": 18.0,
+     "x": 4950.0,
+     "y": 2600.0,
+     "z": 462.0,
+     "tipo": "painel",
+     "orient": "vertical",
+     "e": 18.0
+    },
+    {
+     "puxModelo": "perfil-al",
+     "G": 3,
+     "id": "e38",
+     "movel": "m4",
+     "L": 800.0,
+     "A": 850.0,
+     "P": 580.0,
+     "x": 1800.0,
+     "z": 1720.0,
+     "rot": 180,
+     "e": 18.0,
+     "R": 100.0,
+     "tipo": "gaveteiro"
+    },
+    {
+     "puxModelo": "perfil-al",
+     "id": "e39",
+     "movel": "m4",
+     "L": 800.0,
+     "A": 850.0,
+     "P": 580.0,
+     "x": 2600.0,
+     "z": 1720.0,
+     "rot": 180,
+     "e": 18.0,
+     "N": 1,
+     "R": 100.0,
+     "tipo": "caixa",
+     "n": 2,
+     "cfgPortas": [
+      {
+       "lado": "esquerda",
+       "dob": 2
+      },
+      {
+       "lado": "direita",
+       "dob": 2
+      }
+     ]
+    },
+    {
+     "puxModelo": "perfil-al",
+     "G": 3,
+     "id": "e40",
+     "movel": "m4",
+     "L": 800.0,
+     "A": 850.0,
+     "P": 580.0,
+     "x": 3400.0,
+     "z": 1720.0,
+     "rot": 180,
+     "e": 18.0,
+     "R": 100.0,
+     "tipo": "gaveteiro"
+    },
+    {
+     "id": "e41",
+     "movel": "m4",
+     "L": 2720.0,
+     "A": 850.0,
+     "P": 18.0,
+     "x": 1800.0,
+     "z": 2300.0,
+     "tipo": "painel",
+     "orient": "vertical",
+     "e": 18.0
+    },
+    {
+     "id": "e42",
+     "movel": "m4",
+     "L": 580.0,
+     "A": 850.0,
+     "P": 320.0,
+     "x": 4200.0,
+     "z": 1720.0,
+     "rot": 90,
+     "e": 18.0,
+     "N": 2,
+     "tipo": "nicho"
+    },
+    {
+     "id": "e43",
+     "movel": "m4",
+     "L": 2820.0,
+     "A": 600.0,
+     "P": 1000.0,
+     "x": 1750.0,
+     "y": 850.0,
+     "z": 1700.0,
+     "tipo": "painel",
+     "orient": "horizontal",
+     "e": 20.0,
+     "mat": "pedra",
+     "pedra": "branco-dallas",
+     "borda": "saia"
+    },
+    {
+     "id": "e44",
+     "movel": "m5",
+     "L": 220.0,
+     "A": 1050.0,
+     "P": 220.0,
+     "x": 2350.0,
+     "y": 1650.0,
+     "z": 2090.0,
+     "tipo": "aparelho",
+     "ap": "pendente"
+    },
+    {
+     "id": "e45",
+     "movel": "m5",
+     "L": 220.0,
+     "A": 1050.0,
+     "P": 220.0,
+     "x": 3050.0,
+     "y": 1650.0,
+     "z": 2090.0,
+     "tipo": "aparelho",
+     "ap": "pendente"
+    },
+    {
+     "id": "e46",
+     "movel": "m5",
+     "L": 220.0,
+     "A": 1050.0,
+     "P": 220.0,
+     "x": 3750.0,
+     "y": 1650.0,
+     "z": 2090.0,
+     "tipo": "aparelho",
+     "ap": "pendente"
+    },
+    {
+     "id": "e47",
+     "movel": "m7",
+     "L": 420.0,
+     "A": 650.0,
+     "P": 420.0,
+     "x": 1890.0,
+     "z": 2450.0,
+     "tipo": "aparelho",
+     "ap": "banqueta"
+    },
+    {
+     "id": "e48",
+     "movel": "m7",
+     "L": 420.0,
+     "A": 650.0,
+     "P": 420.0,
+     "x": 2490.0,
+     "z": 2450.0,
+     "tipo": "aparelho",
+     "ap": "banqueta"
+    },
+    {
+     "id": "e49",
+     "movel": "m7",
+     "L": 420.0,
+     "A": 650.0,
+     "P": 420.0,
+     "x": 3090.0,
+     "z": 2450.0,
+     "tipo": "aparelho",
+     "ap": "banqueta"
+    },
+    {
+     "id": "e50",
+     "movel": "m7",
+     "L": 420.0,
+     "A": 650.0,
+     "P": 420.0,
+     "x": 3690.0,
+     "z": 2450.0,
+     "tipo": "aparelho",
+     "ap": "banqueta"
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "Tudo encaixado",
+   "pontos_para_conferir": 0,
+   "conexoes": [
+    {
+     "tipo": "ok",
+     "ids": [
+      "e5",
+      "e13",
+      "e6",
+      "e19"
+     ],
+     "titulo": "União lateral",
+     "detalhe": "Torre do café e torre quente encosta em Balcão: 2 parafusos de união, frentes alinhadas.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e8",
+      "e20",
+      "e10",
+      "e11",
+      "e26",
+      "e12",
+      "e31"
+     ],
+     "titulo": "União lateral",
+     "detalhe": "Torre do café e torre quente encosta em Aéreos: 2 parafusos de união, frentes alinhadas.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e18",
+      "e33",
+      "e19"
+     ],
+     "titulo": "União lateral",
+     "detalhe": "Balcão encosta em Coluna da geladeira: 3 parafusos de união, frentes alinhadas.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e24",
+      "e33",
+      "e29",
+      "e32",
+      "e37"
+     ],
+     "titulo": "União lateral",
+     "detalhe": "Aéreos encosta em Coluna da geladeira: 2 parafusos de união, frentes alinhadas.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e19",
+      "e20",
+      "e23"
+     ],
+     "titulo": "Vão de 772 mm",
+     "detalhe": "Entre Balcão e Aéreos. Dentro do mínimo do projeto (600 mm).",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e19",
+      "e22"
+     ],
+     "titulo": "Vão de 694 mm",
+     "detalhe": "Entre Balcão (chapa) e Aéreos (eletrodoméstico). Sobre o fogão: o mínimo deste projeto é 650 mm (confira o manual da coifa).",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e19",
+      "e24"
+     ],
+     "titulo": "Vão de 780 mm",
+     "detalhe": "Entre Balcão (chapa) e Aéreos (caixa em chapa). Dentro do mínimo do projeto (600 mm).",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1",
+      "e2",
+      "e3",
+      "e4",
+      "e5",
+      "e6",
+      "e7",
+      "e8",
+      "e9",
+      "e10",
+      "e11",
+      "e12"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Torre do café e torre quente: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e13",
+      "e14",
+      "e15",
+      "e16",
+      "e17",
+      "e18",
+      "e19"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Balcão: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e20",
+      "e21",
+      "e22",
+      "e23",
+      "e24",
+      "e25",
+      "e26",
+      "e27",
+      "e28",
+      "e29",
+      "e30",
+      "e31",
+      "e32"
+     ],
+     "titulo": "Pendurado na parede",
+     "detalhe": "Aéreos: trilho de aço e 2 suportes reguláveis por módulo, bucha 8 na alvenaria.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e33",
+      "e34",
+      "e35",
+      "e36",
+      "e37"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Coluna da geladeira: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e38",
+      "e39",
+      "e40",
+      "e41",
+      "e42",
+      "e43"
+     ],
+     "titulo": "Corredor de 1.076 mm",
+     "detalhe": "Entre ilha e o balcão da parede: dentro do recomendado (900 a 1.200 mm). Ilha presa no piso com cantoneiras; tomada no piso ou na lateral da ilha para os eletroportáteis.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e44",
+      "e45",
+      "e46"
+     ],
+     "titulo": "Preso no teto",
+     "detalhe": "Pendentes: pendentes no ponto de luz do teto.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e47",
+      "e48",
+      "e49",
+      "e50"
+     ],
+     "titulo": "Solto",
+     "detalhe": "Banquetas: peças soltas, fora da marcenaria.",
+     "correcao": null
+    }
+   ]
+  }
+ }
+]
