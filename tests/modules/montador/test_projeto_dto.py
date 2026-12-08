@@ -69,7 +69,17 @@ def test_limite_de_elementos():
         Projeto.model_validate(projeto(elementos=muitos))
 
 
-CHAPA = {"id": "e2", "tipo": "painel", "L": 600, "A": 700, "P": 350, "e": 18, "x": 0, "y": 0, "z": 0}
+CHAPA = {
+    "id": "e2",
+    "tipo": "painel",
+    "L": 600,
+    "A": 700,
+    "P": 350,
+    "e": 18,
+    "x": 0,
+    "y": 0,
+    "z": 0,
+}
 
 
 @pytest.mark.parametrize("orient", ["lateral", "horizontal", "vertical"])
@@ -79,7 +89,9 @@ def test_chapa_aceita_as_tres_posicoes_do_montador(orient):
     assert p.elementos[1].orient == orient
 
 
-@pytest.mark.parametrize("mudanca", [{"orient": "frente"}, {"orient": "lateral", "e": 0}, {"orient": "lateral", "y": -1}])
+@pytest.mark.parametrize(
+    "mudanca", [{"orient": "frente"}, {"orient": "lateral", "e": 0}, {"orient": "lateral", "y": -1}]
+)
 def test_chapa_rejeita_posicao_ou_medida_invalida(mudanca):
     """Chapa com posição desconhecida, espessura zero ou abaixo do chão é recusada."""
     with pytest.raises(ValidationError):
