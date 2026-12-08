@@ -23,6 +23,7 @@ from app.modules.montador.dtos.projeto import (
     Gaveteiro,
     Metalon,
     Painel,
+    Pes,
     Porta,
     Projeto,
 )
@@ -403,6 +404,14 @@ def _instrucoes(k: str, el: Elemento, ps: list[Peca]) -> tuple[str, list[str], s
                 "e só então solde tudo.",
                 ferr,
                 "Máquina de solda, esquadro magnético e esmerilhadeira",
+            )
+        if isinstance(el, Pes):
+            f(4 * len(ps), "parafuso 4 × 25")
+            return (
+                "Vire o móvel de lado, marque os pés a 50 mm das bordas e parafuse. Confira o "
+                "nível antes de apoiar o tampo.",
+                ferr,
+                ferramentas,
             )
         if isinstance(el, Painel):
             f(4, "cantoneira oculta")
