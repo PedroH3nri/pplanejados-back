@@ -23,3 +23,11 @@ Na fase 6 (produção e preço) entraram mais dois, com a mesma regra de cópia:
   a saia de pedra soma 40 mm × comprimento (no protótipo a conta saía em mm × m); caixa sem portas não
   conta porta nas horas; puxador por metro em gavetas usa a largura; vidro do metalon e prateleira de vidro
   8 mm entram no custo; linhas iguais (o mesmo puxador em vários elementos) viram uma linha só.
+
+Na fase 7 (marcenaria, marmoraria e montagem):
+
+- `producao.json`: projetos construídos e dois exemplos com a ordem de produção (etapas e horas), as
+  etiquetas das peças (código, medidas, material, chapa de origem, fita e usinagem), os pedidos da
+  marmoraria e os passos do plano de montagem (gerado pelo back). Diferenças do protótipo: pistão contado
+  pelas portas que abrem para cima (a geometria não desenha o pistão); montagem pula eletrodomésticos e
+  tampos de pedra; a nota da cuba só aparece quando o tampo tem cuba.
