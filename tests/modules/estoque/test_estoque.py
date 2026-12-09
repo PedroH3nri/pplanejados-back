@@ -153,3 +153,12 @@ def test_chapas_livres_para_o_plano_de_corte(client, auth):
             "local": "CH-18BTX",
         }
     ]
+
+
+def test_textura_do_padrao_do_montador(client, auth):
+    h = auth("gerente")
+    _, chapa, _ = _base(client, h)
+    r = client.patch(
+        f"/catalogo/produtos/{chapa['id']}", json={"textura_id": "branco-tx"}, headers=h
+    )
+    assert r.status_code == 200 and r.json()["textura_id"] == "branco-tx"

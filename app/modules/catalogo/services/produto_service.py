@@ -13,6 +13,7 @@ from app.modules.catalogo.models import CategoriaProduto, Produto, Unidade
 from app.modules.catalogo.services import categoria_service
 from app.modules.catalogo.services.heranca import CAMPOS_FISCAIS, herdar, marcar_proprios
 from app.modules.montador.models.catalogo import MontadorTextura
+from app.modules.montador.services.catalogo import TEXTURAS_PADRAO
 from app.modules.usuarios.models import Usuario
 from app.shared import arquivos
 
@@ -193,6 +194,7 @@ def _garantir_livres(sessao: Session, nome: str, codigo: str, ignorar: uuid.UUID
 
 
 def _conferir_textura(sessao: Session, textura_id: str | None) -> None:
-    """Textura do plano de corte precisa existir nos cadastros do montador."""
-    if textura_id and sessao.get(MontadorTextura, textura_id) is None:
+    """Textura do plano de corte precisa existir nos cadastros do montador (ou no padrão)."""
+    padrao = {t.id for t in TEXTURAS_PADRAO}
+    if textura_id and textura_id not in padrao and sessao.get(MontadorTextura, textura_id) is None:
         raise TexturaInvalida
