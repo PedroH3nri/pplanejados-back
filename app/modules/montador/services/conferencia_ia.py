@@ -1,0 +1,369 @@
+"""Conferência do que a IA devolve: arranjo contra a planta e elementos contra o volume do móvel."""
+
+from typing import Any
+
+from pydantic import TypeAdapter, ValidationError
+
+from app.modules.montador.dtos.ambientes import Estilo
+from app.modules.montador.dtos.geracao_ia import (
+    AparelhoIa,
+    ArranjoIa,
+    BarraIa,
+    CaixaIa,
+    ComposicaoIa,
+    GavetasIa,
+    GaveteiroIa,
+    MetalonIa,
+    MovelArranjo,
+    NichoIa,
+    PainelIa,
+    PesIa,
+    PortaIa,
+    ResumoPlanta,
+)
+from app.modules.montador.dtos.projeto import Elemento
+from app.modules.montador.services.cozinha import dob_recomendadas
+
+FOLGA = 2
+ALTURA_BAIXA = 1100
+ESPESSURA = 18
+SOBREPOE = {"cuba", "cubadupla", "tapete", "pendente"}
+_elemento = TypeAdapter(Elemento)
+
+
+def conferir_arranjo(planta: ResumoPlanta, arranjo: ArranjoIa) -> tuple[ArranjoIa, list[str]]:
+    """Tira os móveis fora da parede, do pé-direito, dos trechos livres ou em cima de outro."""
+    paredes = {p.letra: p for p in planta.paredes}
+    bons: list[MovelArranjo] = []
+    descartados: list[str] = []
+    for movel in arranjo.moveis:
+        motivo = _problema_do_movel(planta, paredes.get(movel.parede), movel, bons)
+        if motivo:
+            descartados.append(f"{movel.nome}: {motivo}")
+        else:
+            bons.append(movel)
+    return arranjo.model_copy(update={"moveis": bons}), descartados
+
+
+def _problema_do_movel(planta, parede, movel: MovelArranjo, aceitos: list[MovelArranjo]) -> str:
+    """Primeiro motivo para recusar o móvel na planta; vazio quando ele cabe."""
+    if parede is None:
+        return f"a parede {movel.parede} não existe."
+    if parede.diagonal:
+        return f"a parede {movel.parede} é diagonal."
+    fim, topo = movel.inicio_mm + movel.largura_mm, movel.altura_do_chao_mm + movel.altura_mm
+    if fim > parede.comprimento:
+        return f"passa do fim da parede {movel.parede} ({fim} de {parede.comprimento} mm)."
+    if topo > planta.pe_direito:
+        return f"passa do pé-direito ({topo} de {planta.pe_direito} mm)."
+    if not _dentro(movel.inicio_mm, fim, parede.livre_baixo):
+        return f"o trecho de {movel.inicio_mm} a {fim} mm tem porta, coluna ou falta passagem."
+    if topo > ALTURA_BAIXA and not _dentro(movel.inicio_mm, fim, parede.livre_alto):
+        return f"é alto e o trecho de {movel.inicio_mm} a {fim} mm tem janela."
+    for outro in aceitos:
+        if outro.parede == movel.parede and _cruza_arranjo(outro, movel):
+            return f"fica em cima de {outro.nome}."
+    return ""
+
+
+def _dentro(inicio: int, fim: int, trechos: list[tuple[int, int]]) -> bool:
+    """O intervalo cabe inteiro em algum trecho livre (com folga de arredondamento)."""
+    return any(a - FOLGA <= inicio and fim <= b + FOLGA for a, b in trechos)
+
+
+def _cruza_arranjo(a: MovelArranjo, b: MovelArranjo) -> bool:
+    """Dois móveis da mesma parede ocupam o mesmo pedaço de parede na mesma altura."""
+    xa, xb = (a.inicio_mm, a.inicio_mm + a.largura_mm), (b.inicio_mm, b.inicio_mm + b.largura_mm)
+    ya = (a.altura_do_chao_mm, a.altura_do_chao_mm + a.altura_mm)
+    yb = (b.altura_do_chao_mm, b.altura_do_chao_mm + b.altura_mm)
+    return _cruza(xa, xb) and _cruza(ya, yb)
+
+
+def _cruza(a: tuple[float, float], b: tuple[float, float]) -> bool:
+    """Dois intervalos se sobrepõem mais que a folga."""
+    return min(a[1], b[1]) - max(a[0], b[0]) > FOLGA
+
+
+def conferir_movel(
+    movel: MovelArranjo, composicao: ComposicaoIa, estilo: Estilo
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Converte e confere cada elemento; devolve os aceitos (formato do projeto) e os problemas."""
+    aceitos: list[tuple[Any, dict[str, Any]]] = []
+    problemas: list[str] = []
+    for i, el in enumerate(composicao.elementos, start=1):
+        nome = f"Elemento {i} ({el.tipo})"
+        anteriores = [a for a, _ in aceitos]
+        motivo = (
+            _fora_do_movel(movel, el) or _sem_vao(el, anteriores) or _sobreposto(el, anteriores)
+        )
+        if motivo:
+            problemas.append(f"{nome}: {motivo}")
+            continue
+        try:
+            convertido = converter(el, estilo, f"e{len(aceitos) + 1}")
+        except (ValidationError, ValueError) as erro:
+            problemas.append(f"{nome}: {_erro_curto(erro)}")
+            continue
+        aceitos.append((el, convertido))
+    return [c for _, c in aceitos], problemas
+
+
+def _fora_do_movel(movel: MovelArranjo, el: Any) -> str:
+    """Diz em que eixo o elemento passa do volume do móvel; vazio quando cabe."""
+    if el.x + el.L > movel.largura_mm + FOLGA:
+        return f"passa da largura do móvel ({el.x + el.L} de {movel.largura_mm} mm)."
+    if el.y + el.A > movel.altura_mm + FOLGA:
+        return f"passa da altura do móvel ({el.y + el.A} de {movel.altura_mm} mm)."
+    if el.z + el.P > movel.profundidade_mm + FOLGA:
+        return f"passa da profundidade do móvel ({el.z + el.P} de {movel.profundidade_mm} mm)."
+    return ""
+
+
+def _sem_vao(el: Any, aceitos: list[Any]) -> str:
+    """Gavetas precisam de um nicho aceito em volta; porta, de um nicho aceito logo atrás."""
+    if isinstance(el, GavetasIa) and not any(_contem(n, el) for n in _nichos(aceitos)):
+        return "gavetas precisam ficar dentro do vão de um nicho já montado."
+    if isinstance(el, PortaIa) and not any(_na_frente(n, el) for n in _nichos(aceitos)):
+        return "porta precisa ficar na frente do vão de um nicho já montado."
+    return ""
+
+
+def _nichos(aceitos: list[Any]) -> list[NichoIa]:
+    """Nichos já aceitos, que formam vãos para gavetas e portas avulsas."""
+    return [a for a in aceitos if isinstance(a, NichoIa)]
+
+
+def _contem(fora: Any, dentro: Any) -> bool:
+    """Diz se o bloco de dentro cabe no de fora, nos três eixos."""
+    pares = zip(_eixos(fora), _eixos(dentro), strict=True)
+    return all(f0 - FOLGA <= d0 and d1 <= f1 + FOLGA for (f0, f1), (d0, d1) in pares)
+
+
+def _na_frente(nicho: NichoIa, porta: PortaIa) -> bool:
+    """Diz se a porta cobre parte do vão do nicho e encosta na frente dele."""
+    (nx0, nx1), (ny0, ny1), (_, nz1) = _eixos(nicho)
+    dentro_x = nx0 - FOLGA <= porta.x and porta.x + porta.L <= nx1 + FOLGA
+    dentro_y = ny0 - FOLGA <= porta.y and porta.y + porta.A <= ny1 + FOLGA
+    return dentro_x and dentro_y and abs(porta.z - nz1) <= FOLGA
+
+
+def _pode_sobrepor(el: Any, outro: Any) -> bool:
+    """Cubas, tapete e pendente sobrepõem; gavetas ficam dentro do nicho que as contém."""
+    if any(isinstance(x, AparelhoIa) and x.ap in SOBREPOE for x in (el, outro)):
+        return True
+    return isinstance(el, GavetasIa) and isinstance(outro, NichoIa) and _contem(outro, el)
+
+
+def _sobreposto(el: Any, aceitos: list[Any]) -> str:
+    """Diz com qual elemento aceito este se sobrepõe (fora as exceções de _pode_sobrepor)."""
+    for i, outro in enumerate(aceitos, start=1):
+        if _pode_sobrepor(el, outro):
+            continue
+        if all(_cruza(a, b) for a, b in zip(_eixos(el), _eixos(outro), strict=True)):
+            return f"fica dentro do elemento {i} ({outro.tipo}) já aceito."
+    return ""
+
+
+def _eixos(el: Any) -> list[tuple[int, int]]:
+    """Intervalos do elemento em x, y e z."""
+    return [(el.x, el.x + el.L), (el.y, el.y + el.A), (el.z, el.z + el.P)]
+
+
+def _erro_curto(erro: Exception) -> str:
+    """Primeira mensagem do erro de validação, em uma linha."""
+    if isinstance(erro, ValidationError):
+        msg = erro.errors()[0]["msg"]
+        return msg.removeprefix("Value error, ")[:180]
+    return str(erro)[:180]
+
+
+def converter(el: Any, estilo: Estilo, id_: str) -> dict[str, Any]:
+    """Leva o elemento da IA para o contrato do projeto e valida; devolve com os nomes curtos."""
+    base = {"id": id_, "x": el.x, "y": el.y, "z": el.z, "L": el.L, "A": el.A, "P": el.P}
+    campos = _CONVERSORES[type(el)](el, estilo) | _personalidade(el, estilo)
+    validado = _elemento.validate_python(base | campos)
+    saida = validado.model_dump(mode="json", by_alias=True, exclude_none=True)
+    cor = getattr(el, "cor", None)
+    return saida | ({"cor": cor} if cor and cor != "interno" else {})
+
+
+def _personalidade(el: Any, estilo: Estilo) -> dict[str, Any]:
+    """Ponto de personalidade do estilo no elemento que a IA marcou (vidro, palhinha, ripado)."""
+    if not getattr(el, "personalidade", False):
+        return {}
+    tipo, ponto = el.tipo, estilo.personalidade
+    if ponto == "palhinha" and tipo in {"caixa", "porta"}:
+        return {"frente": "shaker", "molMiolo": "palhinha"}
+    if (
+        ponto == "vidro"
+        and tipo in {"caixa", "porta"}
+        and getattr(el, "abertura", "giro") == "giro"
+    ):
+        return {"cfgPortas": [c | {"folha": "vidro"} for c in _portas_de(el)]}
+    if ponto == "nicho" and tipo == "nicho":
+        return {"nichoEscuro": True, "led": "prateleiras"}
+    if ponto == "ripado" and tipo == "painel" and not el.pedra and _ripavel(el):
+        return {"e": ESPESSURA, "ripado": True, "ripaP": min(el.P - ESPESSURA, 100)}
+    return {}
+
+
+def _ripavel(el: PainelIa) -> bool:
+    """Painel de frente com profundidade para a ripa (18 mm de base + pelo menos 5 mm)."""
+    return el.orient == "vertical" and el.P >= ESPESSURA + 5
+
+
+def _portas_de(el: Any) -> list[dict[str, Any]]:
+    """Configuração das portas de giro do elemento (caixa ou porta avulsa)."""
+    if isinstance(el, PortaIa):
+        return [_config_porta_avulsa(el)]
+    altura = el.A - el.rodape
+    return [_porta(i, el.portas, altura, el) for i in range(el.portas)]
+
+
+def _caixa(el: CaixaIa, estilo: Estilo) -> dict[str, Any]:
+    """Caixa com portas de giro (lado e dobradiças pela altura) ou de correr."""
+    campos = {
+        "tipo": "caixa",
+        "e": ESPESSURA,
+        "D": el.divisorias,
+        "N": el.prateleiras,
+        "R": el.rodape,
+        "n": el.portas,
+        "abertura": el.abertura,
+        "frente": el.frente,
+        "molMiolo": el.miolo if el.frente == "shaker" else "chapa",
+        "puxModelo": estilo.puxador,
+    }
+    if el.led:
+        campos["led"] = "prateleiras"
+    if el.abertura == "giro" and el.portas:
+        campos["cfgPortas"] = _portas_de(el)
+    return campos
+
+
+def _porta(i: int, n: int, altura: float, el: CaixaIa) -> dict[str, Any]:
+    """Configuração de uma porta de giro: metade abre para cada lado; basculante abre para cima."""
+    if el.abre_para_cima:
+        return {"lado": "cima", "dob": 2, "folha": el.folha}
+    lado = "direita" if n == 1 else ("esquerda" if i < n / 2 else "direita")
+    return {"lado": lado, "dob": dob_recomendadas(altura), "folha": el.folha}
+
+
+def _nicho(el: NichoIa, _: Estilo) -> dict[str, Any]:
+    """Nicho aberto, com fundo escuro e LED opcionais."""
+    campos = {"tipo": "nicho", "e": ESPESSURA, "D": el.divisorias, "N": el.prateleiras}
+    campos["nichoEscuro"] = el.fundo_escuro
+    return campos | ({"led": "prateleiras"} if el.led else {})
+
+
+def _gaveteiro(el: GaveteiroIa, estilo: Estilo) -> dict[str, Any]:
+    """Gaveteiro com trilho telescópico e o puxador do estilo."""
+    return {
+        "tipo": "gaveteiro",
+        "e": ESPESSURA,
+        "G": el.gavetas,
+        "R": el.rodape,
+        "trilho": el.trilho,
+        "frente": el.frente,
+        "puxModelo": estilo.puxador,
+    }
+
+
+def _gavetas(el: GavetasIa, estilo: Estilo) -> dict[str, Any]:
+    """Gavetas no vão do nicho, com a frente do tamanho do vão."""
+    return {
+        "tipo": "gavetas",
+        "e": ESPESSURA,
+        "G": el.gavetas,
+        "trilho": el.trilho,
+        "frente": el.frente,
+        "puxModelo": estilo.puxador,
+        "fx0": 0,
+        "fx1": el.L,
+        "fy0": 0,
+        "fy1": el.A,
+    }
+
+
+def _porta_avulsa(el: PortaIa, estilo: Estilo) -> dict[str, Any]:
+    """Porta avulsa de 18 mm na frente do vão, com o puxador do estilo."""
+    return {
+        "tipo": "porta",
+        "P": None,
+        "e": ESPESSURA,
+        "frente": el.frente,
+        "molMiolo": el.miolo if el.frente == "shaker" else "chapa",
+        "puxModelo": estilo.puxador,
+        "cfgPortas": [_config_porta_avulsa(el)],
+    }
+
+
+def _config_porta_avulsa(el: PortaIa) -> dict[str, Any]:
+    """Lado, dobradiças (pelo lado que gira) e folha da porta avulsa."""
+    giro = el.L if el.lado == "cima" else el.A
+    return {"lado": el.lado, "dob": dob_recomendadas(giro), "folha": el.folha}
+
+
+def _painel(el: PainelIa, estilo: Estilo) -> dict[str, Any]:
+    """Chapa com a espessura no eixo da orientação; ripada usa o resto como ripa; ou pedra."""
+    espessura = {"lateral": el.L, "horizontal": el.A, "vertical": el.P}[el.orient]
+    campos: dict[str, Any] = {"tipo": "painel", "orient": el.orient, "cuba": el.cuba}
+    campos["cooktop"] = el.cooktop
+    if el.pedra:
+        return campos | {"mat": "pedra", "pedra": estilo.tampo, "e": espessura}
+    if el.ripado:
+        if not _ripavel(el):
+            raise ValueError("ripado só em painel de frente com 23 mm ou mais de profundidade")
+        return campos | {"e": ESPESSURA, "ripado": True, "ripaP": min(espessura - ESPESSURA, 100)}
+    return campos | {"e": espessura}
+
+
+def _metalon(el: MetalonIa, _: Estilo) -> dict[str, Any]:
+    """Estrutura de metalon: de piso conta prateleiras em N; suspensa em níveis com vão."""
+    campos = {
+        "tipo": "metalon",
+        "e": ESPESSURA,
+        "tubo": 30,
+        "matPrat": "vidro" if el.prateleira_de_vidro else "mdf",
+        "portasMet": el.portas,
+        "suspenso": el.suspenso,
+    }
+    if el.suspenso:
+        return campos | {"prats": el.prateleiras, "vaoPrat": max(el.A // el.prateleiras, 1)}
+    return campos | {"N": el.prateleiras}
+
+
+def _barra(el: BarraIa, _: Estilo) -> dict[str, Any]:
+    """Tubo solto: o comprimento vai em L e a seção é a do tubo."""
+    return {
+        "tipo": "barra",
+        "L": el.comprimento,
+        "A": None,
+        "P": None,
+        "orient": el.orient,
+        "tubo": el.tubo,
+    }
+
+
+def _pes(_: PesIa, __: Estilo) -> dict[str, Any]:
+    """Pés palito de 30 mm."""
+    return {"tipo": "pes", "diam": 30}
+
+
+def _aparelho(el: AparelhoIa, _: Estilo) -> dict[str, Any]:
+    """Aparelho ou objeto, só volume de referência."""
+    return {"tipo": "aparelho", "ap": el.ap}
+
+
+_CONVERSORES = {
+    CaixaIa: _caixa,
+    NichoIa: _nicho,
+    GaveteiroIa: _gaveteiro,
+    GavetasIa: _gavetas,
+    PortaIa: _porta_avulsa,
+    BarraIa: _barra,
+    PainelIa: _painel,
+    MetalonIa: _metalon,
+    PesIa: _pes,
+    AparelhoIa: _aparelho,
+}
