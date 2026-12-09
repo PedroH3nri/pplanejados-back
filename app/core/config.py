@@ -19,19 +19,22 @@ class Settings(BaseSettings):
     cookie_path: str = "/api/auth"
 
     arquivos_dir: str = "arquivos"
+    app_url: str = "http://localhost:5173"
 
     login_max_tentativas: int = 5
     login_bloqueio_minutos: int = 15
 
     @model_validator(mode="after")
     def _exigir_segredo_fora_do_dev(self) -> "Settings":
-        """Exige PPLANEJADOS_JWT_SECRET forte em staging e produção; no dev gera um por processo."""
+        """Exige segredo forte e endereço https do app fora do dev; no dev gera o segredo."""
         if self.jwt_secret is None:
             if self.env in ("production", "staging"):
                 raise ValueError("PPLANEJADOS_JWT_SECRET é obrigatório fora do desenvolvimento")
             self.jwt_secret = SecretStr(secrets.token_urlsafe(48))
         if len(self.jwt_secret.get_secret_value()) < 32:
             raise ValueError("PPLANEJADOS_JWT_SECRET precisa ter pelo menos 32 caracteres")
+        if self.env in ("production", "staging") and not self.app_url.startswith("https://"):
+            raise ValueError("PPLANEJADOS_APP_URL precisa ser o endereço https do app")
         return self
 
     @property
