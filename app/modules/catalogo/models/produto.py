@@ -32,6 +32,9 @@ class Produto(Entidade, Base):
     chapa_altura: Mapped[int | None] = mapped_column(Integer)
     espessura: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
     uso_montador: Mapped[str | None] = mapped_column(String(80))
+    # Para o plano de corte do montador: material da chapa e textura (cadastro do montador).
+    material_chapa: Mapped[str | None] = mapped_column(String(12))
+    textura_id: Mapped[str | None] = mapped_column(String(40))
     perda_percentual: Mapped[Decimal] = mapped_column(Numeric(5, 2))
     estoque_minimo: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), default=Decimal("0"), server_default="0"

@@ -5,8 +5,10 @@ from app.core.config import settings
 from app.modules.auditoria.controllers.auditoria_controller import router as auditoria
 from app.modules.catalogo.controllers.catalogo_controller import router as catalogo
 from app.modules.clientes.controllers.cliente_controller import router as clientes
+from app.modules.compras.controllers.compras_controller import router as compras
 from app.modules.empresa.controllers.empresa_controller import router as empresa
 from app.modules.equipe.controllers.equipe_controller import router as equipe
+from app.modules.estoque.controllers.estoque_controller import router as estoque
 from app.modules.fornecedores.controllers.fornecedor_controller import router as fornecedores
 from app.modules.negociacoes.controllers.negociacao_controller import router as negociacoes
 from app.modules.orcamentos.controllers.movel_controller import router as moveis
@@ -40,7 +42,7 @@ def create_app() -> FastAPI:
 
     rotas = (auth, perfil, usuarios, equipe, auditoria, clientes, negociacoes)
     rotas += (orcamentos, moveis, propostas, formas, vendas)
-    rotas += (empresa, catalogo, fornecedores)
+    rotas += (empresa, catalogo, fornecedores, estoque, compras)
     for router in rotas:
         app.include_router(router)
     return app

@@ -2,7 +2,7 @@
 
 import uuid
 from decimal import Decimal
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -25,6 +25,8 @@ Perda = Annotated[Decimal, Field(ge=0, le=50, max_digits=5, decimal_places=2)]
 Margem = Annotated[Decimal, Field(gt=0, lt=90, max_digits=5, decimal_places=2)]
 Quantidade = Annotated[Decimal, Field(ge=0, le=1_000_000, max_digits=12, decimal_places=2)]
 Milimetros = Annotated[int, Field(ge=100, le=6000)]
+MaterialChapa = Literal["mdf", "mdp", "compensado", "hdf", "flexivel"]
+Textura = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
 Espessura = Annotated[Decimal, Field(gt=0, le=100, max_digits=5, decimal_places=1)]
 
 
@@ -121,6 +123,8 @@ class ProdutoCriar(_MedidasDaChapa, Fiscal):
     compra_por: texto(60) | None = None
     espessura: Espessura | None = None
     uso_montador: texto(80) | None = None
+    material_chapa: MaterialChapa | None = None
+    textura_id: Textura | None = None
     perda_percentual: Perda | None = None
     estoque_minimo: Quantidade = Decimal("0")
 
@@ -136,6 +140,8 @@ class ProdutoAtualizar(_MedidasDaChapa, FiscalAtualizar):
     compra_por: texto(60) | None = None
     espessura: Espessura | None = None
     uso_montador: texto(80) | None = None
+    material_chapa: MaterialChapa | None = None
+    textura_id: Textura | None = None
     perda_percentual: Perda | None = None
     estoque_minimo: Quantidade | None = None
     ativo: bool | None = None
@@ -167,6 +173,8 @@ class ProdutoSaida(BaseModel):
     chapa_altura: int | None
     espessura: Decimal | None
     uso_montador: str | None
+    material_chapa: str | None
+    textura_id: str | None
     perda_percentual: Decimal
     estoque_minimo: Decimal
     saldo: Decimal
