@@ -159,3 +159,12 @@ CASOS = json.loads((Path(__file__).parent / "casos" / "conexoes.json").read_text
 def test_conferencia_igual_aos_casos_do_front(caso):
     conf = conferir(Projeto.model_validate(caso["projeto"]))
     assert conf.model_dump() == caso["esperado"]
+
+
+def test_movel_em_cima_da_coluna_solta():
+    coluna = {"id": "c1", "x": 400, "z": 300, "largura": 300, "prof": 300}
+    planta = {"cantos": [[0, 0], [3000, 0], [3000, 2200], [0, 2200]], "colunas": [coluna]}
+    conf = conferir(projeto([caixa("e1", "m1")], planta=planta))
+    assert "Bate na coluna" in titulos(conf, "erro")
+    planta["colunas"][0]["x"] = 2000
+    assert "Bate na coluna" not in titulos(conferir(projeto([caixa("e1", "m1")], planta=planta)))

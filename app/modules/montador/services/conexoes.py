@@ -557,6 +557,12 @@ def _contra_a_planta(
         if _no_piso(c, _faixa(ps[pi.parede], pi.x, pi.x + pi.largura, 0, pi.prof)):
             detalhe = f"{nome} ocupa o lugar do pilar da parede {LETRAS[pi.parede]}."
             out.append(Conexao(tipo="erro", ids=ids, titulo="Bate no pilar", detalhe=detalhe))
+    for co in planta.colunas:
+        mx, mz = co.largura / 2, co.prof / 2
+        pe = Caixa(co.x - mx, co.x + mx, 0, 0, co.z - mz, co.z + mz)
+        if _no_piso(c, pe):
+            detalhe = f"{nome} ocupa o lugar da coluna {co.id}."
+            out.append(Conexao(tipo="erro", ids=ids, titulo="Bate na coluna", detalhe=detalhe))
     for o in planta.aberturas:
         out += _abertura(ps[o.parede], o, c, ids, nome)
     for d in planta.detalhes:
