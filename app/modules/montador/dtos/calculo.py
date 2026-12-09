@@ -29,6 +29,8 @@ class ParametrosCusto(Contrato):
 
     fita: Literal["045", "1"] = "045"
     valor_hora: Dinheiro = Field(45, alias="valorHora")
+    hora_instalacao: Dinheiro | None = Field(None, alias="horaInstalacao")
+    recorte: Dinheiro | None = None
     instalacao_h: Annotated[float, Field(ge=0, le=1000)] = Field(4, alias="instalacaoH")
     frete: Dinheiro = 150
     outros: Dinheiro = 0

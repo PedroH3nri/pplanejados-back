@@ -1,8 +1,8 @@
-"""Cadastros do montador no banco: texturas e modelos de puxador."""
+"""Cadastros do montador no banco: texturas, puxadores, pedras e valores de custo."""
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Numeric, String, func
+from sqlalchemy import Boolean, DateTime, Numeric, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.banco import Base
@@ -20,6 +20,9 @@ class MontadorTextura(Base):
     base: Mapped[str] = mapped_column(String(7))
     veio: Mapped[str] = mapped_column(String(7), default="")
     metal: Mapped[bool] = mapped_column(Boolean, default=False)
+    espessuras: Mapped[str] = mapped_column(String(40), default="")
+    adicional: Mapped[float | None] = mapped_column(Numeric(5, 2), nullable=True)
+    foto: Mapped[str | None] = mapped_column(Text, nullable=True)
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)
     atualizado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -46,7 +49,38 @@ class MontadorModeloPuxador(Base):
     preco: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
     unidade: Mapped[str] = mapped_column(String(2), default="un")
     codigo: Mapped[str] = mapped_column(String(40), default="")
+    foto: Mapped[str | None] = mapped_column(Text, nullable=True)
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class MontadorPedra(Base):
+    """Pedra do tampo (marmoraria parceira): preço por m² e por recorte."""
+
+    __tablename__ = "montador_pedra"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    nome: Mapped[str] = mapped_column(String(80))
+    espessuras: Mapped[str] = mapped_column(String(40), default="20, 30")
+    preco_m2: Mapped[float] = mapped_column(Numeric(12, 2))
+    recorte: Mapped[float] = mapped_column(Numeric(12, 2), default=120)
+    fornecedor: Mapped[str] = mapped_column(String(80), default="Marmoraria parceira")
+    foto: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class MontadorValor(Base):
+    """Valor de custo da empresa (hora, frete, margens): só o gerente altera."""
+
+    __tablename__ = "montador_valor"
+
+    chave: Mapped[str] = mapped_column(String(30), primary_key=True)
+    valor: Mapped[float] = mapped_column(Numeric(12, 2))
     atualizado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

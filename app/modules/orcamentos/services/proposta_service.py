@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.auditoria.services.auditoria_service import registrar
+from app.modules.montador.services import cadastros
 from app.modules.orcamentos.dtos.proposta_dtos import PropostaAtualizar
 from app.modules.orcamentos.models import (
     Orcamento,
@@ -30,8 +31,6 @@ from app.shared.datas import FUSO, hoje
 from app.shared.entidade import agora_utc
 from app.shared.permissoes import Acao, pode
 
-DESCONTO_MAXIMO = Decimal(8)
-MARGEM_MINIMA = Decimal(25)
 CENTAVO = Decimal("0.01")
 
 
@@ -76,6 +75,8 @@ class Resumo:
     soma_pagamentos: Decimal = Decimal(0)
     desconto_alto: bool = False
     margem_baixa: bool = False
+    margem_minima: Decimal = Decimal(25)
+    desconto_maximo: Decimal = Decimal(8)
     assinatura: str = ""
 
     @property
@@ -100,6 +101,9 @@ def calcular(sessao: Session, orcamento: Orcamento) -> Resumo:
     taxas = reais(sum((p.valor * p.forma.taxa / 100 for p in orcamento.pagamentos), Decimal(0)))
     lucro = total - custo - indicacao - taxas
     margem = (lucro / total * 100).quantize(Decimal("0.1")) if total else Decimal(0)
+    limites = cadastros.valores(sessao)
+    minima = Decimal(str(limites.margem_minima))
+    maximo = Decimal(str(limites.desconto_maximo))
     resumo = Resumo(
         itens=itens,
         subtotal=subtotal,
@@ -111,8 +115,10 @@ def calcular(sessao: Session, orcamento: Orcamento) -> Resumo:
         lucro=lucro,
         margem=margem,
         soma_pagamentos=sum((p.valor for p in orcamento.pagamentos), Decimal(0)),
-        desconto_alto=orcamento.desconto_pct > DESCONTO_MAXIMO,
-        margem_baixa=bool(itens) and margem < MARGEM_MINIMA,
+        desconto_alto=orcamento.desconto_pct > maximo,
+        margem_baixa=bool(itens) and margem < minima,
+        margem_minima=minima,
+        desconto_maximo=maximo,
     )
     resumo.assinatura = _assinatura(orcamento, resumo)
     return resumo

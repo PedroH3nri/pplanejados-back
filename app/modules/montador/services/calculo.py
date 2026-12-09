@@ -11,12 +11,13 @@ def calcular(
     pedido: PedidoCalculo,
     puxadores: dict[str, ModeloPuxador] | None = None,
     texturas: tuple[Textura, ...] = TEXTURAS_PADRAO,
+    pedras: dict[str, tuple[str, float, float]] | None = None,
 ) -> Calculo:
     """Calcula tudo a partir do projeto, do estoque e dos parâmetros (sempre o mesmo resultado)."""
     projeto = pedido.projeto
     pecas = lista_de_corte(projeto, puxadores, texturas)
     plano = plano_corte(pecas, list(pedido.estoque), pedido.usar_estoque)
-    linhas, preco = custo(projeto, pecas, plano, pedido.parametros, puxadores, texturas)
+    linhas, preco = custo(projeto, pecas, plano, pedido.parametros, puxadores, texturas, pedras)
     return Calculo(
         pecas=pecas,
         plano=plano,

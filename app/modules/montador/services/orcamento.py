@@ -69,11 +69,12 @@ def salvar_no_orcamento(
     puxadores: dict[str, ModeloPuxador] | None = None,
     texturas: tuple[Textura, ...] = TEXTURAS_PADRAO,
     comodo_id: uuid.UUID | None = None,
+    pedras: dict[str, tuple[str, float, float]] | None = None,
 ) -> Retrato:
     """Congela o móvel no orçamento como item novo ou como a versão seguinte do item."""
     if not pode(papel, "salvar_orcamento"):
         raise SemPermissaoError("só vendas e gerente salvam no orçamento")
-    calc = calcular(pedido, puxadores, texturas)
+    calc = calcular(pedido, puxadores, texturas, pedras)
     item = pedido.item or _proximo(sessao, MontadorRetrato.item, pedido.orcamento)
     versao = _proximo(sessao, MontadorRetrato.versao, pedido.orcamento, item)
     linha = MontadorRetrato(
@@ -115,15 +116,21 @@ def recalcular(
     retrato_id: int,
     puxadores: dict[str, ModeloPuxador] | None = None,
     texturas: tuple[Textura, ...] = TEXTURAS_PADRAO,
+    pedras: dict[str, tuple[str, float, float]] | None = None,
+    precos: dict | None = None,
 ) -> Diferenca:
-    """Recalcula o retrato com os preços de hoje e devolve a diferença; o retrato não muda."""
+    """Recalcula com os preços de hoje (catálogo e valores) e devolve a diferença; nada muda."""
     if not pode(papel, "salvar_orcamento"):
         raise SemPermissaoError("só vendas e gerente recalculam o orçamento")
     linha = sessao.get(MontadorRetrato, retrato_id)
     if linha is None:
         raise RetratoNaoEncontradoError(retrato_id)
     antes = Calculo.model_validate(linha.calculo)
-    agora = calcular(PedidoCalculo.model_validate(linha.pedido), puxadores, texturas)
+    pedido = PedidoCalculo.model_validate(linha.pedido)
+    if precos:
+        parametros = pedido.parametros.model_copy(update=precos)
+        pedido = pedido.model_copy(update={"parametros": parametros})
+    agora = calcular(pedido, puxadores, texturas, pedras)
     qtd = linha.quantidade
     congelado = float(linha.preco_unitario) * qtd
     atual = round(agora.preco.preco, 2) * qtd
