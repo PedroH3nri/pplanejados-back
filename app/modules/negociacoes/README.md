@@ -6,7 +6,7 @@ Oportunidades de venda no quadro de 6 etapas: Possível cliente, Medição, Proj
 
 ## Entidades
 
-- `Negociacao`: cliente, vendedor, etapa, ambientes, valor estimado, código e mensagem do configurador (`CFG-XXXX`), motivo da perda.
+- `Negociacao`: cliente, vendedor, etapa, ambientes, valor estimado, código e mensagem do configurador (`CFG-XXXX`), motivo da perda e `etapa_maxima` (posição mais avançada que já alcançou, de 0 Possível cliente a 4 Ganho; Perdido não muda). É a base do funil de conversão do painel.
 - `Interacao`: histórico da negociação (WhatsApp, ligação, visita, e-mail, mudança de etapa e registros do sistema) com o próximo retorno combinado.
 
 ## Rotas (ação `negociar`: gerente e vendas)
