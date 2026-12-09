@@ -97,7 +97,7 @@ class PedidoGeracaoIa(Contrato):
     tipo: TipoComodo
     estilo: Estilo
     pedido: Annotated[Texto, Field(max_length=500)] = ""
-    ajuste: Annotated[Texto, Field(max_length=300)] = ""
+    ajuste: Annotated[Texto, Field(max_length=500)] = ""
     plano_anterior: PlanoIa | None = None
     avisos: Annotated[list[Annotated[Texto, Field(max_length=200)]], Field(max_length=20)] = []
 
