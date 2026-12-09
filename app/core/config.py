@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     login_max_tentativas: int = 5
     login_bloqueio_minutos: int = 15
 
+    ia_chave: SecretStr | None = None
+    ia_chave_arquivo: str | None = None
+    ia_modelo: str = "claude-sonnet-5-5"
+    ia_limite_dia: int = 30
+    ia_timeout: int = 50
+
     @model_validator(mode="after")
     def _exigir_segredo_fora_do_dev(self) -> "Settings":
         """Exige segredo forte e endereço https do app fora do dev; no dev gera o segredo."""
