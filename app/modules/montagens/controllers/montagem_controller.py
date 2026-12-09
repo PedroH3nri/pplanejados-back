@@ -153,6 +153,7 @@ def _saida(sessao: Session, montagem: Montagem, avaliacao: str | None) -> Montag
         cliente=montagem.venda.cliente.nome,
         ambientes=servico.ambientes(montagem),
         bairro=servico.bairro(sessao, montagem),
+        moveis=[m.get("nome") or "Móvel" for m in montagem.ordem.moveis],
         etapa=montagem.etapa,
         etapa_nome=PASSOS_MONTAGEM[montagem.etapa],
         proximo_passo=None if entregue else PASSOS_MONTAGEM[montagem.etapa],

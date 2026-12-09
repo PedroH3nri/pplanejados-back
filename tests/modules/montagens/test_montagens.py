@@ -38,6 +38,7 @@ def test_montagem_abre_quando_a_ordem_fica_pronta(client, auth, formas):
     assert montagem["codigo"] == f"MT-{hoje().year}-001"
     assert montagem["etapa_nome"] == "Entrega" and montagem["proximo_passo"] == "Entrega"
     assert montagem["ambientes"] and montagem["bairro"]
+    assert montagem["moveis"] == ["Aéreo da pia"]
     assert montagem["avaliacao"] is None and montagem["fotos"] == []
     assert client.get("/montagens", headers=vendas).json()["total"] == 1
     assert client.get("/montagens", headers=auth("outro_vendedor")).json()["total"] == 0

@@ -47,6 +47,7 @@ class MontagemSaida(BaseModel):
     cliente: str
     ambientes: str
     bairro: str
+    moveis: list[str]
     etapa: int
     etapa_nome: str
     proximo_passo: str | None
