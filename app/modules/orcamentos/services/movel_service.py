@@ -81,6 +81,11 @@ def listar(sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID) -> list[R
 
 def itens_de(sessao: Session, orcamento: Orcamento) -> list[Retrato]:
     """Última versão de cada item do orçamento que não foi removido."""
+    return [retratos.retrato(r) for r in linhas_de(sessao, orcamento)]
+
+
+def linhas_de(sessao: Session, orcamento: Orcamento) -> list[MontadorRetrato]:
+    """Linhas da última versão de cada item ainda no orçamento, na ordem dos itens."""
     ultima = (
         select(MontadorRetrato.item, func.max(MontadorRetrato.versao).label("versao"))
         .where(MontadorRetrato.orcamento == orcamento.codigo)
@@ -96,7 +101,7 @@ def itens_de(sessao: Session, orcamento: Orcamento) -> list[Retrato]:
         .where(MontadorRetrato.orcamento == orcamento.codigo, MontadorRetrato.removido_em.is_(None))
         .order_by(MontadorRetrato.item)
     )
-    return [retratos.retrato(r) for r in linhas]
+    return list(linhas)
 
 
 def versoes(sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID, item: int) -> list[Retrato]:
