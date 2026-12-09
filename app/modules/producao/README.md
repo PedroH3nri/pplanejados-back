@@ -21,9 +21,10 @@
 - No envio, cada móvel é recalculado com o estoque livre de agora (chapas e retalhos), descontando o que os móveis anteriores da mesma ordem já reservaram. Chapa do estoque soma no `reservado` do produto (linha travada); retalho passa a `reservado`. O que falta vai para "chapas a comprar".
 - Ao concluir a etapa Corte: baixa (`movimento_estoque` tipo `baixa`, referência = OP) de cada chapa reservada, reservado volta a zero, retalhos usados viram `usado` e as sobras de 300 × 200 mm ou mais viram retalhos livres R-NNNN.
 - O plano (`/plano`) traz por móvel peças, plano de corte, ferragens, etapas, etiquetas e plano de montagem, sem custo nem preço.
+- Ao chegar em "Pronto para entrega", abre a montagem (módulo `montagens`).
 - Horas na fila = horas da ordem proporcionais às etapas que faltam.
 - Toda criação e avanço fica na auditoria.
 
 ## Dependências
 
-`vendas`, `orcamentos` (móveis salvos no orçamento), `montador` (cálculo, etiquetas, montagem, pedido de pedra), `estoque`, `catalogo`, `clientes` (quem vê todas as carteiras), `auditoria`, `usuarios`.
+`vendas`, `orcamentos` (móveis salvos no orçamento), `montador` (cálculo, etiquetas, montagem, pedido de pedra), `estoque`, `catalogo`, `clientes` (quem vê todas as carteiras), `montagens`, `auditoria`, `usuarios`.
