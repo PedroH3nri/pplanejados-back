@@ -1,4 +1,4 @@
-"""Cadastro das formas de pagamento: listar, criar e alterar (pelo menos uma fica ativa)."""
+"""Cadastro das formas de pagamento: listar, criar, alterar e remover (uma fica sempre ativa)."""
 
 import uuid
 
@@ -40,15 +40,19 @@ def obter(sessao: Session, forma_id: uuid.UUID) -> FormaPagamento:
 
 
 def criar(sessao: Session, usuario: Usuario, dados: FormaCriar, ip: str | None) -> FormaPagamento:
-    """Cadastra a forma no fim da lista."""
-    _nome_livre(sessao, dados.nome, None)
+    """Cadastra a forma no fim da lista; com o nome de uma removida, ela volta com dados novos."""
+    removida = _com_nome(sessao, dados.nome, ativo=False)
+    if removida is None:
+        _nome_livre(sessao, dados.nome, None)
     ordem = (sessao.scalar(select(func.max(FormaPagamento.ordem))) or 0) + 1
-    forma = FormaPagamento(
-        **dados.model_dump(), frase=f"por {dados.nome.lower()}", ordem=ordem, criado_por=usuario.id
-    )
+    campos = {**dados.model_dump(), "frase": f"por {dados.nome.lower()}", "ordem": ordem}
+    forma = removida or FormaPagamento(criado_por=usuario.id)
+    for campo, valor in {**campos, "ativo": True}.items():
+        setattr(forma, campo, valor)
     sessao.add(forma)
     sessao.flush()
-    registrar(sessao, usuario, "forma_pagamento", forma.id, "criar", None, _valores(forma), ip)
+    acao = "restaurar" if removida else "criar"
+    registrar(sessao, usuario, "forma_pagamento", forma.id, acao, None, _valores(forma), ip)
     sessao.commit()
     return forma
 
@@ -73,6 +77,26 @@ def atualizar(
     registrar(sessao, usuario, "forma_pagamento", forma.id, "alterar", antes, _valores(forma), ip)
     sessao.commit()
     return forma
+
+
+def remover(sessao: Session, usuario: Usuario, forma_id: uuid.UUID, ip: str | None) -> None:
+    """Tira a forma do cadastro (exclusão lógica: vendas antigas seguem apontando para ela)."""
+    forma = obter(sessao, forma_id)
+    if forma.ativa and len(listar(sessao, True)) == 1:
+        raise UltimaFormaAtiva
+    antes = _valores(forma)
+    forma.ativo = False
+    registrar(sessao, usuario, "forma_pagamento", forma.id, "remover", antes, None, ip)
+    sessao.commit()
+
+
+def _com_nome(sessao: Session, nome: str, ativo: bool) -> FormaPagamento | None:
+    """Forma com esse nome (sem diferenciar maiúsculas), cadastrada ou removida."""
+    return sessao.scalar(
+        select(FormaPagamento).where(
+            func.lower(FormaPagamento.nome) == nome.lower(), FormaPagamento.ativo.is_(ativo)
+        )
+    )
 
 
 def _nome_livre(sessao: Session, nome: str, forma_id: uuid.UUID | None) -> None:
