@@ -83,6 +83,22 @@ class MovelNaPlanta(Contrato):
         return self
 
 
+class ParedeInterna(Contrato):
+    """Parede interna (divisória do chão ao teto) desenhada como uma linha de cantos."""
+
+    id: Identificador
+    pontos: Annotated[list[Canto], Field(min_length=2, max_length=MAXIMO_CANTOS)]
+    espessura: Annotated[float, Field(ge=50, le=600)] = 100
+
+    @model_validator(mode="after")
+    def checar_trechos(self) -> Self:
+        """Cada trecho da parede interna precisa ter comprimento."""
+        for a, b in zip(self.pontos, self.pontos[1:], strict=False):
+            if hypot(b[0] - a[0], b[1] - a[1]) < 10:
+                raise ValueError(f"{self.id} tem trecho com menos de 10 mm")
+        return self
+
+
 def _cruza(a, b, c, d) -> bool:
     """Os segmentos ab e cd se cruzam (sem contar ponta com ponta)."""
 
@@ -107,6 +123,7 @@ class Planta(Contrato):
     pontos: Annotated[list[Ponto], Field(max_length=300)] = []
     detalhes: Annotated[list[Detalhe], Field(max_length=100)] = []
     moveis: Annotated[list[MovelNaPlanta], Field(max_length=60)] = []
+    internas: Annotated[list[ParedeInterna], Field(max_length=MAXIMO_CANTOS)] = []
 
     @model_validator(mode="after")
     def checar_planta(self) -> Self:
@@ -137,7 +154,7 @@ class Planta(Contrato):
                     raise ValueError("há paredes se cruzando")
         if any(k >= n for k in self.alturas):
             raise ValueError("altura num canto que não existe")
-        ids = [o.id for grupo in self._grupos() for o in grupo]
+        ids = [o.id for grupo in (*self._grupos(), self.internas) for o in grupo]
         if len(ids) != len(set(ids)):
             raise ValueError("há itens da planta com o mesmo id")
         for grupo in self._grupos():
