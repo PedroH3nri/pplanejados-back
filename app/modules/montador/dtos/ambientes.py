@@ -10,10 +10,11 @@ from app.modules.montador.dtos.orcamento import CodigoOrcamento, Nome
 from app.modules.montador.dtos.projeto import Projeto, TipoComodo
 
 Descricao = Annotated[str, Field(max_length=120, pattern=r"^[^<>\x00-\x1f]*$")]
+Contexto = Annotated[str, Field(max_length=1500, pattern=r"^[^<>\x00-\x09\x0b\x0c\x0e-\x1f]*$")]
 
 
 class Estilo(Contrato):
-    """Estilo do cadastro: texturas por grupo, puxador, base, pedra e o ponto de personalidade."""
+    """Estilo do cadastro: texturas, puxador, base, pedra, personalidade e o contexto para a IA."""
 
     id: Identificador
     nome: Nome
@@ -25,6 +26,7 @@ class Estilo(Contrato):
     base: Literal["pes", "rodape", "suspenso"] = "pes"
     personalidade: Literal["vidro", "nicho", "metalon", "palhinha", "ripado"] = "vidro"
     metalon: bool = False
+    contexto: Contexto = ""
     ativo: bool = True
 
 
