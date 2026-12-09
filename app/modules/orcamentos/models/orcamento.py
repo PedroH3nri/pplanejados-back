@@ -45,6 +45,7 @@ class Orcamento(Entidade, Base):
     cliente_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cliente.id"), index=True)
     endereco_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("endereco.id"), index=True)
     vendedor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("usuario.id"), index=True)
+    visita_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("visita.id"), index=True)
     situacao: Mapped[SituacaoOrcamento] = mapped_column(
         enum_texto(SituacaoOrcamento, 12), default=SituacaoOrcamento.RASCUNHO
     )

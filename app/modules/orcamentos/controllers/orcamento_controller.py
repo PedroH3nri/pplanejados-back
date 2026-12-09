@@ -8,6 +8,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
 
+from app.modules.agenda.models import ROTULO_TIPO, Visita
+from app.modules.agenda.services.vinculo import instante
 from app.modules.clientes.dtos.cliente_dtos import PessoaResumo
 from app.modules.clientes.models import Endereco
 from app.modules.clientes.services import cliente_service
@@ -21,6 +23,7 @@ from app.modules.orcamentos.dtos.orcamento_dtos import (
     OrcamentoCriar,
     OrcamentoDetalhe,
     OrcamentoResumo,
+    VisitaDoOrcamento,
 )
 from app.modules.orcamentos.models import Comodo, Orcamento, SituacaoOrcamento
 from app.modules.orcamentos.services import opcoes, proposta_service
@@ -28,6 +31,7 @@ from app.modules.orcamentos.services import orcamento_service as servico
 from app.modules.usuarios.models import Usuario
 from app.shared.arquivos import TAMANHO_MAXIMO, ImagemInvalida
 from app.shared.autenticacao import SessaoBanco, exigir, ip_cliente
+from app.shared.datas import FUSO
 from app.shared.paginacao import Pagina
 from app.shared.permissoes import Acao
 
@@ -69,7 +73,12 @@ def criar(
     """Abre um rascunho para um endereço do cliente."""
     with _erros():
         orcamento = servico.criar(
-            sessao, usuario, dados.cliente_id, dados.endereco_id, ip_cliente(request)
+            sessao,
+            usuario,
+            dados.cliente_id,
+            dados.endereco_id,
+            ip_cliente(request),
+            dados.visita_id,
         )
     return _detalhe(sessao, orcamento)
 
@@ -205,9 +214,22 @@ def _detalhe(sessao: SessaoBanco, orcamento: Orcamento) -> OrcamentoDetalhe:
         endereco=_endereco(orcamento.endereco),
         vendedor=PessoaResumo.model_validate(orcamento.vendedor),
         comodos=[_comodo(c) for c in orcamento.comodos],
+        visita=_visita(sessao, orcamento),
         criado_em=orcamento.criado_em,
         atualizado_em=orcamento.atualizado_em,
     )
+
+
+def _visita(sessao: SessaoBanco, orcamento: Orcamento) -> VisitaDoOrcamento | None:
+    """Visita ligada ao orçamento, descrita como "Medição de 09/12 às 14:00 com Marcos"."""
+    visita = sessao.get(Visita, orcamento.visita_id) if orcamento.visita_id else None
+    if visita is None:
+        return None
+    quando = instante(visita.inicio).astimezone(FUSO)
+    tipo = ROTULO_TIPO[visita.tipo]
+    quem = visita.responsavel.nome.split()[0]
+    descricao = f"{tipo} de {quando:%d/%m} às {quando:%H:%M} com {quem}"
+    return VisitaDoOrcamento(id=visita.id, descricao=descricao)
 
 
 def _resumo(sessao: SessaoBanco, orcamento: Orcamento) -> OrcamentoResumo:
@@ -238,6 +260,7 @@ def _erros() -> Iterator[None]:
         servico.FotoNaoEncontrada: (404, "Foto não encontrada."),
         cliente_service.ClienteNaoEncontrado: (404, "Cliente não encontrado."),
         servico.EnderecoInvalido: (422, "Escolha um endereço deste cliente."),
+        servico.VisitaInvalida: (422, "Escolha uma visita deste cliente."),
         servico.OrcamentoFechado: (409, "Orçamento já enviado: crie uma nova versão para mudar."),
         servico.LimiteDeFotos: (422, f"Cada cômodo aceita até {servico.FOTOS_POR_COMODO} fotos."),
         ImagemInvalida: (422, "Envie uma foto JPEG, PNG ou WebP até 5 MB."),

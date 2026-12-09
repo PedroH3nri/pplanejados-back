@@ -8,6 +8,8 @@ from sqlalchemy import Select, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.modules.agenda.models import Visita
+from app.modules.agenda.services.vinculo import visita_do_momento
 from app.modules.auditoria.services.auditoria_service import registrar
 from app.modules.clientes.models import Cliente, Endereco
 from app.modules.clientes.services import cliente_service
@@ -40,6 +42,10 @@ class ComodoNaoEncontrado(Exception):
 
 class FotoNaoEncontrada(Exception):
     """Foto inexistente ou de outro orçamento."""
+
+
+class VisitaInvalida(Exception):
+    """Visita de outro cliente ou inexistente."""
 
 
 class EnderecoInvalido(Exception):
@@ -110,12 +116,14 @@ def criar(
     cliente_id: uuid.UUID,
     endereco_id: uuid.UUID,
     ip: str | None,
+    visita_id: uuid.UUID | None = None,
 ) -> Orcamento:
-    """Abre um rascunho para o endereço do cliente, com o próximo código do ano."""
+    """Abre um rascunho para o endereço do cliente, ligado à visita em que foi feito."""
     cliente = cliente_service.obter(sessao, usuario, cliente_id)
     endereco = sessao.get(Endereco, endereco_id)
     if endereco is None or endereco.cliente_id != cliente.id or not endereco.ativo:
         raise EnderecoInvalido
+    visita = _visita(sessao, cliente.id, endereco.id, visita_id)
     vendedor_id = cliente.vendedor_id if cliente_service.ve_todos(usuario) else usuario.id
     for _ in range(TENTATIVAS_DE_CODIGO):
         orcamento = Orcamento(
@@ -123,6 +131,7 @@ def criar(
             cliente_id=cliente.id,
             endereco_id=endereco.id,
             vendedor_id=vendedor_id,
+            visita_id=visita.id if visita else None,
             criado_por=usuario.id,
         )
         sessao.add(orcamento)
@@ -135,6 +144,18 @@ def criar(
         sessao.commit()
         return orcamento
     raise RuntimeError("não foi possível gerar o código do orçamento")
+
+
+def _visita(
+    sessao: Session, cliente_id: uuid.UUID, endereco_id: uuid.UUID, visita_id: uuid.UUID | None
+) -> Visita | None:
+    """Visita escolhida (do mesmo cliente) ou a visita do cliente que está acontecendo agora."""
+    if visita_id is None:
+        return visita_do_momento(sessao, cliente_id, endereco_id)
+    visita = sessao.get(Visita, visita_id)
+    if visita is None or visita.cliente_id != cliente_id or not visita.ativo:
+        raise VisitaInvalida
+    return visita
 
 
 def proximo_codigo(sessao: Session) -> str:
