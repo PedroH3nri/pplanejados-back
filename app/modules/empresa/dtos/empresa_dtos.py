@@ -1,8 +1,9 @@
 """Contratos dos dados fiscais da empresa."""
 
 from decimal import Decimal
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.empresa.models import RegimeTributario
 from app.shared.campos import Cnpj, Uf, texto
@@ -33,3 +34,23 @@ class DadosFiscaisSaida(BaseModel):
     icms_por: str
     pis: Decimal | None
     cofins: Decimal | None
+
+
+class AjustesEntrada(BaseModel):
+    """Ajustes que o gerente salva: unidade de medida, lembrete padrão e meta do mês."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    unidade_medida: Literal["mm", "cm"] = "mm"
+    lembrete_agenda_min: Literal[30, 60, 90] | None = 60
+    meta_mensal: Decimal | None = Field(default=None, ge=0, le=99_999_999, decimal_places=2)
+
+
+class AjustesSaida(BaseModel):
+    """Ajustes atuais da empresa (toda a equipe lê)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    unidade_medida: str
+    lembrete_agenda_min: int | None
+    meta_mensal: Decimal | None

@@ -1,8 +1,9 @@
-"""Dados fiscais da empresa (linha única): razão social, CNPJ, IE, UF e regime tributário."""
+"""Configuração da empresa (linha única): dados fiscais e ajustes que valem para a equipe."""
 
 import enum
+from decimal import Decimal
 
-from sqlalchemy import String
+from sqlalchemy import Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.banco import Base
@@ -20,7 +21,7 @@ class RegimeTributario(enum.StrEnum):
 
 
 class ConfiguracaoEmpresa(Entidade, Base):
-    """Dados fiscais da empresa, criados com os padrões na primeira leitura."""
+    """Dados fiscais e ajustes da empresa, criados com os padrões na primeira leitura."""
 
     __tablename__ = "configuracao_empresa"
 
@@ -31,3 +32,8 @@ class ConfiguracaoEmpresa(Entidade, Base):
     regime_tributario: Mapped[RegimeTributario] = mapped_column(
         enum_texto(RegimeTributario, 20), default=RegimeTributario.SIMPLES
     )
+    unidade_medida: Mapped[str] = mapped_column(String(2), default="mm", server_default="mm")
+    lembrete_agenda_min: Mapped[int | None] = mapped_column(
+        Integer, default=60, server_default="60"
+    )
+    meta_mensal: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))

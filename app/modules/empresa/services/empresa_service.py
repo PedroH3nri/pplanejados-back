@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.auditoria.services.auditoria_service import registrar
-from app.modules.empresa.dtos.empresa_dtos import DadosFiscaisEntrada
+from app.modules.empresa.dtos.empresa_dtos import AjustesEntrada, DadosFiscaisEntrada
 from app.modules.empresa.models import ConfiguracaoEmpresa, RegimeTributario
 from app.modules.usuarios.models import Usuario
 
@@ -39,9 +39,9 @@ def pis_cofins(regime: RegimeTributario) -> tuple[Decimal | None, Decimal | None
 
 
 def salvar(
-    sessao: Session, autor: Usuario, dados: DadosFiscaisEntrada, ip: str | None
+    sessao: Session, autor: Usuario, dados: DadosFiscaisEntrada | AjustesEntrada, ip: str | None
 ) -> ConfiguracaoEmpresa:
-    """Grava os dados fiscais e registra o que mudou na auditoria."""
+    """Grava os dados fiscais ou os ajustes e registra o que mudou na auditoria."""
     configuracao = obter(sessao)
     novos = dados.model_dump()
     mudou = {c: v for c, v in novos.items() if getattr(configuracao, c) != v}
