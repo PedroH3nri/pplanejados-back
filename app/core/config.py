@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     ia_limite_dia: int = 30
     ia_timeout: int = 50
 
+    cifra_chave: SecretStr | None = None
+    cifra_chave_arquivo: str | None = None
+
     @model_validator(mode="after")
     def _exigir_segredo_fora_do_dev(self) -> "Settings":
         """Exige segredo forte e endereço https do app fora do dev; no dev gera o segredo."""

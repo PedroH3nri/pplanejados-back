@@ -4,6 +4,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.modules.empresa.services import ia_service as ia_config
 from app.modules.montador.dtos.geracao_ia import PedidoGeracaoIa, RespostaGeracaoIa
 from app.modules.montador.services import geracao_ia as servico
 from app.modules.usuarios.models import Usuario
@@ -12,14 +13,21 @@ from app.shared.permissoes import Acao
 
 router = APIRouter(prefix="/montador/ambientes/gerar-ia", tags=["montador"])
 Montador = Annotated[Usuario, Depends(exigir(Acao.USAR_MONTADOR))]
-ClienteIa = Annotated[Any, Depends(servico.criar_cliente)]
+
+
+def cliente_ia(sessao: SessaoBanco) -> Any:
+    """Cliente do Claude com a chave em uso; None sem chave (o serviço responde 503)."""
+    return servico.criar_cliente(sessao)
+
+
+ClienteIa = Annotated[Any, Depends(cliente_ia)]
 
 
 @router.get("")
 def situacao(usuario: Montador, sessao: SessaoBanco) -> dict[str, bool | int]:
     """Diz se a IA está configurada e quantas gerações o usuário ainda tem hoje."""
     return {
-        "configurada": servico.chave_configurada() is not None,
+        "configurada": ia_config.chave_efetiva(sessao)[0] is not None,
         "restantes_hoje": servico.restantes(sessao, usuario.id),
     }
 

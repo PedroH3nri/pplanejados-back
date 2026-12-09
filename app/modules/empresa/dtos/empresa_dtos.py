@@ -1,5 +1,6 @@
 """Contratos dos dados fiscais da empresa."""
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -54,3 +55,48 @@ class AjustesSaida(BaseModel):
     unidade_medida: str
     lembrete_agenda_min: int | None
     meta_mensal: Decimal | None
+
+
+CHAVE_API = r"^sk-ant-[A-Za-z0-9_-]{20,250}$"
+MODELO_IA = r"^claude-[a-z0-9.-]{1,52}$"
+
+
+class ChaveIaEntrada(BaseModel):
+    """Chave nova da API da Anthropic; só entra, nunca sai."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    chave: str = Field(pattern=CHAVE_API)
+
+
+class ParametrosIaEntrada(BaseModel):
+    """Modelo e limite por pessoa por dia; vazio volta ao padrão do servidor."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    modelo: str | None = Field(default=None, pattern=MODELO_IA)
+    limite_dia: int | None = Field(default=None, ge=1, le=500)
+
+
+class SituacaoIaSaida(BaseModel):
+    """O que o cartão Inteligência artificial mostra; a chave em si nunca vem."""
+
+    origem: Literal["app", "servidor", "nenhuma"]
+    final: str | None
+    cadastrada_por: str | None
+    cadastrada_em: datetime | None
+    chave_ilegivel: bool
+    cifra_pronta: bool
+    modelo: str | None
+    modelo_padrao: str
+    limite_dia: int | None
+    limite_padrao: int
+    usadas_hoje: int
+    ultima_geracao: datetime | None
+
+
+class ModeloIaSaida(BaseModel):
+    """Um modelo que a chave pode usar."""
+
+    id: str
+    nome: str

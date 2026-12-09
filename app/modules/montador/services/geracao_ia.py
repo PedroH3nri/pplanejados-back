@@ -2,7 +2,6 @@
 
 import json
 from datetime import date, datetime
-from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -11,7 +10,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.modules.empresa.services import ia_service as ia_config
 from app.modules.montador.dtos.geracao_ia import (
     PedidoGeracaoIa,
     PlanoIa,
@@ -59,23 +58,10 @@ def hoje() -> date:
     return datetime.now(FUSO).date()
 
 
-def chave_configurada() -> str | None:
-    """Chave da API pelo ambiente ou pelo arquivo do Docker secret; nunca vem do código."""
-    if settings.ia_chave is not None:
-        return settings.ia_chave.get_secret_value().strip() or None
-    if settings.ia_chave_arquivo:
-        arquivo = Path(settings.ia_chave_arquivo)
-        if arquivo.is_file():
-            return arquivo.read_text(encoding="utf-8").strip() or None
-    return None
-
-
-def criar_cliente() -> Anthropic | None:
-    """Cliente do Claude com tempo limite; None quando a chave não está configurada."""
-    chave = chave_configurada()
-    if chave is None:
-        return None
-    return Anthropic(api_key=chave, timeout=float(settings.ia_timeout), max_retries=0)
+def criar_cliente(sessao: Session) -> Anthropic | None:
+    """Cliente do Claude com a chave em uso (app ou servidor); None quando não há chave."""
+    chave, _ = ia_config.chave_efetiva(sessao)
+    return ia_config.cliente_anthropic(chave) if chave else None
 
 
 def restantes(sessao: Session, usuario_id: Any) -> int:
@@ -86,7 +72,7 @@ def restantes(sessao: Session, usuario_id: Any) -> int:
         .where(MontadorGeracaoIa.usuario_id == usuario_id, MontadorGeracaoIa.dia == hoje())
         .where(MontadorGeracaoIa.resultado != "sem_resposta")
     )
-    return max(settings.ia_limite_dia - (usadas or 0), 0)
+    return max(ia_config.limite_efetivo(sessao) - (usadas or 0), 0)
 
 
 def gerar(
@@ -97,13 +83,13 @@ def gerar(
         raise IaIndisponivel("A geração com IA não está configurada.")
     sobra = restantes(sessao, usuario_id)
     if sobra <= 0:
-        raise LimiteDiario(f"Limite de {settings.ia_limite_dia} gerações com IA por dia atingido.")
-    registro = MontadorGeracaoIa(
-        usuario_id=usuario_id, dia=hoje(), tipo=pedido.tipo, modelo=settings.ia_modelo
-    )
+        limite = ia_config.limite_efetivo(sessao)
+        raise LimiteDiario(f"Limite de {limite} gerações com IA por dia atingido.")
+    modelo = ia_config.modelo_efetivo(sessao)
+    registro = MontadorGeracaoIa(usuario_id=usuario_id, dia=hoje(), tipo=pedido.tipo, modelo=modelo)
     sessao.add(registro)
     try:
-        plano = _chamar(cliente, pedido, registro)
+        plano = _chamar(cliente, pedido, registro, modelo)
     except (APIError, ValidationError, ValueError) as erro:
         registro.resultado = registro.resultado or "sem_resposta"
         sessao.commit()
@@ -115,14 +101,16 @@ def gerar(
     if not plano.pecas:
         raise IaIndisponivel("O plano da IA não tinha nenhuma peça que coubesse na planta.")
     return RespostaGeracaoIa(
-        plano=plano, descartadas=descartadas, modelo=settings.ia_modelo, restantes_hoje=sobra - 1
+        plano=plano, descartadas=descartadas, modelo=modelo, restantes_hoje=sobra - 1
     )
 
 
-def _chamar(cliente: Any, pedido: PedidoGeracaoIa, registro: MontadorGeracaoIa) -> PlanoIa:
+def _chamar(
+    cliente: Any, pedido: PedidoGeracaoIa, registro: MontadorGeracaoIa, modelo: str
+) -> PlanoIa:
     """Faz a chamada com saída estruturada e devolve o plano validado pelo contrato."""
     resposta = cliente.messages.parse(
-        model=settings.ia_modelo,
+        model=modelo,
         max_tokens=MAX_TOKENS,
         system=INSTRUCOES,
         messages=[{"role": "user", "content": mensagem(pedido)}],
