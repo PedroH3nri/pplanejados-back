@@ -45,6 +45,7 @@ class Acao(enum.StrEnum):
     VER_AGENDA = "ver_agenda"
     AGENDAR = "agendar"
     VER_RELATORIOS = "ver_relatorios"
+    EDITAR_AJUSTES = "editar_ajustes"
 
 
 MATRIZ: dict[Acao, frozenset[Perfil]] = {
@@ -83,6 +84,7 @@ MATRIZ: dict[Acao, frozenset[Perfil]] = {
     Acao.VER_AGENDA: frozenset({G, M, V}),
     Acao.AGENDAR: frozenset({G, V}),
     Acao.VER_RELATORIOS: frozenset({G, M}),
+    Acao.EDITAR_AJUSTES: frozenset({G}),
 }
 
 

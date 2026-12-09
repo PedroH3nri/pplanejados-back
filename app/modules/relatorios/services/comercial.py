@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.auditoria.models import RegistroAuditoria
 from app.modules.clientes.services.cliente_service import ve_todos
+from app.modules.empresa.services import empresa_service
 from app.modules.montador.services import cadastros
 from app.modules.negociacoes.models import ORDEM_FUNIL, Etapa, Negociacao
 from app.modules.negociacoes.services import negociacao_service
@@ -17,6 +18,7 @@ from app.modules.orcamentos.models import Orcamento, VersaoOrcamento
 from app.modules.relatorios.dtos import Bloco, Indicador, Linha
 from app.modules.relatorios.services.base import (
     MESES,
+    MESES_LONGOS,
     Filtro,
     barras,
     brl,
@@ -460,6 +462,14 @@ def origem(sessao: Session, base: Base) -> tuple[list[Indicador], list[Bloco], s
     return [], blocos, "Origem é a que foi marcada no cadastro do cliente."
 
 
+def _falta_para(meta, previsto: float) -> str:
+    """Quanto falta para a meta, ou a soma que explica o previsto quando não há meta."""
+    if not meta:
+        return "fechado no mês + ponderado"
+    falta = float(meta) - previsto
+    return f"faltam {brl(falta)} para a meta" if falta > 0 else "passa da meta"
+
+
 def previsao(sessao: Session, base: Base) -> tuple[list[Indicador], list[Bloco], str]:
     """Retrato de hoje: fechado no mês e quanto as negociações abertas devem trazer."""
     hoje = base.filtro.hoje
@@ -469,26 +479,40 @@ def previsao(sessao: Session, base: Base) -> tuple[list[Indicador], list[Bloco],
     abertas = [n for n in base.negociacoes if n.etapa in CHANCE]
     ponderado = sum(float(n.valor_estimado or 0) * CHANCE[n.etapa] for n in abertas)
     sem_valor = sum(n.valor_estimado is None for n in abertas)
+    meta = empresa_service.obter(sessao).meta_mensal
+    previsto = float(do_mes) + ponderado
     indicadores = [
         Indicador(
             rotulo="Já fechado no mês",
             valor=brl(do_mes),
-            detalhe=f"{MESES[hoje.month - 1]}/{hoje.year}",
-        ),
-        Indicador(
-            rotulo="Em negociação",
-            valor=brl(sum(float(n.valor_estimado or 0) for n in abertas)),
-            detalhe=quantos(len(abertas), "negociação aberta", "negociações abertas"),
+            detalhe=f"{MESES[hoje.month - 1]}/{hoje.year}"
+            if not meta
+            else f"{pct(taxa(float(do_mes), float(meta)))} da meta",
         ),
         Indicador(
             rotulo="Previsão ponderada", valor=brl(ponderado), detalhe="pela chance de cada etapa"
         ),
         Indicador(
             rotulo="Fechamento previsto",
-            valor=brl(float(do_mes) + ponderado),
-            detalhe="fechado no mês + ponderado",
+            valor=brl(previsto),
+            detalhe=_falta_para(meta, previsto),
+            alerta=bool(meta) and previsto < float(meta),
         ),
     ]
+    indicadores.insert(
+        0,
+        Indicador(
+            rotulo=f"Meta de {MESES_LONGOS[hoje.month - 1]}",
+            valor=brl(meta),
+            detalhe="definida em Ajustes",
+        )
+        if meta
+        else Indicador(
+            rotulo="Em negociação",
+            valor=brl(sum(float(n.valor_estimado or 0) for n in abertas)),
+            detalhe=quantos(len(abertas), "negociação aberta", "negociações abertas"),
+        ),
+    )
     ordenadas = sorted(abertas, key=lambda n: -float(n.valor_estimado or 0) * CHANCE[n.etapa])
     celulas = [
         [
