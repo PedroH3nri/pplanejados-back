@@ -298,6 +298,28 @@ TipoComodo = Literal[
     "lavanderia",
     "area_gourmet",
 ]
+TextoIa = Annotated[str, Field(pattern=r"^[^<>\x00-\x08\x0b-\x1f]*$")]
+Prioridade = Literal["guardar", "circulacao", "visual", "custo"]
+
+
+class RespostasComodo(Contrato):
+    """Respostas do usuário antes de gerar: o que precisa ter, a prioridade e as preferências."""
+
+    precisa: Annotated[
+        list[Annotated[TextoIa, Field(min_length=1, max_length=60)]], Field(max_length=20)
+    ] = []
+    precisa_outros: Annotated[TextoIa, Field(max_length=300)] = ""
+    prioridade: Prioridade
+    preferencias: Annotated[TextoIa, Field(max_length=500)] = ""
+
+    @model_validator(mode="after")
+    def checar_precisa(self) -> Self:
+        """Exige ao menos uma coisa no que o cômodo precisa ter."""
+        if not self.precisa and not self.precisa_outros.strip():
+            raise ValueError("diga o que o cômodo precisa ter")
+        return self
+
+
 NomeAmbiente = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^<>\x00-\x1f]*$")]
 
 
@@ -313,6 +335,7 @@ class Ambiente(Contrato):
     nome: NomeAmbiente | None = None
     tipo: TipoComodo | None = None
     estilo: Identificador | None = None
+    respostas_ia: RespostasComodo | None = Field(None, alias="respostasIa")
 
 
 class Movel(Contrato):

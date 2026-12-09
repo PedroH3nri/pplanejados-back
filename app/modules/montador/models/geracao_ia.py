@@ -1,4 +1,4 @@
-"""Registro das gerações de ambiente com IA: limite diário por usuário e custo em tokens."""
+"""Registro das gerações com IA: limite diário por pedido, tentativas e custo em tokens."""
 
 import uuid
 from datetime import date, datetime
@@ -10,7 +10,7 @@ from app.core.banco import Base
 
 
 class MontadorGeracaoIa(Base):
-    """Uma chamada à IA: quem, quando, tipo do cômodo, tokens gastos, resultado e o plano."""
+    """Um pedido à IA: quem, quando, tipo, tokens, resultado, o arranjo e as chamadas feitas."""
 
     __tablename__ = "montador_geracao_ia"
 
@@ -23,4 +23,6 @@ class MontadorGeracaoIa(Base):
     tokens_saida: Mapped[int] = mapped_column(Integer, default=0)
     resultado: Mapped[str] = mapped_column(String(20))
     plano: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    tentativas: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    composicoes: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
