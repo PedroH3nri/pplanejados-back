@@ -3,7 +3,17 @@ from app.modules.orcamentos.models.orcamento import (
     FotoComodo,
     MedidaComodo,
     Orcamento,
+    PagamentoOrcamento,
     SituacaoOrcamento,
+    VersaoOrcamento,
 )
 
-__all__ = ["Comodo", "FotoComodo", "MedidaComodo", "Orcamento", "SituacaoOrcamento"]
+__all__ = [
+    "Comodo",
+    "FotoComodo",
+    "MedidaComodo",
+    "Orcamento",
+    "PagamentoOrcamento",
+    "SituacaoOrcamento",
+    "VersaoOrcamento",
+]

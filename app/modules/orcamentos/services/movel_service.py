@@ -74,7 +74,11 @@ def salvar(
 
 def listar(sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID) -> list[Retrato]:
     """Última versão de cada item ainda no orçamento, na ordem dos itens."""
-    orcamento = orcamentos.obter(sessao, usuario, orcamento_id)
+    return itens_de(sessao, orcamentos.obter(sessao, usuario, orcamento_id))
+
+
+def itens_de(sessao: Session, orcamento: Orcamento) -> list[Retrato]:
+    """Última versão de cada item do orçamento que não foi removido."""
     ultima = (
         select(MontadorRetrato.item, func.max(MontadorRetrato.versao).label("versao"))
         .where(MontadorRetrato.orcamento == orcamento.codigo)

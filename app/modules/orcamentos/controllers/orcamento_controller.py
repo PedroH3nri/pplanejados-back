@@ -23,7 +23,7 @@ from app.modules.orcamentos.dtos.orcamento_dtos import (
     OrcamentoResumo,
 )
 from app.modules.orcamentos.models import Comodo, Orcamento, SituacaoOrcamento
-from app.modules.orcamentos.services import opcoes
+from app.modules.orcamentos.services import opcoes, proposta_service
 from app.modules.orcamentos.services import orcamento_service as servico
 from app.modules.usuarios.models import Usuario
 from app.shared.arquivos import TAMANHO_MAXIMO, ImagemInvalida
@@ -53,7 +53,7 @@ def listar(
         busca, situacao, vendedor_id, cliente_id, limite, deslocamento
     )
     itens, total = servico.listar(sessao, usuario, filtro)
-    return Pagina(itens=[_resumo(o) for o in itens], total=total)
+    return Pagina(itens=[_resumo(sessao, o) for o in itens], total=total)
 
 
 @router.get("/opcoes")
@@ -200,6 +200,7 @@ def _detalhe(sessao: SessaoBanco, orcamento: Orcamento) -> OrcamentoDetalhe:
         id=orcamento.id,
         codigo=orcamento.codigo,
         situacao=orcamento.situacao,
+        versao=orcamento.versao,
         cliente=PessoaResumo.model_validate(orcamento.cliente),
         endereco=_endereco(orcamento.endereco),
         vendedor=PessoaResumo.model_validate(orcamento.vendedor),
@@ -209,8 +210,10 @@ def _detalhe(sessao: SessaoBanco, orcamento: Orcamento) -> OrcamentoDetalhe:
     )
 
 
-def _resumo(orcamento: Orcamento) -> OrcamentoResumo:
-    """Linha da lista com os nomes dos cômodos."""
+def _resumo(sessao: SessaoBanco, orcamento: Orcamento) -> OrcamentoResumo:
+    """Linha da lista com os nomes dos cômodos, a versão e o total da proposta."""
+    resumo = proposta_service.calcular(sessao, orcamento)
+    pendente = orcamento.aprovacao_pedida_em is not None and orcamento.situacao == "rascunho"
     return OrcamentoResumo(
         id=orcamento.id,
         codigo=orcamento.codigo,
@@ -219,6 +222,9 @@ def _resumo(orcamento: Orcamento) -> OrcamentoResumo:
         endereco=_endereco(orcamento.endereco),
         vendedor=PessoaResumo.model_validate(orcamento.vendedor),
         comodos=[servico.nome_do_comodo(c) for c in orcamento.comodos],
+        versao=orcamento.versao,
+        total=float(resumo.total),
+        aprovacao_pedida=pendente,
         atualizado_em=orcamento.atualizado_em,
     )
 
