@@ -132,3 +132,12 @@ def test_planta_grande_sem_limite_pratico_de_tamanho():
     """Galpão de 120 x 80 m é aceito: o tamanho do cômodo não tem limite prático."""
     planta = Planta(cantos=[[0, 0], [120_000, 0], [120_000, 80_000], [0, 80_000]])
     assert pl.area(planta.cantos) == 120_000 * 80_000
+
+
+def test_planta_aceita_paredes_internas_e_recusa_trecho_zerado():
+    """Parede interna saindo de uma parede é guardada; trecho sem comprimento é recusado."""
+    cantos = [[0, 0], [4000, 0], [4000, 3000], [0, 3000]]
+    planta = Planta(cantos=cantos, internas=[{"id": "w1", "pontos": [[2000, 0], [2000, 1800]]}])
+    assert planta.internas[0].espessura == 100
+    with pytest.raises(ValidationError):
+        Planta(cantos=cantos, internas=[{"id": "w1", "pontos": [[2000, 0], [2000, 5]]}])
