@@ -75,7 +75,7 @@ def criar_cliente() -> Anthropic | None:
     chave = chave_configurada()
     if chave is None:
         return None
-    return Anthropic(api_key=chave, timeout=float(settings.ia_timeout), max_retries=1)
+    return Anthropic(api_key=chave, timeout=float(settings.ia_timeout), max_retries=0)
 
 
 def restantes(sessao: Session, usuario_id: Any) -> int:

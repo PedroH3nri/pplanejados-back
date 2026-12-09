@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     ia_chave_arquivo: str | None = None
     ia_modelo: str = "claude-sonnet-5-5"
     ia_limite_dia: int = 30
-    ia_timeout: int = 45
+    ia_timeout: int = 50
 
     @model_validator(mode="after")
     def _exigir_segredo_fora_do_dev(self) -> "Settings":
