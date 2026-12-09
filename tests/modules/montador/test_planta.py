@@ -1,0 +1,128 @@
+import json
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from app.modules.montador.dtos.planta import Planta
+from app.modules.montador.dtos.projeto import Projeto
+from app.modules.montador.services import planta as pl
+
+CASOS = json.loads((Path(__file__).parent / "casos" / "planta.json").read_text())
+RET = [[0, 0], [3600, 0], [3600, 2800], [0, 2800]]
+
+
+@pytest.mark.parametrize("caso", CASOS, ids=[c["nome"] for c in CASOS])
+def test_geometria_igual_aos_casos_do_front(caso):
+    p = Planta.model_validate(caso["planta"])
+    esp, n = caso["esperado"], len(p.cantos)
+    assert [pl.r1(w.comprimento) for w in pl.paredes(p.cantos)] == esp["comprimentos"]
+    assert [pl.r1(pl.angulo_interno(p.cantos, i)) for i in range(n)] == esp["angulos"]
+    assert pl.r1(pl.area(p.cantos)) == esp["area"]
+    assert list(pl.caixa(p)) == esp["caixa"]
+    assert [[pl.r1(pl.teto(p, i, x)) for x in (0, 500, 10000)] for i in range(n)] == esp["tetos"]
+    assert [pl.trechos_livres(p, i) for i in range(n)] == esp["livres"]
+    assert [[x, z, f, pl.dentro(p, x, z, f)] for x, z, f, _ in esp["dentro"]] == esp["dentro"]
+    for op in esp["operacoes"]:
+        mudar = pl.mudar_comprimento if op["op"] == "comprimento" else pl.mudar_angulo
+        assert mudar(p.cantos, op["i"], op["valor"]) == op["cantos"]
+
+
+def test_mudar_comprimento_mantem_o_comodo_fechado_e_em_esquadro():
+    cantos = pl.mudar_comprimento(RET, 0, 4000)
+    assert cantos == [[0, 0], [4000, 0], [4000, 2800], [0, 2800]]
+    assert [pl.angulo_interno(cantos, i) for i in range(4)] == [90, 90, 90, 90]
+
+
+def test_mudar_angulo_gira_as_paredes_seguintes_e_a_ultima_fecha():
+    cantos = pl.mudar_angulo(RET, 1, 100)
+    assert pl.r1(pl.angulo_interno(cantos, 1)) == 100
+    assert pl.r1(pl.paredes(cantos)[1].comprimento) == 2800
+    with pytest.raises(ValueError, match="sai das outras paredes"):
+        pl.mudar_angulo(RET, 3, 100)
+
+
+def test_teto_inclinado_entre_cantos_de_alturas_diferentes():
+    p = Planta(cantos=RET, alturas={1: 2400})
+    assert pl.teto(p, 0, 0) == 2700
+    assert pl.teto(p, 0, 1800) == 2550
+    assert pl.teto(p, 1, 0) == 2400
+
+
+def test_trechos_livres_descontam_janela_alta_so_do_aereo():
+    p = Planta(
+        cantos=RET,
+        aberturas=[
+            {
+                "id": "a1",
+                "parede": 0,
+                "tipo": "janela",
+                "x": 1500,
+                "largura": 1200,
+                "altura": 1000,
+                "peitoril": 1100,
+            }
+        ],
+    )
+    assert pl.trechos_livres(p, 0)["balcao"] == [[0, 3600]]
+    assert pl.trechos_livres(p, 0)["aereo"] == [[0, 1500], [2700, 3600]]
+
+
+def test_retangular_e_caixa_do_ambiente_antigo():
+    p = pl.retangular(3000, 2200, 2600)
+    assert pl.caixa(p) == (3000, 2200, 2600)
+
+
+@pytest.mark.parametrize(
+    ("dados", "erro"),
+    [
+        ({"cantos": [[0, 0], [0, 2800], [3600, 2800], [3600, 0]]}, "sentido horário"),
+        ({"cantos": [[0, 0], [3600, 0], [0, 2800], [3600, 2800]]}, "sentido horário|cruzando"),
+        ({"cantos": [[0, 0], [5, 0], [3600, 2800], [0, 2800]]}, "menos de 10 mm"),
+        ({"cantos": RET, "alturas": {"7": 2500}}, "canto que não existe"),
+        (
+            {
+                "cantos": RET,
+                "pilares": [{"id": "p1", "parede": 9, "x": 0, "largura": 300, "prof": 200}],
+            },
+            "parede que não existe",
+        ),
+        (
+            {
+                "cantos": RET,
+                "pilares": [{"id": "p1", "parede": 0, "x": 3500, "largura": 300, "prof": 200}],
+            },
+            "passa do fim da parede",
+        ),
+        (
+            {
+                "cantos": RET,
+                "pontos": [{"id": "Q1", "parede": 0, "tipo": "tomada", "x": 10, "y": 300}],
+            },
+            "pattern",
+        ),
+        (
+            {"cantos": RET, "moveis": [{"nome": "Balcão", "x0": 0, "z0": 0, "x1": 0, "z1": 600}]},
+            "sem largura",
+        ),
+    ],
+)
+def test_planta_invalida_e_recusada(dados, erro):
+    with pytest.raises(ValidationError, match=erro):
+        Planta.model_validate(dados)
+
+
+def test_projeto_aceita_a_planta_no_ambiente():
+    projeto = Projeto.model_validate(
+        {
+            "nome": "Cozinha",
+            "amb": {"L": 3600, "P": 2800, "A": 2700, "planta": {"cantos": RET}},
+            "elementos": [],
+        }
+    )
+    assert projeto.ambiente.planta.pe_direito == 2700
+
+
+def test_planta_guarda_o_retrato_dos_moveis_vistos_de_cima():
+    p = Planta(cantos=RET, moveis=[{"nome": "Balcão", "x0": 0, "z0": 0, "x1": 3000, "z1": 600}])
+    assert p.moveis[0].x1 == 3000

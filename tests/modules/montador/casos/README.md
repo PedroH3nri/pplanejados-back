@@ -36,3 +36,11 @@ Na fase 9 (AR na obra):
 
 - `exportacao.json`: as malhas do modelo 3D da AR (uma por cor, caixas em metros, chão em y = 0 e móvel
   centrado), geradas pelo back. Eletrodomésticos, recortes, LED e peças ocultas ficam fora.
+
+Na planta do cômodo:
+
+- `planta.json`: plantas (retangular com janela, porta, pilar e viga; teto inclinado; em L; parede fora
+  de esquadro) com comprimentos, ângulos dos cantos, área, tetos, trechos livres para balcão e aéreo,
+  pontos dentro ou fora, e o resultado de mudar comprimento e ângulo (gerado pelo back).
+- `conexoes.json` ganhou quatro casos "planta: ..." com as conferências contra a planta (porta, janela,
+  pilar, viga, tomada atrás do móvel, cuba longe da água e do esgoto, afastado e fora do ambiente).
