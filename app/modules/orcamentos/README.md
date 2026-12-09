@@ -40,7 +40,7 @@
 - Material só entra se existir nos cadastros; medida entre 1 e 100.000 mm; até 30 medidas e 20 fotos por cômodo.
 - Foto só JPEG, PNG ou WebP até 5 MB, conferida pelos primeiros bytes.
 - Vendedor vê só os próprios orçamentos; gerente vê todos (`ver_orcamentos`); criar e editar pede `salvar_orcamento`.
-- Preço do móvel é sempre calculado no back. Quem não tem `editar_custos` não manda estoque nem parâmetros de custo (valem os da empresa); a margem mínima é sempre 25% e a indicação só entra na proposta.
+- Preço do móvel é sempre calculado no back, com as chapas livres do estoque (`GET /estoque/chapas`); o estoque enviado pelo navegador é ignorado. Quem não tem `editar_custos` não manda parâmetros de custo (valem os da empresa); a margem mínima é sempre 25% e a indicação só entra na proposta.
 - Custo e margem só saem para quem tem `ver_custos` (vendas vê o preço e o aviso de margem abaixo da mínima).
 - Remover o cômodo tira os móveis dele do rascunho.
 - Proposta: total = subtotal dos móveis − desconto; indicação (até 10% do total) e taxas de cartão saem do lucro; margem = lucro ÷ total, no orçamento inteiro.

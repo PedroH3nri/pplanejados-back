@@ -12,12 +12,15 @@ from app.modules.catalogo.dtos.catalogo_dtos import ProdutoAtualizar, ProdutoCri
 from app.modules.catalogo.models import CategoriaProduto, Produto, Unidade
 from app.modules.catalogo.services import categoria_service
 from app.modules.catalogo.services.heranca import CAMPOS_FISCAIS, herdar, marcar_proprios
+from app.modules.montador.models.catalogo import MontadorTextura
+from app.modules.montador.services.catalogo import TEXTURAS_PADRAO
 from app.modules.usuarios.models import Usuario
 from app.shared import arquivos
 
 PASTA_FOTOS = "produtos"
 ANULAVEIS = {
     *("compra_por", "chapa_largura", "chapa_altura", "espessura", "uso_montador"),
+    *("material_chapa", "textura_id"),
     *("ncm", "cest", "icms_cst", "unidade_tributavel"),
 }
 
@@ -28,6 +31,10 @@ class ProdutoNaoEncontrado(Exception):
 
 class NomeOuCodigoEmUso(Exception):
     """Já existe produto com este nome ou código."""
+
+
+class TexturaInvalida(Exception):
+    """A textura informada não existe nos cadastros do montador."""
 
 
 class ChapaSemTamanho(Exception):
@@ -65,6 +72,7 @@ def obter(sessao: Session, produto_id: uuid.UUID) -> Produto:
 def criar(sessao: Session, dados: ProdutoCriar, autor: Usuario, ip: str | None) -> Produto:
     """Cadastra o produto; perda e fiscal não enviados vêm da categoria."""
     _garantir_livres(sessao, dados.nome, dados.codigo, None)
+    _conferir_textura(sessao, dados.textura_id)
     categoria = categoria_service.obter(sessao, dados.categoria_id)
     campos = dados.model_dump()
     if campos["perda_percentual"] is None:
@@ -109,6 +117,7 @@ def atualizar(
     if "nome" in mudancas or "codigo" in mudancas:
         nome = mudancas.get("nome", produto.nome)
         _garantir_livres(sessao, nome, mudancas.get("codigo", produto.codigo), produto.id)
+    _conferir_textura(sessao, mudancas.get("textura_id"))
     antes = {campo: getattr(produto, campo) for campo in mudancas}
     for campo, valor in mudancas.items():
         setattr(produto, campo, valor)
@@ -182,3 +191,10 @@ def _garantir_livres(sessao: Session, nome: str, codigo: str, ignorar: uuid.UUID
         consulta = consulta.where(Produto.id != ignorar)
     if sessao.scalar(consulta):
         raise NomeOuCodigoEmUso
+
+
+def _conferir_textura(sessao: Session, textura_id: str | None) -> None:
+    """Textura do plano de corte precisa existir nos cadastros do montador (ou no padrão)."""
+    padrao = {t.id for t in TEXTURAS_PADRAO}
+    if textura_id and textura_id not in padrao and sessao.get(MontadorTextura, textura_id) is None:
+        raise TexturaInvalida

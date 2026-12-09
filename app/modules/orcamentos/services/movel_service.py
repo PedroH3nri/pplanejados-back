@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.modules.auditoria.services.auditoria_service import registrar
+from app.modules.estoque.services import chapas_montador
 from app.modules.montador.dtos.calculo import ParametrosCusto, PedidoCalculo
 from app.modules.montador.dtos.orcamento import (
     Diferenca,
@@ -48,7 +49,8 @@ def salvar(
     comodo = orcamentos.comodo_do(orcamento, comodo_id)
     if entrada.item is not None:
         _ultima(sessao, orcamento, entrada.item)
-    estoque, parametros = _custos_permitidos(usuario, entrada)
+    parametros = _custos_permitidos(usuario, entrada)
+    estoque = chapas_montador.chapas(sessao)
     pedido = PedidoRetrato(
         projeto=entrada.projeto,
         estoque=estoque,
@@ -176,16 +178,17 @@ def fotos_obra(
     return obra.fotos_obra(sessao, usuario.perfil, orcamento.codigo, item)
 
 
-def _custos_permitidos(usuario: Usuario, entrada: MovelEntrada) -> tuple[list, ParametrosCusto]:
-    """Estoque e parâmetros de custo que valem no preço; só quem edita custos muda os padrões.
+def _custos_permitidos(usuario: Usuario, entrada: MovelEntrada) -> ParametrosCusto:
+    """Parâmetros de custo que valem no preço; só quem edita custos muda os padrões.
 
-    A margem mínima é sempre a da empresa, e indicação só entra na proposta. Sem isso, quem não
-    vê custos poderia baixar o custo ou a margem mínima pelo pedido e fugir da aprovação.
+    O estoque do plano de corte sempre vem do banco (chapas livres), nunca do pedido.
+    A margem mínima é sempre a da empresa, e indicação só entra na proposta. Sem isso, quem
+    não vê custos poderia baixar o custo ou a margem mínima pelo pedido e fugir da aprovação.
     """
     if not pode(usuario.perfil, Acao.EDITAR_CUSTOS):
-        return [], ParametrosCusto(fita=entrada.parametros.fita)
+        return ParametrosCusto(fita=entrada.parametros.fita)
     ajustes = {"minima": MARGEM_MINIMA, "indicacao": 0}
-    return list(entrada.estoque), entrada.parametros.model_copy(update=ajustes)
+    return entrada.parametros.model_copy(update=ajustes)
 
 
 def _ultima(sessao: Session, orcamento: Orcamento, item: int) -> MontadorRetrato:

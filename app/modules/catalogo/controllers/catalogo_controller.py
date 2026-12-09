@@ -193,6 +193,7 @@ def _erros() -> Iterator[None]:
         servico.ProdutoNaoEncontrado: (404, "Produto não encontrado."),
         servico.NomeOuCodigoEmUso: (409, "Já existe um produto com esse nome ou código."),
         servico.ChapaSemTamanho: (422, "Chapa precisa da largura e da altura em mm."),
+        servico.TexturaInvalida: (422, "Textura não encontrada nos cadastros do montador."),
         categoria_service.CategoriaNaoEncontrada: (422, "Categoria não encontrada."),
         categoria_service.NomeDeCategoriaEmUso: (409, "Já existe uma categoria com esse nome."),
         ImagemInvalida: (422, "Envie uma foto JPEG, PNG ou WebP até 5 MB."),

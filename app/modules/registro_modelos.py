@@ -3,8 +3,10 @@
 from app.modules.auditoria.models import RegistroAuditoria
 from app.modules.catalogo.models import CategoriaProduto, Produto
 from app.modules.clientes.models import Cliente, Endereco
+from app.modules.compras.models import ItemPedidoCompra, PedidoCompra
 from app.modules.empresa.models import ConfiguracaoEmpresa
 from app.modules.equipe.models import Equipe, Funcionario
+from app.modules.estoque.models import ItemNota, MovimentoEstoque, NotaEntrada
 from app.modules.fornecedores.models import Fornecedor, ProdutoFornecedor
 from app.modules.montador.models.catalogo import MontadorModeloPuxador, MontadorTextura
 from app.modules.montador.models.orcamento import (
@@ -38,16 +40,21 @@ __all__ = [
     "FotoComodo",
     "Funcionario",
     "Interacao",
+    "ItemNota",
+    "ItemPedidoCompra",
     "MedidaComodo",
+    "MovimentoEstoque",
     "MontadorFotoObra",
     "MontadorModeloPuxador",
     "MontadorMovelSalvo",
     "MontadorRetrato",
     "MontadorTextura",
     "Negociacao",
+    "NotaEntrada",
     "Orcamento",
     "PagamentoOrcamento",
     "Parcela",
+    "PedidoCompra",
     "RegistroAuditoria",
     "SessaoUsuario",
     "Usuario",
