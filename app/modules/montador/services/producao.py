@@ -16,6 +16,7 @@ from app.modules.montador.dtos.producao import (
     Recorte,
 )
 from app.modules.montador.dtos.projeto import (
+    Barra,
     Caixa,
     CaixaBase,
     Elemento,
@@ -404,6 +405,14 @@ def _instrucoes(k: str, el: Elemento, ps: list[Peca]) -> tuple[str, list[str], s
                 "e só então solde tudo.",
                 ferr,
                 "Máquina de solda, esquadro magnético e esmerilhadeira",
+            )
+        if isinstance(el, Barra):
+            f(2, "ponto de solda nas pontas")
+            return (
+                f"Corte o tubo de {el.tubo} mm em {numero_js(el.largura)} mm no esquadro, ponteie "
+                "nas barras vizinhas e confira o prumo antes de soldar.",
+                ferr,
+                "Policorte, máquina de solda e esquadro magnético",
             )
         if isinstance(el, Pes):
             f(4 * len(ps), "parafuso 4 × 25")

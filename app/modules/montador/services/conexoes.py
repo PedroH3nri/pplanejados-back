@@ -26,6 +26,7 @@ NOME_TIPO = {
     "gavetas": "Gavetas",
     "aparelho": "Eletrodoméstico",
     "pes": "Pés palito",
+    "barra": "Barra de metalon",
     "painel": "Chapa",
 }
 

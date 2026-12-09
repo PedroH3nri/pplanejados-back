@@ -226,6 +226,16 @@ class Metalon(ElementoBase):
         return self
 
 
+class Barra(ElementoBase):
+    """Barra avulsa de tubo quadrado de metalon, para montar a estrutura peça por peça."""
+
+    tipo: Literal["barra"]
+    altura: Medida | None = Field(None, alias="A")
+    profundidade: Medida | None = Field(None, alias="P")
+    orient: Literal["horizontal", "vertical", "profundidade"] = "horizontal"
+    tubo: Literal[20, 25, 30, 40] = 30
+
+
 ModeloAparelho = Literal[
     "geladeira",
     "fogao",
@@ -242,6 +252,8 @@ ModeloAparelho = Literal[
     "sofa",
     "parede",
     "tapete",
+    "cuba",
+    "cubadupla",
 ]
 
 
@@ -272,7 +284,7 @@ class Pes(ElementoBase):
 
 
 Elemento = Annotated[
-    Painel | Caixa | Nicho | Metalon | Porta | Gaveteiro | Gavetas | Aparelho | Pes,
+    Painel | Caixa | Nicho | Metalon | Barra | Porta | Gaveteiro | Gavetas | Aparelho | Pes,
     Field(discriminator="tipo"),
 ]
 

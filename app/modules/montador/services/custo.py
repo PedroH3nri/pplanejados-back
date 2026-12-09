@@ -17,6 +17,7 @@ from app.modules.montador.dtos.calculo import (
 )
 from app.modules.montador.dtos.catalogo import ModeloPuxador, Textura
 from app.modules.montador.dtos.projeto import (
+    Barra,
     Caixa,
     CaixaBase,
     ConfigPorta,
@@ -70,6 +71,7 @@ MIOLOS = {
 }
 GRUPOS = (
     "Chapas",
+    "Metalon",
     "Pedra (marmoraria)",
     "Vidros",
     "Ferragens",
@@ -78,6 +80,21 @@ GRUPOS = (
     "Mão de obra",
     "Adicionais",
 )
+
+
+PRECO_BARRA_METALON = {20: 48, 25: 56, 30: 64, 40: 88}
+BARRA_COMERCIAL = 6000
+
+
+def _barras_de_metalon(ln: "_Linhas", projeto: Projeto) -> None:
+    """Barras avulsas de metalon somadas por bitola, compradas em barras de 6 m (perda de 5%)."""
+    por_bitola: dict[int, float] = {}
+    for el in projeto.elementos:
+        if isinstance(el, Barra):
+            por_bitola[el.tubo] = por_bitola.get(el.tubo, 0) + el.largura
+    for t, mm in por_bitola.items():
+        nome = f"Tubo de metalon {t} × {t} mm (barra de 6 m)"
+        ln.add("Metalon", nome, ceil(mm * 1.05 / BARRA_COMERCIAL), "barra", PRECO_BARRA_METALON[t])
 
 
 def _r(v: float, casas: int) -> float:
@@ -247,6 +264,7 @@ def custo(
     _chapas(ln, plano, pecas, parametros, texturas)
     for el in projeto.elementos:
         _por_elemento(ln, cont, projeto, el, puxadores)
+    _barras_de_metalon(ln, projeto)
     ln.add("Ferragens", "Dobradiça de caneco com amortecedor", cont.dob_amort, "un", 12.9)
     ln.add("Ferragens", "Dobradiça de caneco sem amortecedor", cont.dob_sem, "un", 7.9)
     ln.add("Ferragens", "Kit de porta de correr (trilhos e roldanas)", cont.kits_correr, "kit", 140)
