@@ -19,6 +19,7 @@ from app.modules.negociacoes.controllers.negociacao_controller import router as 
 from app.modules.orcamentos.controllers.movel_controller import router as moveis
 from app.modules.orcamentos.controllers.orcamento_controller import router as orcamentos
 from app.modules.orcamentos.controllers.proposta_controller import router as propostas
+from app.modules.painel.controllers.painel_controller import router as painel
 from app.modules.portfolio.controllers.portfolio_controller import router as portfolio
 from app.modules.portfolio.controllers.publico_controller import router as publico_portfolio
 from app.modules.producao.controllers.producao_controller import router as producao
@@ -51,7 +52,7 @@ def create_app() -> FastAPI:
     rotas = (auth, perfil, usuarios, equipe, auditoria, clientes, negociacoes)
     rotas += (orcamentos, moveis, propostas, formas, vendas)
     rotas += (empresa, catalogo, fornecedores, estoque, compras, producao, moveis_salvos)
-    rotas += (cadastros_montador, montagens, avaliacoes, portfolio)
+    rotas += (cadastros_montador, montagens, avaliacoes, portfolio, painel)
     rotas += (publico_portfolio, publico_avaliacoes)
     for router in rotas:
         app.include_router(router)
