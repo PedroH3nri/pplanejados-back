@@ -66,6 +66,23 @@ class Detalhe(NaParede):
     altura: Comprimento
 
 
+class MovelNaPlanta(Contrato):
+    """Retrato de um móvel do montador visto de cima, desenhado na planta da proposta."""
+
+    nome: Annotated[str, Field(min_length=1, max_length=80)]
+    x0: Coordenada
+    z0: Coordenada
+    x1: Coordenada
+    z1: Coordenada
+
+    @model_validator(mode="after")
+    def checar_medidas(self) -> Self:
+        """O retângulo do móvel precisa ter largura e profundidade."""
+        if self.x1 <= self.x0 or self.z1 <= self.z0:
+            raise ValueError("móvel da planta sem largura ou profundidade")
+        return self
+
+
 def _cruza(a, b, c, d) -> bool:
     """Os segmentos ab e cd se cruzam (sem contar ponta com ponta)."""
 
@@ -89,6 +106,7 @@ class Planta(Contrato):
     pilares: Annotated[list[Pilar], Field(max_length=50)] = []
     pontos: Annotated[list[Ponto], Field(max_length=300)] = []
     detalhes: Annotated[list[Detalhe], Field(max_length=100)] = []
+    moveis: Annotated[list[MovelNaPlanta], Field(max_length=60)] = []
 
     @model_validator(mode="after")
     def checar_planta(self) -> Self:

@@ -101,6 +101,10 @@ def test_retangular_e_caixa_do_ambiente_antigo():
             },
             "pattern",
         ),
+        (
+            {"cantos": RET, "moveis": [{"nome": "Balcão", "x0": 0, "z0": 0, "x1": 0, "z1": 600}]},
+            "sem largura",
+        ),
     ],
 )
 def test_planta_invalida_e_recusada(dados, erro):
@@ -117,3 +121,8 @@ def test_projeto_aceita_a_planta_no_ambiente():
         }
     )
     assert projeto.ambiente.planta.pe_direito == 2700
+
+
+def test_planta_guarda_o_retrato_dos_moveis_vistos_de_cima():
+    p = Planta(cantos=RET, moveis=[{"nome": "Balcão", "x0": 0, "z0": 0, "x1": 3000, "z1": 600}])
+    assert p.moveis[0].x1 == 3000
