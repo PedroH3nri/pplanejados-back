@@ -248,6 +248,7 @@ ModeloAparelho = Literal[
     "sofa",
     "parede",
     "tapete",
+    "cama",
     "cuba",
     "cubadupla",
 ]

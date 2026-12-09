@@ -2,6 +2,8 @@
 
 from tests.modules.orcamentos.test_moveis import CAIXA
 
+CAMA = {"id": "e9", "tipo": "aparelho", "ap": "cama", "x": 900, "y": 0, "z": 0, "rot": 0}
+CAMA |= {"L": 1580, "A": 550, "P": 1980, "movel": "m1"}
 PROJETO = {
     "nome": "Quarto",
     "amb": {
@@ -13,7 +15,7 @@ PROJETO = {
         "estilo": "claro",
     },
     "moveis": [{"id": "m1", "nome": "Guarda-roupa"}],
-    "elementos": [CAIXA | {"movel": "m1"}],
+    "elementos": [CAIXA | {"movel": "m1"}, CAMA],
 }
 NOVO_ESTILO = {
     "id": "rustico",
