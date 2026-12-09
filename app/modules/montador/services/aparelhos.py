@@ -17,6 +17,7 @@ MEDIDAS_PADRAO: dict[str, dict[str, float]] = {
     "sofa": {"L": 2400, "A": 850, "P": 950},
     "parede": {"L": 1500, "A": 1000, "P": 15},
     "tapete": {"L": 2400, "A": 12, "P": 1700},
+    "cama": {"L": 1580, "A": 550, "P": 1980},
     "geladeira": {"L": 700, "A": 1800, "P": 700},
     "fogao": {"L": 760, "A": 900, "P": 600},
     "forno": {"L": 450, "A": 300, "P": 380},
@@ -337,6 +338,20 @@ def _parede(el: Aparelho, b: Desenho) -> None:
     b(g, 0, el.largura, 0, el.altura, 0, el.profundidade)
 
 
+def _cama(el: Aparelho, b: Desenho) -> None:
+    """Cama box: base, colchão, travesseiros na cabeceira (z = 0) e manta nos pés."""
+    lg, a, p = el.largura, el.altura, el.profundidade
+    base = a * 0.55
+    b("ap-tecido", 20, lg - 20, 0, base, 20, p)
+    b("ap-papel", 0, lg, base, a, 0, p)
+    n = 2 if lg >= 1200 else 1
+    w = (lg - 60 - 40 * (n - 1)) / n
+    for i in range(n):
+        x = 30 + i * (w + 40)
+        b("ap-papel", x, x + w, a, a + 110, 40, 440)
+    b("ap-tapete2", 0, lg, a - 200, a + 15, p * 0.45, p)
+
+
 def _tapete(el: Aparelho, b: Desenho) -> None:
     """Tapete com a faixa interna em outro tom."""
     lg, a, p = el.largura, el.altura, el.profundidade
@@ -422,5 +437,6 @@ _DESENHOS: dict[str, Callable[[Aparelho, Desenho], None]] = {
     "sofa": _sofa,
     "parede": _parede,
     "tapete": _tapete,
+    "cama": _cama,
     "pendente": _pendente,
 }
