@@ -14,6 +14,10 @@ class ImagemInvalida(Exception):
     """Arquivo que não é JPEG, PNG ou WebP, ou maior que 5 MB."""
 
 
+class ComprovanteInvalido(Exception):
+    """Comprovante que não é imagem (JPEG, PNG, WebP) nem PDF, ou maior que 5 MB."""
+
+
 def pasta(nome: str) -> Path:
     """Pasta de arquivos públicos de um tipo (ex.: produtos), dentro de PPLANEJADOS_ARQUIVOS_DIR."""
     return Path(settings.arquivos_dir) / nome
@@ -44,3 +48,21 @@ def remover(nome: str | None, tipo: str) -> None:
     """Apaga um arquivo antigo, se ainda existir."""
     if nome:
         (pasta(tipo) / Path(nome).name).unlink(missing_ok=True)
+
+
+def salvar_comprovante(conteudo: bytes, tipo: str) -> str:
+    """Grava comprovante (imagem ou PDF, conferido pelos primeiros bytes) com nome aleatório."""
+    if not conteudo or len(conteudo) > TAMANHO_MAXIMO:
+        raise ComprovanteInvalido
+    if conteudo.startswith(b"%PDF-"):
+        extensao = "pdf"
+    else:
+        try:
+            extensao = extensao_da_imagem(conteudo)
+        except ImagemInvalida:
+            raise ComprovanteInvalido from None
+    nome = f"{uuid.uuid4().hex}.{extensao}"
+    destino = pasta(tipo)
+    destino.mkdir(parents=True, exist_ok=True)
+    (destino / nome).write_bytes(conteudo)
+    return nome

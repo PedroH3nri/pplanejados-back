@@ -2,7 +2,7 @@
 
 **Para que serve:** orçamento de móveis planejados aberto para um endereço do cliente (fluxo: cadastrar cliente → adicionar endereço → abrir orçamento → definir cômodos → móveis do montador → proposta).
 
-**Milestone:** App interno, fase 3 (orçamentos com o montador). Cobre o rascunho por cômodos, os móveis do montador em cada cômodo e a proposta (desconto, indicação, formas de pagamento, aprovação do gerente, envio e versões). Fechar a venda vem na fase 4.
+**Milestone:** App interno, fase 3 (orçamentos com o montador). Cobre o rascunho por cômodos, os móveis do montador em cada cômodo e a proposta (desconto, indicação, formas de pagamento, aprovação do gerente, envio e versões). Fechar a venda (fase 4) fica no módulo `vendas`.
 
 ## Entidades
 
@@ -46,6 +46,7 @@
 - Proposta: total = subtotal dos móveis − desconto; indicação (até 10% do total) e taxas de cartão saem do lucro; margem = lucro ÷ total, no orçamento inteiro.
 - Desconto acima de 8% ou margem abaixo de 25% precisam de aprovação do gerente. A aprovação guarda a assinatura dos valores (desconto, indicação, total, custo, taxas) e deixa de valer se algum mudar. Gerente que envia aprova na hora (fica na auditoria).
 - Enviar exige pelo menos um móvel, formas ativas, parcelas dentro do limite da forma e a soma dos pagamentos igual ao total. A validade conta do dia do envio.
+- "Cliente aprovou: fechar venda" (`POST /orcamentos/{id}/fechar-venda`, módulo `vendas`) leva o enviado a aprovado.
 - Nova versão só a partir do enviado: volta a rascunho com `versao + 1`; as versões enviadas ficam guardadas.
 - Toda criação, alteração e remoção fica na auditoria.
 
