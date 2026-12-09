@@ -1,4 +1,4 @@
-"""Rotas das formas de pagamento: todos que fazem orçamento leem, só o gerente altera."""
+"""Rotas das formas de pagamento: todos que fazem orçamento leem, só o gerente altera e remove."""
 
 import uuid
 from collections.abc import Iterator
@@ -44,6 +44,13 @@ def atualizar(
     with _erros():
         forma = servico.atualizar(sessao, usuario, forma_id, dados, ip_cliente(request))
     return FormaSaida.model_validate(forma)
+
+
+@router.delete("/{forma_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remover(forma_id: uuid.UUID, usuario: Editor, sessao: SessaoBanco, request: Request) -> None:
+    """Remove a forma; vendas e orçamentos antigos continuam com ela."""
+    with _erros():
+        servico.remover(sessao, usuario, forma_id, ip_cliente(request))
 
 
 @contextmanager

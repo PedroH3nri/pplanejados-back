@@ -57,6 +57,28 @@ def test_cadastro_de_formas_so_gerente_altera(client, auth, formas):
     assert ultima.status_code == 422
 
 
+def test_remover_forma_some_da_lista_e_o_nome_volta_a_valer(client, auth, formas):
+    gerente, vendas = auth("gerente"), auth("vendas")
+    cheque = f"/formas-pagamento/{formas['cheque']}"
+    assert client.delete(cheque, headers=vendas).status_code == 403
+    assert client.delete(cheque, headers=gerente).status_code == 204
+    assert client.delete(cheque, headers=gerente).status_code == 404
+    nomes = [f["nome"] for f in client.get("/formas-pagamento?todas=true", headers=gerente).json()]
+    assert "Cheque" not in nomes
+    de_volta = client.post("/formas-pagamento", json={"nome": "cheque"}, headers=gerente)
+    assert de_volta.status_code == 201
+    assert de_volta.json()["id"] == formas["cheque"]
+    assert de_volta.json()["nome"] == "cheque"
+    assert de_volta.json()["ativa"] is True
+
+
+def test_nao_remove_a_ultima_forma_ativa(client, auth, formas):
+    gerente = auth("gerente")
+    credito = client.delete(f"/formas-pagamento/{formas['credito']}", headers=gerente)
+    assert credito.status_code == 204
+    assert client.delete(f"/formas-pagamento/{formas['pix']}", headers=gerente).status_code == 422
+
+
 def test_resumo_desconto_indicacao_e_taxa(client, auth, formas):
     h = auth("gerente")
     orc = _com_movel(client, h)
