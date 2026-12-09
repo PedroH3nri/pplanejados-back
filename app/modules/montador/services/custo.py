@@ -56,12 +56,12 @@ NOME_MATERIAL = {
     "hdf": "HDF",
     "flexivel": "MDF flexível",
 }
-PEDRAS = {
-    "sao-gabriel": ("Granito preto São Gabriel", 650),
-    "branco-dallas": ("Granito branco Dallas", 520),
-    "quartzo-cinza": ("Quartzo cinza concreto", 1650),
-    "carrara": ("Mármore Carrara", 1400),
-    "quartzo": ("Quartzo branco", 1800),
+PEDRAS_PADRAO = {
+    "sao-gabriel": ("Granito preto São Gabriel", 650, 120),
+    "branco-dallas": ("Granito branco Dallas", 520, 120),
+    "quartzo-cinza": ("Quartzo cinza concreto", 1650, 120),
+    "carrara": ("Mármore Carrara", 1400, 120),
+    "quartzo": ("Quartzo branco", 1800, 120),
 }
 MIOLOS = {
     "palhinha": ("Palhinha", 190),
@@ -100,8 +100,11 @@ def nome_grupo(g: GrupoCorte, texturas: tuple[Textura, ...] = TEXTURAS_PADRAO) -
 
 
 def preco_chapa(g: GrupoCorte, texturas: tuple[Textura, ...] = TEXTURAS_PADRAO) -> float:
-    """Preço da chapa nova do grupo: madeirado +25%, outra textura +10%."""
+    """Preço da chapa nova do grupo: adicional da textura (padrão: madeirado +25%, outra +10%)."""
     v = PRECO_CHAPA.get(g.mat, {}).get(int(g.esp), 289)
+    textura = next((t for t in texturas if t.id == g.tex), None)
+    if textura is not None and textura.adicional is not None:
+        return v * (1 + textura.adicional / 100)
     tipos = {t.id: t.tipo for t in texturas}
     if g.tex != "padrao" and tipos.get(g.tex) == "madeira":
         return v * 1.25
@@ -237,6 +240,7 @@ def custo(
     parametros: ParametrosCusto,
     puxadores: dict[str, ModeloPuxador] | None = None,
     texturas: tuple[Textura, ...] = TEXTURAS_PADRAO,
+    pedras: dict[str, tuple[str, float, float]] | None = None,
 ) -> tuple[list[LinhaCusto], Preco]:
     """Linhas do custo por grupo e o preço com margem, indicação e lucro."""
     ln, cont = _Linhas(), _Contagem()
@@ -250,7 +254,7 @@ def custo(
     ln.add("Ferragens", "Pistão a gás", cont.pistoes, "un", 28)
     for el in projeto.elementos:
         if isinstance(el, Painel) and el.mat == "pedra":
-            _pedra(ln, el)
+            _pedra(ln, el, pedras or PEDRAS_PADRAO)
     recortes = sum(
         len(recortes_tampo(el))
         for el in projeto.elementos
@@ -259,7 +263,8 @@ def custo(
         and el.orient == "horizontal"
         and not el.raio
     )
-    ln.add("Usinagem", "Recorte de cooktop ou cuba no tampo", recortes, "un", 35)
+    recorte = 35 if parametros.recorte is None else parametros.recorte
+    ln.add("Usinagem", "Recorte de cooktop ou cuba no tampo", recortes, "un", recorte)
     n_led = _iluminacao(ln, projeto, puxadores)
     ln.add("Ferragens", "Parafusos, cavilhas e cola", len(pecas), "peça", 0.5)
     n_els = sum(1 for el in projeto.elementos if el.tipo != "aparelho")
@@ -269,7 +274,8 @@ def custo(
     )
     vh = parametros.valor_hora
     ln.add("Mão de obra", "Corte, fita e montagem na marcenaria", horas, "h", vh)
-    ln.add("Mão de obra", "Instalação na obra", parametros.instalacao_h, "h", vh)
+    vi = vh if parametros.hora_instalacao is None else parametros.hora_instalacao
+    ln.add("Mão de obra", "Instalação na obra", parametros.instalacao_h, "h", vi)
     ln.add(
         "Adicionais", "Frete e entrega", 1 if parametros.frete > 0 else 0, "un", parametros.frete
     )
@@ -444,9 +450,9 @@ def _vidros(ln: _Linhas, projeto: Projeto, puxadores: dict[str, ModeloPuxador] |
     ln.add("Vidros", "Vidro temperado 8 mm (prateleiras)", _r(vidro8, 2), "m²", 260)
 
 
-def _pedra(ln: _Linhas, el: Painel) -> None:
+def _pedra(ln: _Linhas, el: Painel, pedras: dict[str, tuple[str, float, float]]) -> None:
     """Tampo de pedra da marmoraria parceira: m², recortes, acabamento e instalação."""
-    nome, m2 = PEDRAS.get(el.pedra or "", PEDRAS["carrara"])
+    nome, m2, por_recorte = pedras.get(el.pedra or "", PEDRAS_PADRAO["carrara"])
     lg, p = el.largura, el.profundidade
     area = lg * p / 1e6 + (lg * el.rodabanca / 1e6 if el.rodabanca else 0)
     area += lg * 40 / 1e6 if el.borda == "saia" else 0
@@ -464,7 +470,7 @@ def _pedra(ln: _Linhas, el: Painel) -> None:
         "Recortes de cooktop e cuba na pedra",
         len(recortes_tampo(el)),
         "un",
-        120,
+        por_recorte,
     )
     if el.borda != "reta":
         saia = el.borda == "saia"

@@ -8,7 +8,12 @@ from app.modules.empresa.models import ConfiguracaoEmpresa
 from app.modules.equipe.models import Equipe, Funcionario
 from app.modules.estoque.models import ItemNota, MovimentoEstoque, NotaEntrada, Retalho
 from app.modules.fornecedores.models import Fornecedor, ProdutoFornecedor
-from app.modules.montador.models.catalogo import MontadorModeloPuxador, MontadorTextura
+from app.modules.montador.models.catalogo import (
+    MontadorModeloPuxador,
+    MontadorPedra,
+    MontadorTextura,
+    MontadorValor,
+)
 from app.modules.montador.models.orcamento import (
     MontadorFotoObra,
     MontadorMovelSalvo,
@@ -49,7 +54,9 @@ __all__ = [
     "MontadorModeloPuxador",
     "MontadorMovelSalvo",
     "MontadorRetrato",
+    "MontadorPedra",
     "MontadorTextura",
+    "MontadorValor",
     "Negociacao",
     "NotaEntrada",
     "OrdemProducao",

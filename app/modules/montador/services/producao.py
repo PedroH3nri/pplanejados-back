@@ -30,7 +30,7 @@ from app.modules.montador.dtos.projeto import (
 from app.modules.montador.services.aparelhos import arred
 from app.modules.montador.services.catalogo import TEXTURAS_PADRAO
 from app.modules.montador.services.corte import nome_elemento, numero_js
-from app.modules.montador.services.custo import NOME_MATERIAL, PEDRAS
+from app.modules.montador.services.custo import NOME_MATERIAL, PEDRAS_PADRAO
 from app.modules.montador.services.geometria import (
     Peca,
     configs_portas,
@@ -263,7 +263,7 @@ def pedidos_marmoraria(projeto: Projeto) -> list[PedidoPedra]:
     for el in projeto.elementos:
         if not (isinstance(el, Painel) and el.mat == "pedra"):
             continue
-        nome, _ = PEDRAS.get(el.pedra or "", PEDRAS["carrara"])
+        nome = PEDRAS_PADRAO.get(el.pedra or "", PEDRAS_PADRAO["carrara"])[0]
         esq = amb is not None and el.x <= 2
         dir_ = amb is not None and el.x + el.largura >= amb.largura - 2
         recs = recortes_tampo(el)

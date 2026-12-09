@@ -1,7 +1,7 @@
 """Opções fixas do orçamento: tipos de cômodo e materiais vindos dos cadastros do montador."""
 
 from app.modules.montador.services.catalogo import PUXADORES_PADRAO, TEXTURAS_PADRAO
-from app.modules.montador.services.custo import PEDRAS
+from app.modules.montador.services.custo import PEDRAS_PADRAO
 
 TIPOS_COMODO = (
     "Cozinha",
@@ -42,7 +42,8 @@ def materiais() -> dict[str, list[dict]]:
         {"valor": f"puxador:{p.id}", "rotulo": p.nome, "cor": None} for p in PUXADORES_PADRAO
     ]
     pedras = [
-        {"valor": f"pedra:{k}", "rotulo": nome, "cor": None} for k, (nome, _) in PEDRAS.items()
+        {"valor": f"pedra:{k}", "rotulo": nome, "cor": None}
+        for k, (nome, _, _) in PEDRAS_PADRAO.items()
     ]
     tampo_extra = [
         {"valor": "tampo:mdf", "rotulo": "MDF igual às portas", "cor": None},

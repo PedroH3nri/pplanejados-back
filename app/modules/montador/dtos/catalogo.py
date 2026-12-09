@@ -41,3 +41,4 @@ class Textura(Contrato):
     base: Annotated[str, Field(pattern=r"^#[0-9a-f]{6}$")]
     veio: Annotated[str, Field(pattern=r"^(#[0-9a-f]{6})?$")] = ""
     metal: bool = False
+    adicional: Annotated[float, Field(ge=0, le=300)] | None = None
