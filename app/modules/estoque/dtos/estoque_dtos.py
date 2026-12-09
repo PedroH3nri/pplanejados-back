@@ -192,3 +192,22 @@ class ResumoEstoque(BaseModel):
     abaixo_do_minimo: int
     com_reserva: int
     valor_em_estoque: Decimal
+
+
+class RetalhoSaida(BaseModel):
+    """Retalho do estoque com a ordem que o reservou."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    codigo: str
+    material: str
+    espessura: Decimal
+    textura_id: str
+    largura: int
+    altura: int
+    origem: str
+    local: str
+    situacao: str
+    ordem_id: uuid.UUID | None
+    criado_em: datetime

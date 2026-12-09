@@ -6,7 +6,7 @@ from app.modules.clientes.models import Cliente, Endereco
 from app.modules.compras.models import ItemPedidoCompra, PedidoCompra
 from app.modules.empresa.models import ConfiguracaoEmpresa
 from app.modules.equipe.models import Equipe, Funcionario
-from app.modules.estoque.models import ItemNota, MovimentoEstoque, NotaEntrada
+from app.modules.estoque.models import ItemNota, MovimentoEstoque, NotaEntrada, Retalho
 from app.modules.fornecedores.models import Fornecedor, ProdutoFornecedor
 from app.modules.montador.models.catalogo import MontadorModeloPuxador, MontadorTextura
 from app.modules.montador.models.orcamento import (
@@ -23,6 +23,7 @@ from app.modules.orcamentos.models import (
     PagamentoOrcamento,
     VersaoOrcamento,
 )
+from app.modules.producao.models import OrdemProducao, PedidoMarmoraria, ReservaOrdem
 from app.modules.usuarios.models import SessaoUsuario, Usuario
 from app.modules.vendas.models import FormaPagamento, Parcela, Venda
 
@@ -51,11 +52,15 @@ __all__ = [
     "MontadorTextura",
     "Negociacao",
     "NotaEntrada",
+    "OrdemProducao",
     "Orcamento",
     "PagamentoOrcamento",
     "Parcela",
     "PedidoCompra",
+    "PedidoMarmoraria",
     "RegistroAuditoria",
+    "ReservaOrdem",
+    "Retalho",
     "SessaoUsuario",
     "Usuario",
     "Venda",

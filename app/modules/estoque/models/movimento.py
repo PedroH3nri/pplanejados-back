@@ -20,6 +20,7 @@ class TipoMovimento(enum.StrEnum):
     ENTRADA = "entrada"
     ESTORNO = "estorno"
     AJUSTE = "ajuste"
+    BAIXA = "baixa"
 
 
 class MovimentoEstoque(Entidade, Base):

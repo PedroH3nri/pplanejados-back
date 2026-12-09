@@ -6,10 +6,39 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.catalogo.models import Produto, Unidade
+from app.modules.estoque.models import Retalho, SituacaoRetalho
 from app.modules.montador.dtos.calculo import ItemEstoque
 
 
 def chapas(sessao: Session) -> list[ItemEstoque]:
+    """Chapas inteiras livres e retalhos livres, no formato do plano de corte do montador."""
+    return chapas_inteiras(sessao) + retalhos_livres(sessao)
+
+
+def retalhos_livres(sessao: Session) -> list[ItemEstoque]:
+    """Retalhos livres (o plano de corte usa antes de abrir chapa nova)."""
+    retalhos = sessao.scalars(
+        select(Retalho)
+        .where(Retalho.ativo.is_(True), Retalho.situacao == SituacaoRetalho.LIVRE)
+        .order_by(Retalho.codigo)
+    )
+    return [
+        ItemEstoque(
+            id=f"r{r.id.hex}",
+            tipo="retalho",
+            mat=r.material,
+            esp=float(r.espessura),
+            tex=r.textura_id,
+            L=r.largura,
+            A=r.altura,
+            qtd=1,
+            local=f"{r.codigo} {r.local}".strip(),
+        )
+        for r in retalhos
+    ]
+
+
+def chapas_inteiras(sessao: Session) -> list[ItemEstoque]:
     """Chapas inteiras livres (saldo menos reservado) com material, espessura e tamanho."""
     produtos = sessao.scalars(
         select(Produto)

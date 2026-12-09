@@ -16,7 +16,14 @@ from app.modules.estoque.dtos.estoque_dtos import (
     NotaCriar,
     ResumoEstoque,
 )
-from app.modules.estoque.models import ItemNota, MovimentoEstoque, NotaEntrada, TipoMovimento
+from app.modules.estoque.models import (
+    ItemNota,
+    MovimentoEstoque,
+    NotaEntrada,
+    Retalho,
+    SituacaoRetalho,
+    TipoMovimento,
+)
 from app.modules.fornecedores.models import Fornecedor
 from app.modules.fornecedores.services.fornecedor_service import vincular_se_preciso
 from app.modules.usuarios.models import Usuario
@@ -113,6 +120,16 @@ def listar_movimentos(
             or_(Produto.nome.ilike(termo), Produto.codigo.ilike(termo))
         )
         consulta = consulta.where(MovimentoEstoque.produto_id.in_(nomes))
+    return _pagina(sessao, consulta, limite, deslocamento)
+
+
+def listar_retalhos(
+    sessao: Session, situacao: SituacaoRetalho | None, limite: int, deslocamento: int
+) -> tuple[list[Retalho], int]:
+    """Retalhos do estoque por situação, em ordem de código."""
+    consulta = select(Retalho).where(Retalho.ativo.is_(True)).order_by(Retalho.codigo)
+    if situacao:
+        consulta = consulta.where(Retalho.situacao == situacao)
     return _pagina(sessao, consulta, limite, deslocamento)
 
 
