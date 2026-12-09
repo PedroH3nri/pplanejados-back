@@ -349,7 +349,7 @@ def _cama(el: Aparelho, b: Desenho) -> None:
     for i in range(n):
         x = 30 + i * (w + 40)
         b("ap-papel", x, x + w, a, a + 110, 40, 440)
-    b("ap-tapete2", -15, lg + 15, a - 200, a + 15, p * 0.45, p + 15)
+    b("ap-tapete2", 0, lg, a - 200, a + 15, p * 0.45, p)
 
 
 def _tapete(el: Aparelho, b: Desenho) -> None:
