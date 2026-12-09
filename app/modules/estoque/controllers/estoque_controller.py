@@ -17,8 +17,9 @@ from app.modules.estoque.dtos.estoque_dtos import (
     NotaCriar,
     NotaSaida,
     ResumoEstoque,
+    RetalhoSaida,
 )
-from app.modules.estoque.models import TipoMovimento
+from app.modules.estoque.models import SituacaoRetalho, TipoMovimento
 from app.modules.estoque.services import chapas_montador, fornecedores_do_produto
 from app.modules.estoque.services import estoque_service as servico
 from app.modules.montador.dtos.calculo import ItemEstoque
@@ -45,6 +46,19 @@ def resumo(_: Leitor, sessao: SessaoBanco) -> ResumoEstoque:
 def chapas(_: Leitor, sessao: SessaoBanco) -> list[ItemEstoque]:
     """Chapas livres no formato do plano de corte do montador."""
     return chapas_montador.chapas(sessao)
+
+
+@router.get("/retalhos")
+def listar_retalhos(
+    _: Leitor,
+    sessao: SessaoBanco,
+    situacao: SituacaoRetalho | None = None,
+    limite: Annotated[int, Query(ge=1, le=100)] = 10,
+    deslocamento: Annotated[int, Query(ge=0)] = 0,
+) -> Pagina[RetalhoSaida]:
+    """Retalhos guardados pelos cortes (livres, reservados por uma ordem ou usados)."""
+    itens, total = servico.listar_retalhos(sessao, situacao, limite, deslocamento)
+    return Pagina(itens=[RetalhoSaida.model_validate(r) for r in itens], total=total)
 
 
 @router.get("/movimentos")
