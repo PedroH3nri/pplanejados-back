@@ -285,8 +285,23 @@ Elemento = Annotated[
 ]
 
 
+TipoComodo = Literal[
+    "cozinha",
+    "quarto_casal",
+    "quarto_solteiro",
+    "quarto_infantil",
+    "sala",
+    "home_office",
+    "closet",
+    "banheiro",
+    "lavanderia",
+    "area_gourmet",
+]
+NomeAmbiente = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^<>\x00-\x1f]*$")]
+
+
 class Ambiente(Contrato):
-    """Paredes medidas na obra e vãos mínimos do projeto."""
+    """Paredes medidas na obra e vãos mínimos do projeto, com nome, tipo de cômodo e estilo."""
 
     largura: Medida = Field(alias="L")
     profundidade: Medida = Field(alias="P")
@@ -294,6 +309,9 @@ class Ambiente(Contrato):
     vao_min: Annotated[float, Field(ge=0, le=2000)] = Field(600, alias="vaoMin")
     vao_cook: Annotated[float, Field(ge=0, le=2000)] = Field(650, alias="vaoCook")
     planta: Planta | None = None
+    nome: NomeAmbiente | None = None
+    tipo: TipoComodo | None = None
+    estilo: Identificador | None = None
 
 
 class Movel(Contrato):

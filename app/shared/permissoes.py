@@ -23,6 +23,7 @@ class Acao(enum.StrEnum):
     VER_ORCAMENTOS = "ver_orcamentos"
     USAR_MONTADOR = "usar_montador"
     EDITAR_CADASTROS = "editar_cadastros"
+    APAGAR_AMBIENTES = "apagar_ambientes"
     VER_CUSTOS = "ver_custos"
     EDITAR_CUSTOS = "editar_custos"
     SALVAR_ORCAMENTO = "salvar_orcamento"
@@ -62,6 +63,7 @@ MATRIZ: dict[Acao, frozenset[Perfil]] = {
     Acao.VER_ORCAMENTOS: frozenset({G, V}),
     Acao.USAR_MONTADOR: frozenset({G, M, V}),
     Acao.EDITAR_CADASTROS: frozenset({G, M}),
+    Acao.APAGAR_AMBIENTES: frozenset({G}),
     Acao.VER_CUSTOS: frozenset({G, M}),
     Acao.EDITAR_CUSTOS: frozenset({G}),
     Acao.SALVAR_ORCAMENTO: frozenset({G, V}),

@@ -1,4 +1,4 @@
-"""Retratos congelados do orçamento e a biblioteca de móveis salvos."""
+"""Retratos congelados do orçamento, a biblioteca de móveis salvos, estilos e ambientes salvos."""
 
 import uuid
 from datetime import datetime
@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     DateTime,
     ForeignKey,
     Integer,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -65,6 +67,41 @@ class MontadorMovelSalvo(Base):
     foto: Mapped[str | None] = mapped_column(Text, nullable=True)
     autor: Mapped[str] = mapped_column(String(80))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MontadorEstilo(Base):
+    """Estilo do cadastro do montador; os padrões ficam no código e uma linha aqui os substitui."""
+
+    __tablename__ = "montador_estilo"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    nome: Mapped[str] = mapped_column(String(80))
+    dados: Mapped[dict] = mapped_column(JSON)
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class MontadorAmbiente(Base):
+    """Ambiente salvo: planta e móveis juntos, com nome, tipo de cômodo, estilo e versão."""
+
+    __tablename__ = "montador_ambiente"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    nome: Mapped[str] = mapped_column(String(80))
+    tipo: Mapped[str] = mapped_column(String(20), index=True)
+    estilo: Mapped[str] = mapped_column(String(40))
+    orcamento: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    comodo: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    versao: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    dados: Mapped[dict] = mapped_column(JSON)
+    moveis: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    autor: Mapped[str] = mapped_column(String(80))
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
 
 
 class MontadorFotoObra(Base):
