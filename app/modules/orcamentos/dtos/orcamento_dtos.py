@@ -108,6 +108,7 @@ class OrcamentoDetalhe(BaseModel):
     id: uuid.UUID
     codigo: str
     situacao: SituacaoOrcamento
+    versao: int
     cliente: PessoaResumo
     endereco: EnderecoResumo
     vendedor: PessoaResumo
@@ -126,6 +127,9 @@ class OrcamentoResumo(BaseModel):
     endereco: EnderecoResumo
     vendedor: PessoaResumo
     comodos: list[str]
+    versao: int
+    total: float
+    aprovacao_pedida: bool
     atualizado_em: datetime
 
 
