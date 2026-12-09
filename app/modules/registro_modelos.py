@@ -1,8 +1,11 @@
 """Importa os modelos de todos os módulos para o metadata ficar completo (Alembic e testes)."""
 
 from app.modules.auditoria.models import RegistroAuditoria
+from app.modules.catalogo.models import CategoriaProduto, Produto
 from app.modules.clientes.models import Cliente, Endereco
+from app.modules.empresa.models import ConfiguracaoEmpresa
 from app.modules.equipe.models import Equipe, Funcionario
+from app.modules.fornecedores.models import Fornecedor, ProdutoFornecedor
 from app.modules.montador.models.catalogo import MontadorModeloPuxador, MontadorTextura
 from app.modules.montador.models.orcamento import (
     MontadorFotoObra,
@@ -22,6 +25,11 @@ from app.modules.usuarios.models import SessaoUsuario, Usuario
 from app.modules.vendas.models import FormaPagamento, Parcela, Venda
 
 __all__ = [
+    "CategoriaProduto",
+    "ConfiguracaoEmpresa",
+    "Fornecedor",
+    "Produto",
+    "ProdutoFornecedor",
     "Cliente",
     "Comodo",
     "Endereco",
