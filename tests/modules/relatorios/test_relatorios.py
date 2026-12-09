@@ -79,6 +79,12 @@ def test_conversao_previsao_perdas_e_margem(client, auth, formas):
     prev = _abrir(client, gerente, "previsao")
     assert prev["periodo"] == "retrato de hoje"
     assert prev["indicadores"][2]["valor"] == "R$ 3.500"
+    meta = {"meta_mensal": "100000"}
+    assert client.put("/empresa/ajustes", json=meta, headers=gerente).status_code == 200
+    com_meta = _abrir(client, gerente, "previsao")["indicadores"]
+    assert com_meta[0]["valor"] == "R$ 100.000" and com_meta[0]["rotulo"].startswith("Meta de ")
+    assert com_meta[1]["detalhe"].endswith("da meta")
+    assert com_meta[3]["detalhe"].startswith("faltam") and com_meta[3]["alerta"]
     (linha,) = _bloco(prev, "Negociações abertas")["celulas"]
     assert linha[1:] == ["Projeto 3D", "R$ 10.000", "35%", "R$ 3.500"]
 
