@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from app.modules.montador.dtos.calculo import GrupoCorte, ItemFerragem, PecaCorte
 from app.modules.montador.dtos.producao import EtapaProducao, Etiqueta, PassoMontagem, PedidoPedra
+from app.modules.montador.dtos.projeto import Projeto
 
 
 class MovelOrdem(BaseModel):
@@ -81,6 +82,7 @@ class PlanoMovel(BaseModel):
     nome: str
     ambiente: str
     quantidade: int
+    projeto: Projeto
     pecas: list[PecaCorte]
     plano: list[GrupoCorte]
     ferragens: list[ItemFerragem]

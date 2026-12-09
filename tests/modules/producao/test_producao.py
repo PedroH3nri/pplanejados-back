@@ -78,6 +78,7 @@ def test_ordem_reserva_chapas_e_baixa_no_corte(client, auth, formas):
     plano = client.get(f"/producao/ordens/{ordem['id']}/plano", headers=vendas).json()
     (movel,) = plano["moveis"]
     assert movel["etiquetas"] and movel["montagem"] and movel["plano"]
+    assert movel["projeto"]["elementos"][0]["id"] == "e1"
     assert "custo" not in str(plano) and "preco" not in str(plano)
 
     url = f"/producao/ordens/{ordem['id']}/avancar"

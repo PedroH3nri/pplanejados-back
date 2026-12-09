@@ -95,6 +95,7 @@ def plano(ordem_id: uuid.UUID, usuario: Leitor, sessao: SessaoBanco) -> PlanoOrd
             nome=movel["nome"],
             ambiente=movel["ambiente"],
             quantidade=movel["quantidade"],
+            projeto=pedido.projeto,
             pecas=calc.pecas,
             plano=calc.plano,
             ferragens=calc.ferragens,
