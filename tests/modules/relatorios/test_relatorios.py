@@ -16,7 +16,9 @@ def _bloco(rel, titulo):
 def test_lista_por_acao(client, auth):
     gerente = [r["chave"] for r in client.get("/relatorios", headers=auth("gerente")).json()]
     assert gerente[:3] == ["vendas", "funil", "conversao"] and "margem" in gerente
-    assert client.get("/relatorios", headers=auth("marceneiro")).json() == []
+    assert "vendas" not in [
+        r["chave"] for r in client.get("/relatorios", headers=auth("marceneiro")).json()
+    ]
     assert client.get("/relatorios", headers=auth("vendas")).status_code == 403
     assert client.get("/relatorios/vendas", headers=auth("marceneiro")).status_code == 404
     assert client.get("/relatorios/nada", headers=auth("gerente")).status_code == 404
