@@ -258,6 +258,24 @@ def ganhar_pela_venda(
     return negociacao
 
 
+def anotar_visita(sessao: Session, usuario: Usuario, cliente_id: uuid.UUID, nota: str) -> bool:
+    """Põe o relato da visita na negociação aberta mais recente do cliente (sem commit)."""
+    negociacao = sessao.scalar(
+        select(Negociacao)
+        .where(
+            Negociacao.cliente_id == cliente_id,
+            Negociacao.ativo.is_(True),
+            Negociacao.etapa.not_in([Etapa.GANHO, Etapa.PERDIDO]),
+        )
+        .order_by(Negociacao.atualizado_em.desc())
+        .limit(1)
+    )
+    if negociacao is None:
+        return False
+    _anotar(sessao, usuario, negociacao, TipoInteracao.VISITA, nota)
+    return True
+
+
 def registrar_contato(
     sessao: Session, usuario: Usuario, negociacao_id: uuid.UUID, dados: InteracaoEntrada
 ) -> Interacao:

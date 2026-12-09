@@ -23,6 +23,7 @@ class OrcamentoCriar(BaseModel):
 
     cliente_id: uuid.UUID
     endereco_id: uuid.UUID
+    visita_id: uuid.UUID | None = None
 
 
 class MedidaEntrada(BaseModel):
@@ -102,6 +103,13 @@ class EnderecoResumo(BaseModel):
     bairro: str
 
 
+class VisitaDoOrcamento(BaseModel):
+    """Visita em que o orçamento foi aberto (pelo botão da visita ou pelo horário)."""
+
+    id: uuid.UUID
+    descricao: str
+
+
 class OrcamentoDetalhe(BaseModel):
     """Orçamento com cliente, endereço, vendedor e cômodos."""
 
@@ -113,6 +121,7 @@ class OrcamentoDetalhe(BaseModel):
     endereco: EnderecoResumo
     vendedor: PessoaResumo
     comodos: list[ComodoSaida]
+    visita: VisitaDoOrcamento | None = None
     criado_em: datetime
     atualizado_em: datetime
 
