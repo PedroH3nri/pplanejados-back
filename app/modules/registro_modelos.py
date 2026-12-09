@@ -1,5 +1,6 @@
 """Importa os modelos de todos os módulos para o metadata ficar completo (Alembic e testes)."""
 
+from app.modules.agenda.models import Visita
 from app.modules.auditoria.models import RegistroAuditoria
 from app.modules.avaliacoes.models import Avaliacao
 from app.modules.catalogo.models import CategoriaProduto, Produto
@@ -79,4 +80,5 @@ __all__ = [
     "Usuario",
     "Venda",
     "VersaoOrcamento",
+    "Visita",
 ]

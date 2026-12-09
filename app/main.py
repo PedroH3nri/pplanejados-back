@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
+from app.modules.agenda.controllers.agenda_controller import router as agenda
 from app.modules.auditoria.controllers.auditoria_controller import router as auditoria
 from app.modules.avaliacoes.controllers.avaliacao_controller import router as avaliacoes
 from app.modules.avaliacoes.controllers.publico_controller import router as publico_avaliacoes
@@ -52,7 +53,7 @@ def create_app() -> FastAPI:
     rotas = (auth, perfil, usuarios, equipe, auditoria, clientes, negociacoes)
     rotas += (orcamentos, moveis, propostas, formas, vendas)
     rotas += (empresa, catalogo, fornecedores, estoque, compras, producao, moveis_salvos)
-    rotas += (cadastros_montador, montagens, avaliacoes, portfolio, painel)
+    rotas += (cadastros_montador, montagens, avaliacoes, portfolio, painel, agenda)
     rotas += (publico_portfolio, publico_avaliacoes)
     for router in rotas:
         app.include_router(router)
