@@ -1,6 +1,9 @@
 import uuid
 from pathlib import Path
 
+from fastapi import HTTPException, status
+from fastapi.responses import FileResponse
+
 from app.core.config import settings
 
 TAMANHO_MAXIMO = 5 * 1024 * 1024
@@ -66,3 +69,18 @@ def salvar_comprovante(conteudo: bytes, tipo: str) -> str:
     destino.mkdir(parents=True, exist_ok=True)
     (destino / nome).write_bytes(conteudo)
     return nome
+
+
+TIPOS_DE_IMAGEM = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+
+
+def resposta_imagem(caminho: Path, publica: bool = False) -> FileResponse:
+    """Devolve a imagem com o tipo certo e cache privado (ou público, para o site)."""
+    if not caminho.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Foto não encontrada.")
+    cache = "public, max-age=86400" if publica else "private, max-age=3600"
+    return FileResponse(
+        caminho,
+        media_type=TIPOS_DE_IMAGEM.get(caminho.suffix.lstrip("."), "application/octet-stream"),
+        headers={"Cache-Control": cache, "X-Content-Type-Options": "nosniff"},
+    )

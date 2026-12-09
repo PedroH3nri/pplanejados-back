@@ -3,6 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.modules.auditoria.controllers.auditoria_controller import router as auditoria
+from app.modules.avaliacoes.controllers.avaliacao_controller import router as avaliacoes
+from app.modules.avaliacoes.controllers.publico_controller import router as publico_avaliacoes
 from app.modules.catalogo.controllers.catalogo_controller import router as catalogo
 from app.modules.clientes.controllers.cliente_controller import router as clientes
 from app.modules.compras.controllers.compras_controller import router as compras
@@ -12,10 +14,13 @@ from app.modules.estoque.controllers.estoque_controller import router as estoque
 from app.modules.fornecedores.controllers.fornecedor_controller import router as fornecedores
 from app.modules.montador.controllers.biblioteca_controller import router as moveis_salvos
 from app.modules.montador.controllers.cadastros_controller import router as cadastros_montador
+from app.modules.montagens.controllers.montagem_controller import router as montagens
 from app.modules.negociacoes.controllers.negociacao_controller import router as negociacoes
 from app.modules.orcamentos.controllers.movel_controller import router as moveis
 from app.modules.orcamentos.controllers.orcamento_controller import router as orcamentos
 from app.modules.orcamentos.controllers.proposta_controller import router as propostas
+from app.modules.portfolio.controllers.portfolio_controller import router as portfolio
+from app.modules.portfolio.controllers.publico_controller import router as publico_portfolio
 from app.modules.producao.controllers.producao_controller import router as producao
 from app.modules.usuarios.controllers.auth_controller import router as auth
 from app.modules.usuarios.controllers.perfil_controller import router as perfil
@@ -46,7 +51,8 @@ def create_app() -> FastAPI:
     rotas = (auth, perfil, usuarios, equipe, auditoria, clientes, negociacoes)
     rotas += (orcamentos, moveis, propostas, formas, vendas)
     rotas += (empresa, catalogo, fornecedores, estoque, compras, producao, moveis_salvos)
-    rotas += (cadastros_montador,)
+    rotas += (cadastros_montador, montagens, avaliacoes, portfolio)
+    rotas += (publico_portfolio, publico_avaliacoes)
     for router in rotas:
         app.include_router(router)
     return app

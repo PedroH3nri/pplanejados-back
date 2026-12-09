@@ -19,6 +19,7 @@ from app.modules.estoque.services.estoque_service import movimentar
 from app.modules.montador.dtos.calculo import Calculo, ItemEstoque, PedidoCalculo
 from app.modules.montador.services.calculo import calcular
 from app.modules.montador.services.producao import etapas_producao, pedidos_marmoraria
+from app.modules.montagens.services import montagem_service
 from app.modules.orcamentos.models import Orcamento
 from app.modules.orcamentos.services.movel_service import linhas_de
 from app.modules.producao.models import OrdemProducao, PedidoMarmoraria, ReservaOrdem
@@ -195,6 +196,7 @@ def avancar(
     ordem.etapa += 1
     if ordem.etapa == ULTIMA_ETAPA:
         ordem.concluida_em = agora_utc()
+        montagem_service.abrir(sessao, ordem)
     depois = {"etapa": ordem.etapa}
     registrar(sessao, usuario, "ordem_producao", ordem.id, "avancar", antes, depois, ip)
     sessao.commit()
