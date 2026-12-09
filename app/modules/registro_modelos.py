@@ -17,6 +17,8 @@ from app.modules.montador.models.catalogo import (
     MontadorValor,
 )
 from app.modules.montador.models.orcamento import (
+    MontadorAmbiente,
+    MontadorEstilo,
     MontadorFotoObra,
     MontadorMovelSalvo,
     MontadorRetrato,
@@ -58,6 +60,8 @@ __all__ = [
     "ItemPedidoCompra",
     "MedidaComodo",
     "MovimentoEstoque",
+    "MontadorAmbiente",
+    "MontadorEstilo",
     "MontadorFotoObra",
     "MontadorModeloPuxador",
     "MontadorMovelSalvo",
