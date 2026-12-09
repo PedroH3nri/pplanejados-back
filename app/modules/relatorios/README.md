@@ -1,6 +1,6 @@
 # Módulo relatorios
 
-**Para que serve:** os relatórios do app interno (menu Relatórios), calculados na hora a partir das vendas, versões enviadas dos orçamentos, negociações e auditoria. Não tem tabela própria.
+**Para que serve:** os relatórios do app interno (menu Relatórios), calculados na hora a partir das vendas, versões enviadas dos orçamentos, negociações, auditoria, montagens, ordens de produção, estoque e compras. Não tem tabela própria.
 
 **Milestone:** App interno, fase 8 (Painel, relatórios, agenda e ajustes). Protótipo aprovado: Main.dc.html, tela Relatórios.
 
@@ -18,6 +18,12 @@
 | `origem` | Comercial | idem | negociações abertas e fechado por origem do cliente |
 | `previsao` | Comercial | idem | retrato de hoje: fechado no mês, em negociação, previsão ponderada pela chance da etapa |
 | `perdas` | Comercial | idem | motivos e lista das negociações perdidas no período |
+| `mapa` | Montagens | idem + `ver_montagens` | montagens entregues no período e em andamento por bairro do endereço do orçamento: quantas, vendido, nota média |
+| `obras` | Montagens | `ver_montagens` | entregues no período, no prazo (contra a entrega prevista da OP), atraso médio, nota do cliente |
+| `marcenaria` | Produção | `editar_producao` | ordens concluídas, horas previstas pelo montador, horas por móvel, fila por etapa |
+| `aproveitamento` | Produção | `editar_producao` | chapas baixadas, retalhos gerados e reaproveitados (material, espessura e textura) |
+| `estoque` | Inventário e margem | `editar_inventario` | valor pelo custo médio, giro anualizado, parados há 90 dias, abaixo do mínimo, consumo |
+| `compras` | Inventário e margem | `editar_inventario` | comprado por fornecedor (notas não estornadas), pedidos, atrasados, prazo prometido x real |
 | `margem` | Inventário e margem | idem + `ver_custos` | margem média, abaixo da mínima, desconto, indicações pagas; margem por ambiente |
 
 ## Regras
@@ -30,8 +36,8 @@
 
 ## Pendências
 
-Montagens (mapa, prazos e notas, produtividade), Produção (marcenaria, aproveitamento), Estoque e giro, Compras e fornecedores; Site (Google Analytics 4 e mapa de calor) depende das credenciais do GA4 e da coleta no site. Meta de vendas do mês (prevista para Ajustes).
+Produtividade da montagem (não há apontamento de móveis por montador e dia); mapa desenhado (a tela mostra a tabela por bairro, sem mapa); horas reais por etapa da marcenaria (só o previsto); Site (Google Analytics 4 e mapa de calor) depende das credenciais do GA4 e da coleta no site. Meta de vendas do mês (prevista para Ajustes).
 
 ## Dependências
 
-`vendas`, `orcamentos`, `negociacoes`, `clientes`, `auditoria`, `montador` (margem mínima e desconto máximo).
+`vendas`, `orcamentos`, `negociacoes`, `clientes`, `auditoria`, `montador` (margem mínima e desconto máximo), `montagens`, `avaliacoes`, `producao`, `catalogo`, `estoque`, `compras`.
