@@ -341,3 +341,13 @@ def test_composicao_volta_para_a_correcao_e_respostas_ficam_no_projeto(client, a
          "elementos": []}
     )  # fmt: skip
     assert projeto.ambiente.respostas_ia.prioridade == "guardar"
+
+
+def test_correcao_vazia_nao_apaga_o_arranjo_bom(client, auth, ia):
+    cliente = ia(plano=PLANO)
+    h = auth("vendas")
+    gid = client.post(ARRANJO_URL, json=PEDIDO, headers=h).json()["geracao_id"]
+    cliente.plano = {"moveis": [PLANO["moveis"][2]]}
+    corrige = PEDIDO | {"corrige": gid}
+    assert client.post(ARRANJO_URL, json=corrige, headers=h).status_code == 503
+    assert client.post(f"{URL}/{gid}/moveis/1", json=PEDIDO, headers=h).status_code == 200

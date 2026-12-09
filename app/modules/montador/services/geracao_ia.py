@@ -156,9 +156,11 @@ def gerar_arranjo(
         sessao.commit()
         raise IaIndisponivel("A IA não respondeu um arranjo válido.") from erro
     arranjo, descartados = conferir_arranjo(pedido.planta, arranjo)
-    registro.resultado = "ok" if arranjo.moveis else "vazio"
-    registro.plano = {"arranjo": arranjo.model_dump(mode="json")}
-    registro.composicoes = 0
+    if arranjo.moveis:
+        registro.resultado, registro.composicoes = "ok", 0
+        registro.plano = {"arranjo": arranjo.model_dump(mode="json")}
+    elif registro.resultado != "ok":
+        registro.resultado = "vazio"
     sessao.commit()
     if not arranjo.moveis:
         raise IaIndisponivel("O arranjo da IA não tinha nenhum móvel que coubesse na planta.")
