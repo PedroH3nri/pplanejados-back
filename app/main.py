@@ -13,6 +13,7 @@ from app.modules.usuarios.controllers.auth_controller import router as auth
 from app.modules.usuarios.controllers.perfil_controller import router as perfil
 from app.modules.usuarios.controllers.usuario_controller import router as usuarios
 from app.modules.vendas.controllers.forma_controller import router as formas
+from app.modules.vendas.controllers.venda_controller import router as vendas
 
 
 def create_app() -> FastAPI:
@@ -35,7 +36,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     rotas = (auth, perfil, usuarios, equipe, auditoria, clientes, negociacoes)
-    rotas += (orcamentos, moveis, propostas, formas)
+    rotas += (orcamentos, moveis, propostas, formas, vendas)
     for router in rotas:
         app.include_router(router)
     return app

@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, timedelta
+from decimal import Decimal
 
 from sqlalchemy import Select, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -227,6 +228,30 @@ def mudar_etapa(
     antes, depois = {"etapa": anterior}, {"etapa": dados.etapa, "motivo": dados.motivo}
     registrar(sessao, usuario, "negociacao", negociacao.id, "mudar_etapa", antes, depois, ip)
     sessao.commit()
+    return negociacao
+
+
+def ganhar_pela_venda(
+    sessao: Session, usuario: Usuario, cliente_id: uuid.UUID, valor: Decimal, nota: str
+) -> Negociacao | None:
+    """Leva a negociação aberta mais recente do cliente para Ganho (sem commit)."""
+    negociacao = sessao.scalar(
+        select(Negociacao)
+        .where(
+            Negociacao.cliente_id == cliente_id,
+            Negociacao.ativo.is_(True),
+            Negociacao.etapa.not_in([Etapa.GANHO, Etapa.PERDIDO]),
+        )
+        .order_by(Negociacao.atualizado_em.desc())
+        .limit(1)
+    )
+    if negociacao is None:
+        return None
+    negociacao.etapa = Etapa.GANHO
+    negociacao.etapa_desde = agora_utc()
+    negociacao.valor_estimado = valor
+    negociacao.motivo_perda, negociacao.detalhe_perda = None, None
+    _anotar(sessao, usuario, negociacao, TipoInteracao.SISTEMA, nota)
     return negociacao
 
 
