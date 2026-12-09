@@ -5,7 +5,7 @@ tests/modules/montador/casos/planta.json.
 """
 
 from dataclasses import dataclass
-from math import atan2, cos, degrees, hypot, radians, sin
+from math import atan2, cos, degrees, floor, hypot, radians, sin
 
 from app.modules.montador.dtos.planta import Planta
 
@@ -36,8 +36,8 @@ class Parede:
 
 
 def r1(v: float) -> float:
-    """Arredonda a 0,1 mm (o mesmo nos dois lados)."""
-    return round(v * 10) / 10 + 0.0
+    """Arredonda a 0,1 mm, meio para cima (igual ao Math.round do front)."""
+    return floor(v * 10 + 0.5) / 10 + 0.0
 
 
 def paredes(cantos: list[list[float]]) -> list[Parede]:
