@@ -126,3 +126,9 @@ def test_projeto_aceita_a_planta_no_ambiente():
 def test_planta_guarda_o_retrato_dos_moveis_vistos_de_cima():
     p = Planta(cantos=RET, moveis=[{"nome": "Balcão", "x0": 0, "z0": 0, "x1": 3000, "z1": 600}])
     assert p.moveis[0].x1 == 3000
+
+
+def test_planta_grande_sem_limite_pratico_de_tamanho():
+    """Galpão de 120 x 80 m é aceito: o tamanho do cômodo não tem limite prático."""
+    planta = Planta(cantos=[[0, 0], [120_000, 0], [120_000, 80_000], [0, 80_000]])
+    assert pl.area(planta.cantos) == 120_000 * 80_000

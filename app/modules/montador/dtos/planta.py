@@ -11,7 +11,7 @@ from pydantic import Field, model_validator
 
 from app.modules.montador.dtos.base import Contrato, Identificador
 
-COORDENADA_MAXIMA = 50_000
+COORDENADA_MAXIMA = 1_000_000
 MAXIMO_CANTOS = 40
 TOLERANCIA = 1.0
 
