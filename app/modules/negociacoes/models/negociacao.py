@@ -3,7 +3,7 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, ForeignKey, Index, Numeric, String, Text
+from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.banco import Base
@@ -22,6 +22,16 @@ class Etapa(enum.StrEnum):
     PROPOSTA_ENVIADA = "proposta_enviada"
     GANHO = "ganho"
     PERDIDO = "perdido"
+
+
+# Posição de cada etapa no funil; Perdido fica fora (a negociação para onde estava).
+ORDEM_FUNIL = {
+    Etapa.POSSIVEL_CLIENTE: 0,
+    Etapa.MEDICAO: 1,
+    Etapa.PROJETO_3D: 2,
+    Etapa.PROPOSTA_ENVIADA: 3,
+    Etapa.GANHO: 4,
+}
 
 
 class MotivoPerda(enum.StrEnum):
@@ -63,6 +73,7 @@ class Negociacao(Entidade, Base):
     motivo_perda: Mapped[MotivoPerda | None] = mapped_column(enum_texto(MotivoPerda, 20))
     detalhe_perda: Mapped[str | None] = mapped_column(String(500))
     etapa_desde: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    etapa_maxima: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     cliente: Mapped[Cliente] = relationship(lazy="joined")
     vendedor: Mapped[Usuario] = relationship(lazy="joined")

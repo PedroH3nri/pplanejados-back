@@ -18,6 +18,7 @@ from app.modules.negociacoes.dtos.negociacao_dtos import (
     PedidoConfigurador,
 )
 from app.modules.negociacoes.models import (
+    ORDEM_FUNIL,
     Etapa,
     Interacao,
     MotivoPerda,
@@ -224,6 +225,7 @@ def mudar_etapa(
         negociacao.motivo_perda, negociacao.detalhe_perda = None, None
     negociacao.etapa = dados.etapa
     negociacao.etapa_desde = agora_utc()
+    _registrar_alcance(negociacao)
     _anotar(sessao, usuario, negociacao, TipoInteracao.ETAPA, nota)
     antes, depois = {"etapa": anterior}, {"etapa": dados.etapa, "motivo": dados.motivo}
     registrar(sessao, usuario, "negociacao", negociacao.id, "mudar_etapa", antes, depois, ip)
@@ -249,6 +251,7 @@ def ganhar_pela_venda(
         return None
     negociacao.etapa = Etapa.GANHO
     negociacao.etapa_desde = agora_utc()
+    _registrar_alcance(negociacao)
     negociacao.valor_estimado = valor
     negociacao.motivo_perda, negociacao.detalhe_perda = None, None
     _anotar(sessao, usuario, negociacao, TipoInteracao.SISTEMA, nota)
@@ -336,6 +339,13 @@ def _abrir(
     registrar(sessao, usuario, "negociacao", negociacao.id, "criar", None, None, ip)
     sessao.commit()
     return negociacao
+
+
+def _registrar_alcance(negociacao: Negociacao) -> None:
+    """Guarda a etapa mais avançada que a negociação já alcançou (base do funil de conversão)."""
+    posicao = ORDEM_FUNIL.get(negociacao.etapa)
+    if posicao is not None and posicao > (negociacao.etapa_maxima or 0):
+        negociacao.etapa_maxima = posicao
 
 
 def _anotar(
