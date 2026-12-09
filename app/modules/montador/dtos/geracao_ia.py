@@ -7,7 +7,7 @@ from pydantic import Field
 
 from app.modules.montador.dtos.ambientes import Estilo
 from app.modules.montador.dtos.base import Contrato
-from app.modules.montador.dtos.projeto import ModeloAparelho, RespostasComodo, TipoComodo
+from app.modules.montador.dtos.projeto import ModeloAparelho, RespostasComodo, TipoComodo, Trilho
 
 Texto = Annotated[str, Field(pattern=r"^[^<>\x00-\x08\x0b-\x1f]*$")]
 Letra = Annotated[str, Field(pattern=r"^[A-Z]{1,2}$")]
@@ -111,6 +111,10 @@ class RespostaArranjo(Contrato):
     restantes_hoje: int
 
 
+ESPESSURA_PORTA = 18
+_EIXO_DA_BARRA = {"horizontal": "L", "vertical": "A", "profundidade": "P"}
+
+
 class _Bloco(Contrato):
     """Caixa envolvente do elemento dentro do móvel: x da esquerda, y de baixo, z da parede."""
 
@@ -136,6 +140,7 @@ class CaixaIa(_Bloco):
     frente: Literal["lisa", "shaker"] = "lisa"
     miolo: Literal["chapa", "palhinha", "vidro", "perfurado"] = "chapa"
     led: bool = False
+    personalidade: bool = False
 
 
 class NichoIa(_Bloco):
@@ -146,6 +151,7 @@ class NichoIa(_Bloco):
     prateleiras: Annotated[int, Field(ge=0, le=20)] = 0
     fundo_escuro: bool = False
     led: bool = False
+    personalidade: bool = False
 
 
 class GaveteiroIa(_Bloco):
@@ -155,6 +161,37 @@ class GaveteiroIa(_Bloco):
     gavetas: Annotated[int, Field(ge=1, le=8)]
     rodape: Annotated[int, Field(ge=0, le=300)] = 0
     frente: Literal["lisa", "shaker"] = "lisa"
+    trilho: Trilho = "telescopico"
+
+
+class GavetasIa(_Bloco):
+    """Gavetas dentro do vão de um nicho já montado (o bloco é o vão por dentro das chapas)."""
+
+    tipo: Literal["gavetas"]
+    gavetas: Annotated[int, Field(ge=1, le=8)]
+    frente: Literal["lisa", "shaker"] = "lisa"
+    trilho: Trilho = "telescopico"
+
+
+class PortaIa(Contrato):
+    """Porta avulsa na frente do vão de um nicho já montado; 18 mm de espessura."""
+
+    tipo: Literal["porta"]
+    x: Posicao = 0
+    y: Posicao = 0
+    z: Posicao = 0
+    L: Medida
+    A: Medida
+    lado: Literal["esquerda", "direita", "cima"] = "direita"
+    folha: Literal["chapa", "vidro", "espelho"] = "chapa"
+    frente: Literal["lisa", "shaker"] = "lisa"
+    miolo: Literal["chapa", "palhinha", "vidro", "perfurado"] = "chapa"
+    personalidade: bool = False
+
+    @property
+    def P(self) -> int:  # noqa: N802
+        """Espessura da porta, no eixo da profundidade."""
+        return ESPESSURA_PORTA
 
 
 class PainelIa(_Bloco):
@@ -165,6 +202,7 @@ class PainelIa(_Bloco):
     cor: Literal["frente", "interno", "contraste"] = "interno"
     ripado: bool = False
     pedra: bool = False
+    personalidade: bool = False
     cuba: Literal["nenhum", "simples", "dupla"] = "nenhum"
     cooktop: Literal[0, 4, 5] = 0
 
@@ -177,6 +215,37 @@ class MetalonIa(_Bloco):
     prateleira_de_vidro: bool = False
     suspenso: bool = False
     portas: Annotated[int, Field(ge=0, le=4)] = 0
+
+
+class BarraIa(Contrato):
+    """Tubo de metalon solto: comprimento na orientação e seção quadrada do tubo."""
+
+    tipo: Literal["barra"]
+    x: Posicao = 0
+    y: Posicao = 0
+    z: Posicao = 0
+    comprimento: Medida
+    orient: Literal["horizontal", "vertical", "profundidade"] = "horizontal"
+    tubo: Literal[20, 25, 30, 40] = 30
+
+    def _medida(self, eixo: str) -> int:
+        """Medida no eixo: o comprimento no da orientação, o tubo nos outros."""
+        return self.comprimento if _EIXO_DA_BARRA[self.orient] == eixo else self.tubo
+
+    @property
+    def L(self) -> int:  # noqa: N802
+        """Largura ocupada."""
+        return self._medida("L")
+
+    @property
+    def A(self) -> int:  # noqa: N802
+        """Altura ocupada."""
+        return self._medida("A")
+
+    @property
+    def P(self) -> int:  # noqa: N802
+        """Profundidade ocupada."""
+        return self._medida("P")
 
 
 class PesIa(_Bloco):
@@ -193,7 +262,16 @@ class AparelhoIa(_Bloco):
 
 
 ElementoIa = Annotated[
-    CaixaIa | NichoIa | GaveteiroIa | PainelIa | MetalonIa | PesIa | AparelhoIa,
+    CaixaIa
+    | NichoIa
+    | GaveteiroIa
+    | GavetasIa
+    | PortaIa
+    | PainelIa
+    | MetalonIa
+    | BarraIa
+    | PesIa
+    | AparelhoIa,
     Field(discriminator="tipo"),
 ]
 

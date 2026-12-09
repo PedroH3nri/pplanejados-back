@@ -87,12 +87,18 @@ Elementos:
   2 a 4 folhas). abre_para_cima para basculante. folha vidro ou espelho na porta; frente shaker com
   miolo palhinha, vidro ou perfurado. led nas prateleiras.
 - nicho: caixa aberta, sem portas; fundo_escuro e led opcionais.
-- gaveteiro: caixa com 1 a 8 gavetas.
+- gaveteiro: caixa com 1 a 8 gavetas e trilho (telescopico ou oculto).
+- gavetas: gavetas dentro do vão de um nicho já montado antes na lista. O bloco é o vão por
+  dentro das chapas (desconte 18 mm de cada lado, de cima e de baixo do nicho).
+- porta: porta avulsa de 18 mm na frente do vão de um nicho já montado antes na lista (z = z do
+  nicho + P do nicho; x, y, L, A dentro do nicho). lado: esquerda, direita ou cima.
 - painel: chapa. lateral tem a espessura em L, horizontal (tampo, prateleira solta) em A, vertical
   (cabeceira, painel de TV, testeira, fundo) em P. ripado só em vertical com P de 23 mm ou mais.
   pedra para tampo deitado de pedra (cuba e cooktop só nele). cor: frente, interno ou contraste
   (testeira e detalhes).
 - metalon: estrutura de tubo com prateleiras de madeira ou vidro, de piso ou suspensa no teto.
+- barra: tubo de metalon solto (20, 25, 30 ou 40 mm), com comprimento na orientação horizontal,
+  vertical ou profundidade; para cabideiro, mão-francesa ou estrutura aparente.
 - pes: quatro pés palito embaixo de um módulo (150 mm de altura).
 - aparelho: eletrodoméstico ou objeto (geladeira, forno, micro, fogao, coifa, lavalouca, cama, tv,
   sofa...), só volume de referência; deixe o vão com 25 mm de folga dos lados e 30 a 50 mm em cima.
@@ -103,6 +109,8 @@ Regras de marcenaria:
   900 mm. Prefira gavetas a portas no balcão; nichos e vidro em sequência, num bloco só.
 - Aproveite até o teto: basculantes ou maleiro em cima e testeira em cor de contraste.
 - Materiais, cores e puxador vêm do estilo: não escolha textura.
+- personalidade: marque em poucos elementos (caixa, porta, nicho ou painel) onde entra o ponto de
+  personalidade do estilo (vidro nas portas, palhinha, nicho com LED, ripado). O sistema aplica.
 - Até 40 elementos. "observacao" diz em uma frase o que foi pensado."""
 )
 
@@ -158,7 +166,11 @@ def gerar_arranjo(
     arranjo, descartados = conferir_arranjo(pedido.planta, arranjo)
     if arranjo.moveis:
         registro.resultado, registro.composicoes = "ok", 0
-        registro.plano = {"arranjo": arranjo.model_dump(mode="json")}
+        registro.plano = {
+            "arranjo": arranjo.model_dump(mode="json"),
+            "respostas": pedido.respostas.model_dump(include={"precisa", "prioridade"}),
+            "moveis": [{"estado": "pendente", "composicoes": 0} for _ in arranjo.moveis],
+        }
     elif registro.resultado != "ok":
         registro.resultado = "vazio"
     sessao.commit()
@@ -208,25 +220,40 @@ def compor_movel(
     arranjo = ArranjoIa.model_validate(registro.plano["arranjo"])
     if not 0 <= indice < len(arranjo.moveis):
         raise GeracaoNaoEncontrada
-    if registro.composicoes >= COMPOSICOES_POR_MOVEL * len(arranjo.moveis):
-        raise LimiteDiario("Este pedido já usou todas as chamadas para montar os móveis.")
+    estados = [dict(e) for e in registro.plano.get("moveis") or []]
+    if len(estados) != len(arranjo.moveis):
+        estados = [{"estado": "pendente", "composicoes": 0} for _ in arranjo.moveis]
+    if estados[indice]["composicoes"] >= COMPOSICOES_POR_MOVEL:
+        raise LimiteDiario("Este móvel já usou todas as tentativas de montagem.")
     registro.composicoes += 1
+    estados[indice]["composicoes"] += 1
     movel = arranjo.moveis[indice]
     texto = mensagem_movel(pedido, arranjo, indice, *_contextos(sessao, usuario, pedido))
     try:
         composicao = _chamar(cliente, INSTRUCOES_MOVEL, texto, ComposicaoIa, registro, TOKENS_MOVEL)
     except (APIError, ValidationError, ValueError) as erro:
-        sessao.commit()
+        _guardar_estado(sessao, registro, estados, indice, "falhou")
         raise IaIndisponivel(f"A IA não respondeu a montagem de {movel.nome}.") from erro
-    sessao.commit()
     estilo = ambientes.estilo_cadastrado(sessao, pedido.estilo.id) or pedido.estilo
     elementos, problemas = conferir_movel(movel, composicao, estilo)
+    ultima = estados[indice]["composicoes"] >= COMPOSICOES_POR_MOVEL
+    estado = "conferido" if not problemas else ("com_descartes" if ultima else "corrigindo")
+    _guardar_estado(sessao, registro, estados, indice, estado)
     return RespostaComposicao(
         elementos=elementos,
         problemas=problemas,
         observacao=composicao.observacao,
         composicao=composicao,
     )
+
+
+def _guardar_estado(
+    sessao: Session, registro: MontadorGeracaoIa, estados: list[dict], indice: int, estado: str
+) -> None:
+    """Grava o estado do móvel no pedido (o JSON é trocado inteiro para o SQLAlchemy notar)."""
+    estados[indice]["estado"] = estado
+    registro.plano = {**registro.plano, "moveis": estados}
+    sessao.commit()
 
 
 def _registro(sessao: Session, usuario: Usuario, geracao_id: int) -> MontadorGeracaoIa:

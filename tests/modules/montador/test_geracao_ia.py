@@ -183,9 +183,10 @@ def test_correcoes_e_montagens_nao_gastam_o_limite(client, auth, ia, monkeypatch
     for _ in range(2):
         assert client.post(ARRANJO_URL, json=corrige, headers=h).status_code == 200
     assert client.post(ARRANJO_URL, json=corrige, headers=h).status_code == 429
-    for _ in range(geracao_ia.COMPOSICOES_POR_MOVEL * 2):
+    for _ in range(geracao_ia.COMPOSICOES_POR_MOVEL):
         assert client.post(f"{URL}/{gid}/moveis/1", json=PEDIDO, headers=h).status_code == 200
     assert client.post(f"{URL}/{gid}/moveis/1", json=PEDIDO, headers=h).status_code == 429
+    assert client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h).status_code == 200
     assert client.post(ARRANJO_URL, json=PEDIDO, headers=h).status_code == 429
     assert client.get(URL, headers=h).json()["restantes_hoje"] == 0
 
@@ -351,3 +352,19 @@ def test_correcao_vazia_nao_apaga_o_arranjo_bom(client, auth, ia):
     corrige = PEDIDO | {"corrige": gid}
     assert client.post(ARRANJO_URL, json=corrige, headers=h).status_code == 503
     assert client.post(f"{URL}/{gid}/moveis/1", json=PEDIDO, headers=h).status_code == 200
+
+
+def test_pedido_guarda_respostas_e_estado_de_cada_movel(client, auth, ia, sessao):
+    ia(plano=PLANO, movel=COMPOSICAO)
+    h = auth("vendas")
+    gid = client.post(ARRANJO_URL, json=PEDIDO, headers=h).json()["geracao_id"]
+    registro = sessao.get(MontadorGeracaoIa, gid)
+    sessao.refresh(registro)
+    assert registro.plano["respostas"] == {"precisa": RESPOSTAS["precisa"], "prioridade": "guardar"}
+    assert [m["estado"] for m in registro.plano["moveis"]] == ["pendente", "pendente"]
+    for _ in range(geracao_ia.COMPOSICOES_POR_MOVEL):
+        client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h)
+        sessao.refresh(registro)
+        assert registro.plano["moveis"][0]["estado"] in {"corrigindo", "com_descartes"}
+    assert registro.plano["moveis"][0] == {"estado": "com_descartes", "composicoes": 3}
+    assert registro.plano["moveis"][1]["estado"] == "pendente"
