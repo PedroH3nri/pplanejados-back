@@ -19,7 +19,7 @@ from app.modules.orcamentos.models import (
     VersaoOrcamento,
 )
 from app.modules.usuarios.models import SessaoUsuario, Usuario
-from app.modules.vendas.models import FormaPagamento
+from app.modules.vendas.models import FormaPagamento, Parcela, Venda
 
 __all__ = [
     "Cliente",
@@ -39,8 +39,10 @@ __all__ = [
     "Negociacao",
     "Orcamento",
     "PagamentoOrcamento",
+    "Parcela",
     "RegistroAuditoria",
     "SessaoUsuario",
     "Usuario",
+    "Venda",
     "VersaoOrcamento",
 ]
