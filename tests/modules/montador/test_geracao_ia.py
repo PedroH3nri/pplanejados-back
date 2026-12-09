@@ -8,6 +8,8 @@ from anthropic import APITimeoutError
 
 from app.core.config import settings
 from app.main import app
+from app.modules.empresa.services import ia_service
+from app.modules.montador.controllers.geracao_ia_controller import cliente_ia
 from app.modules.montador.dtos.geracao_ia import PlanoIa
 from app.modules.montador.services import geracao_ia
 
@@ -69,7 +71,7 @@ def ia():
 
     def _usar(**kw):
         cliente = ClienteFalso(**kw)
-        app.dependency_overrides[geracao_ia.criar_cliente] = lambda: cliente
+        app.dependency_overrides[cliente_ia] = lambda: cliente
         return cliente
 
     return _usar
@@ -121,7 +123,7 @@ def test_falhas_da_ia_viram_503(client, auth, ia):
     assert client.post(URL, json=PEDIDO, headers=h).status_code == 503
     ia(plano={"pecas": [PLANO["pecas"][2]]})
     assert client.post(URL, json=PEDIDO, headers=h).status_code == 503
-    app.dependency_overrides[geracao_ia.criar_cliente] = lambda: None
+    app.dependency_overrides[cliente_ia] = lambda: None
     r = client.post(URL, json=PEDIDO, headers=h)
     assert r.status_code == 503 and "configurada" in r.json()["detail"]
 
@@ -145,11 +147,11 @@ def test_exige_login_e_todos_do_montador_usam(client, auth, ia):
         assert client.post(URL, json=PEDIDO, headers=auth(perfil)).status_code == 200
 
 
-def test_chave_pelo_arquivo_do_secret(tmp_path, monkeypatch):
+def test_chave_pelo_arquivo_do_secret(tmp_path, monkeypatch, sessao):
     arquivo = tmp_path / "ia_chave"
     arquivo.write_text("sk-ant-teste\n")
     monkeypatch.setattr(settings, "ia_chave", None)
     monkeypatch.setattr(settings, "ia_chave_arquivo", str(arquivo))
-    assert geracao_ia.chave_configurada() == "sk-ant-teste"
+    assert ia_service.chave_efetiva(sessao) == ("sk-ant-teste", "servidor")
     monkeypatch.setattr(settings, "ia_chave_arquivo", str(tmp_path / "nao-existe"))
-    assert geracao_ia.criar_cliente() is None
+    assert geracao_ia.criar_cliente(sessao) is None
