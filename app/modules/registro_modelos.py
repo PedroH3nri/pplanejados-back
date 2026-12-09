@@ -10,14 +10,23 @@ from app.modules.montador.models.orcamento import (
     MontadorRetrato,
 )
 from app.modules.negociacoes.models import Interacao, Negociacao
-from app.modules.orcamentos.models import Comodo, FotoComodo, MedidaComodo, Orcamento
+from app.modules.orcamentos.models import (
+    Comodo,
+    FotoComodo,
+    MedidaComodo,
+    Orcamento,
+    PagamentoOrcamento,
+    VersaoOrcamento,
+)
 from app.modules.usuarios.models import SessaoUsuario, Usuario
+from app.modules.vendas.models import FormaPagamento
 
 __all__ = [
     "Cliente",
     "Comodo",
     "Endereco",
     "Equipe",
+    "FormaPagamento",
     "FotoComodo",
     "Funcionario",
     "Interacao",
@@ -29,7 +38,9 @@ __all__ = [
     "MontadorTextura",
     "Negociacao",
     "Orcamento",
+    "PagamentoOrcamento",
     "RegistroAuditoria",
     "SessaoUsuario",
     "Usuario",
+    "VersaoOrcamento",
 ]

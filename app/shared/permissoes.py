@@ -26,6 +26,8 @@ class Acao(enum.StrEnum):
     VER_CUSTOS = "ver_custos"
     EDITAR_CUSTOS = "editar_custos"
     SALVAR_ORCAMENTO = "salvar_orcamento"
+    APROVAR_ORCAMENTO = "aprovar_orcamento"
+    EDITAR_FORMAS_PAGAMENTO = "editar_formas_pagamento"
 
 
 MATRIZ: dict[Acao, frozenset[Perfil]] = {
@@ -45,6 +47,8 @@ MATRIZ: dict[Acao, frozenset[Perfil]] = {
     Acao.VER_CUSTOS: frozenset({G, M}),
     Acao.EDITAR_CUSTOS: frozenset({G}),
     Acao.SALVAR_ORCAMENTO: frozenset({G, V}),
+    Acao.APROVAR_ORCAMENTO: frozenset({G}),
+    Acao.EDITAR_FORMAS_PAGAMENTO: frozenset({G}),
 }
 
 

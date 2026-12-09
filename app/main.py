@@ -8,9 +8,11 @@ from app.modules.equipe.controllers.equipe_controller import router as equipe
 from app.modules.negociacoes.controllers.negociacao_controller import router as negociacoes
 from app.modules.orcamentos.controllers.movel_controller import router as moveis
 from app.modules.orcamentos.controllers.orcamento_controller import router as orcamentos
+from app.modules.orcamentos.controllers.proposta_controller import router as propostas
 from app.modules.usuarios.controllers.auth_controller import router as auth
 from app.modules.usuarios.controllers.perfil_controller import router as perfil
 from app.modules.usuarios.controllers.usuario_controller import router as usuarios
+from app.modules.vendas.controllers.forma_controller import router as formas
 
 
 def create_app() -> FastAPI:
@@ -32,7 +34,8 @@ def create_app() -> FastAPI:
         """Informa se a API está no ar."""
         return {"status": "ok"}
 
-    rotas = (auth, perfil, usuarios, equipe, auditoria, clientes, negociacoes, orcamentos, moveis)
+    rotas = (auth, perfil, usuarios, equipe, auditoria, clientes, negociacoes)
+    rotas += (orcamentos, moveis, propostas, formas)
     for router in rotas:
         app.include_router(router)
     return app
