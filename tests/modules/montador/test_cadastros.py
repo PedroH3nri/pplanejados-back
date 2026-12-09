@@ -3,9 +3,11 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.core.banco import Base
+from app.modules.montador.dtos.calculo import GrupoCorte
 from app.modules.montador.dtos.catalogo import ModeloPuxador
 from app.modules.montador.services import cadastros
 from app.modules.montador.services.catalogo import PUXADORES_PADRAO, TEXTURAS_PADRAO
+from app.modules.montador.services.custo import PEDRAS_PADRAO, preco_chapa
 from app.shared.permissoes import pode
 
 
@@ -21,11 +23,33 @@ def sessao():
 
 
 def test_semente_grava_o_catalogo_do_prototipo(sessao):
-    """Os 9 modelos de puxador e as texturas do protótipo entram no banco."""
+    """Os 9 modelos de puxador, as texturas e as pedras do protótipo entram no banco."""
     assert {m.id for m in cadastros.listar_puxadores(sessao)} == {m.id for m in PUXADORES_PADRAO}
     assert len(cadastros.listar_texturas(sessao)) == len(TEXTURAS_PADRAO)
     alca = next(m for m in cadastros.listar_puxadores(sessao) if m.id == "alca-160")
     assert (alca.comprimento, alca.entre_furos, alca.preco) == (184, 160, 18.9)
+    assert {p.id for p in cadastros.listar_pedras(sessao)} == set(PEDRAS_PADRAO)
+
+
+def test_catalogo_do_banco_entra_no_preco(sessao):
+    """Adicional da textura e preço da pedra cadastrados mudam o custo do móvel."""
+    cat = cadastros.catalogo(sessao)
+    assert cat["pedras"]["carrara"] == ("Mármore Carrara", 1400, 120)
+    g = GrupoCorte(k="g", mat="mdf", esp=18, tex="freijo", pecas=[], nao_cabe=[], chapas=[])
+    freijo = next(t for t in cat["texturas"] if t.id == "freijo")
+    assert preco_chapa(g, cat["texturas"]) == preco_chapa(g)
+    mais_caro = (*cat["texturas"], freijo.model_copy(update={"adicional": 50}))
+    assert preco_chapa(g, mais_caro[::-1]) == 289 * 1.5
+
+
+def test_valores_viram_parametros_de_custo(sessao):
+    """Hora, instalação, recorte, frete e margens da empresa entram no cálculo."""
+    novos = cadastros.VALORES_PADRAO.model_copy(update={"hora_marcenaria": 90, "frete": 200})
+    cadastros.salvar_valores(sessao, "gerente", novos)
+    par = cadastros.parametros(sessao, "1")
+    assert (par.valor_hora, par.frete, par.fita, par.hora_instalacao) == (90, 200, "1", 80)
+    with pytest.raises(cadastros.SemPermissaoError):
+        cadastros.salvar_valores(sessao, "marceneiro", novos)
 
 
 @pytest.mark.parametrize("papel", ["gerente", "marceneiro"])
@@ -43,6 +67,8 @@ def test_outros_papeis_nao_alteram_cadastros(sessao, papel):
         cadastros.salvar_puxador(sessao, papel, PUXADORES_PADRAO[0])
     with pytest.raises(cadastros.SemPermissaoError):
         cadastros.salvar_textura(sessao, papel, TEXTURAS_PADRAO[0])
+    with pytest.raises(cadastros.SemPermissaoError):
+        cadastros.salvar_pedra(sessao, papel, cadastros.listar_pedras(sessao)[0])
 
 
 def test_matriz_de_permissoes():

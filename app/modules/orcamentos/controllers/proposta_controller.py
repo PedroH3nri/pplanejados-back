@@ -123,8 +123,8 @@ def _proposta(sessao: SessaoBanco, usuario: Usuario, orcamento: Orcamento) -> Pr
         taxas=float(resumo.taxas) if interno else None,
         lucro=float(resumo.lucro) if interno else None,
         margem=float(resumo.margem) if interno else None,
-        margem_minima=float(servico.MARGEM_MINIMA),
-        desconto_maximo=float(servico.DESCONTO_MAXIMO),
+        margem_minima=float(resumo.margem_minima),
+        desconto_maximo=float(resumo.desconto_maximo),
         pagamentos=[
             PagamentoSaida(
                 forma_id=p.forma_id,

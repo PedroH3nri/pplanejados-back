@@ -10,6 +10,7 @@ from app.modules.montador.dtos.calculo import PedidoCalculo
 from app.modules.montador.dtos.orcamento import MovelSalvo, PedidoMovelSalvo
 from app.modules.montador.dtos.projeto import Projeto
 from app.modules.montador.models.orcamento import MontadorMovelSalvo
+from app.modules.montador.services import cadastros
 from app.modules.montador.services.calculo import calcular
 from app.shared.permissoes import pode
 
@@ -106,7 +107,12 @@ def medidas(projeto: Projeto) -> str:
 def _preco(sessao: Session, projeto: Projeto) -> Decimal | None:
     """Preço sugerido de hoje, com o estoque do banco; sem preço se o móvel não calcula."""
     try:
-        calc = calcular(PedidoCalculo(projeto=projeto, estoque=chapas_montador.chapas(sessao)))
+        pedido = PedidoCalculo(
+            projeto=projeto,
+            estoque=chapas_montador.chapas(sessao),
+            parametros=cadastros.parametros(sessao),
+        )
+        calc = calcular(pedido, **cadastros.catalogo(sessao))
     except ValueError:
         return None
     return Decimal(str(round(calc.preco.preco, 2)))

@@ -20,7 +20,7 @@ from app.modules.montador.dtos.orcamento import (
     Retrato,
 )
 from app.modules.montador.models.orcamento import MontadorRetrato
-from app.modules.montador.services import obra
+from app.modules.montador.services import cadastros, obra
 from app.modules.montador.services import orcamento as retratos
 from app.modules.orcamentos.dtos.movel_dtos import MovelEntrada
 from app.modules.orcamentos.models import Orcamento
@@ -28,8 +28,6 @@ from app.modules.orcamentos.services import orcamento_service as orcamentos
 from app.modules.usuarios.models import Usuario
 from app.shared.entidade import agora_utc
 from app.shared.permissoes import Acao, pode
-
-MARGEM_MINIMA = 25
 
 
 class ItemNaoEncontrado(Exception):
@@ -49,7 +47,7 @@ def salvar(
     comodo = orcamentos.comodo_do(orcamento, comodo_id)
     if entrada.item is not None:
         _ultima(sessao, orcamento, entrada.item)
-    parametros = _custos_permitidos(usuario, entrada)
+    parametros = _custos_permitidos(sessao, usuario, entrada)
     estoque = chapas_montador.chapas(sessao)
     pedido = PedidoRetrato(
         projeto=entrada.projeto,
@@ -64,7 +62,12 @@ def salvar(
         foto=entrada.foto,
     )
     retrato = retratos.salvar_no_orcamento(
-        sessao, usuario.perfil, usuario.nome[:80], pedido, comodo_id=comodo.id
+        sessao,
+        usuario.perfil,
+        usuario.nome[:80],
+        pedido,
+        comodo_id=comodo.id,
+        **cadastros.catalogo(sessao),
     )
     acao = "nova_versao" if entrada.item else "criar"
     depois = {"orcamento": orcamento.codigo, "item": retrato.item, "versao": retrato.versao}
@@ -132,7 +135,13 @@ def recalcular(
 ) -> Diferenca:
     """Diferença de preço da versão com os preços de hoje; nada é gravado."""
     linha = versao(sessao, usuario, orcamento_id, retrato_id)
-    return retratos.recalcular(sessao, usuario.perfil, linha.id)
+    return retratos.recalcular(
+        sessao,
+        usuario.perfil,
+        linha.id,
+        precos=cadastros.precos_atuais(sessao),
+        **cadastros.catalogo(sessao),
+    )
 
 
 def remover(
@@ -183,16 +192,17 @@ def fotos_obra(
     return obra.fotos_obra(sessao, usuario.perfil, orcamento.codigo, item)
 
 
-def _custos_permitidos(usuario: Usuario, entrada: MovelEntrada) -> ParametrosCusto:
+def _custos_permitidos(sessao: Session, usuario: Usuario, entrada: MovelEntrada) -> ParametrosCusto:
     """Parâmetros de custo que valem no preço; só quem edita custos muda os padrões.
 
     O estoque do plano de corte sempre vem do banco (chapas livres), nunca do pedido.
     A margem mínima é sempre a da empresa, e indicação só entra na proposta. Sem isso, quem
     não vê custos poderia baixar o custo ou a margem mínima pelo pedido e fugir da aprovação.
     """
+    empresa = cadastros.parametros(sessao, entrada.parametros.fita)
     if not pode(usuario.perfil, Acao.EDITAR_CUSTOS):
-        return ParametrosCusto(fita=entrada.parametros.fita)
-    ajustes = {"minima": MARGEM_MINIMA, "indicacao": 0}
+        return empresa
+    ajustes = {"minima": empresa.minima, "indicacao": 0}
     return entrada.parametros.model_copy(update=ajustes)
 
 
