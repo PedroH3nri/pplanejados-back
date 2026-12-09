@@ -141,3 +141,11 @@ def test_planta_aceita_paredes_internas_e_recusa_trecho_zerado():
     assert planta.internas[0].espessura == 100
     with pytest.raises(ValidationError):
         Planta(cantos=cantos, internas=[{"id": "w1", "pontos": [[2000, 0], [2000, 5]]}])
+
+
+def test_coluna_solta_dentro_do_comodo_e_recusada_fora():
+    """Coluna no meio do cômodo é guardada; com o centro fora das paredes, recusada."""
+    coluna = {"id": "c1", "x": 1800, "z": 1400, "largura": 300, "prof": 300}
+    assert Planta(cantos=RET, colunas=[coluna]).colunas[0].formato == "ret"
+    with pytest.raises(ValidationError):
+        Planta(cantos=RET, colunas=[coluna | {"x": 5000}])

@@ -50,6 +50,17 @@ class Pilar(NaParede):
     prof: Comprimento
 
 
+class Coluna(Contrato):
+    """Pilar solto no meio do cômodo, do chão ao teto, pelo centro (x, z) visto de cima."""
+
+    id: Identificador
+    x: Coordenada
+    z: Coordenada
+    formato: Literal["ret", "redonda"] = "ret"
+    largura: Annotated[float, Field(ge=50, le=5_000)]
+    prof: Annotated[float, Field(ge=50, le=5_000)]
+
+
 class Ponto(NaParede):
     """Ponto de elétrica, hidráulica, gás ou ar, pela altura do chão até o centro."""
 
@@ -110,6 +121,16 @@ def _cruza(a, b, c, d) -> bool:
     return d1 * d2 < 0 and d3 * d4 < 0
 
 
+def _no_poligono(cantos: list[list[float]], x: float, z: float) -> bool:
+    """O ponto (x, z) está dentro do polígono do piso."""
+    dentro, n = False, len(cantos)
+    for i in range(n):
+        (x0, z0), (x1, z1) = cantos[i], cantos[(i + 1) % n]
+        if (z0 > z) != (z1 > z) and x < x0 + (z - z0) * (x1 - x0) / (z1 - z0):
+            dentro = not dentro
+    return dentro
+
+
 class Planta(Contrato):
     """Planta do cômodo: polígono do piso, pé-direito por canto e o que está nas paredes."""
 
@@ -124,6 +145,7 @@ class Planta(Contrato):
     detalhes: Annotated[list[Detalhe], Field(max_length=100)] = []
     moveis: Annotated[list[MovelNaPlanta], Field(max_length=60)] = []
     internas: Annotated[list[ParedeInterna], Field(max_length=MAXIMO_CANTOS)] = []
+    colunas: Annotated[list[Coluna], Field(max_length=20)] = []
 
     @model_validator(mode="after")
     def checar_planta(self) -> Self:
@@ -154,7 +176,7 @@ class Planta(Contrato):
                     raise ValueError("há paredes se cruzando")
         if any(k >= n for k in self.alturas):
             raise ValueError("altura num canto que não existe")
-        ids = [o.id for grupo in (*self._grupos(), self.internas) for o in grupo]
+        ids = [o.id for grupo in (*self._grupos(), self.internas, self.colunas) for o in grupo]
         if len(ids) != len(set(ids)):
             raise ValueError("há itens da planta com o mesmo id")
         for grupo in self._grupos():
@@ -164,6 +186,9 @@ class Planta(Contrato):
                 fim = o.x + getattr(o, "largura", 0)
                 if fim > comprimentos[o.parede] + TOLERANCIA:
                     raise ValueError(f"{o.id} passa do fim da parede")
+        for c in self.colunas:
+            if not _no_poligono(self.cantos, c.x, c.z):
+                raise ValueError(f"{c.id} está fora do cômodo")
         return self
 
     def _grupos(self) -> tuple[list, ...]:
