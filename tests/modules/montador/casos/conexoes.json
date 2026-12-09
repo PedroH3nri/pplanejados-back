@@ -2106,5 +2106,768 @@
     }
    ]
   }
+ },
+ {
+  "nome": "planta: balcão encostado, cuba e tomada atrás",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 3600,
+    "P": 2800,
+    "A": 2700,
+    "planta": {
+     "cantos": [
+      [
+       0,
+       0
+      ],
+      [
+       3600,
+       0
+      ],
+      [
+       3600,
+       2800
+      ],
+      [
+       0,
+       2800
+      ]
+     ],
+     "pe_direito": 2700,
+     "aberturas": [
+      {
+       "id": "a1",
+       "parede": 0,
+       "tipo": "janela",
+       "x": 1500,
+       "largura": 1200,
+       "altura": 1000,
+       "peitoril": 1100
+      },
+      {
+       "id": "a2",
+       "parede": 2,
+       "tipo": "porta",
+       "x": 2400,
+       "largura": 800,
+       "altura": 2100,
+       "lado": "dir"
+      }
+     ],
+     "pilares": [
+      {
+       "id": "p1",
+       "parede": 0,
+       "x": 3300,
+       "largura": 300,
+       "prof": 250
+      }
+     ],
+     "pontos": [
+      {
+       "id": "q1",
+       "parede": 0,
+       "tipo": "agua",
+       "x": 2050,
+       "y": 600
+      },
+      {
+       "id": "q2",
+       "parede": 0,
+       "tipo": "esgoto",
+       "x": 2150,
+       "y": 450
+      },
+      {
+       "id": "q3",
+       "parede": 0,
+       "tipo": "tomada",
+       "x": 700,
+       "y": 300
+      },
+      {
+       "id": "q4",
+       "parede": 0,
+       "tipo": "interruptor",
+       "x": 300,
+       "y": 1100
+      },
+      {
+       "id": "q5",
+       "parede": 1,
+       "tipo": "gas",
+       "x": 600,
+       "y": 500
+      }
+     ],
+     "detalhes": [
+      {
+       "id": "d1",
+       "parede": 0,
+       "tipo": "viga",
+       "x": 0,
+       "largura": 1500,
+       "altura": 300
+      },
+      {
+       "id": "d2",
+       "parede": 0,
+       "tipo": "revestimento",
+       "x": 0,
+       "largura": 3600,
+       "altura": 1600
+      }
+     ]
+    }
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Móvel m1"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "L": 2200,
+     "A": 850,
+     "P": 540,
+     "x": 500,
+     "y": 0,
+     "z": 0
+    },
+    {
+     "id": "e2",
+     "movel": "m1",
+     "tipo": "aparelho",
+     "ap": "cuba",
+     "L": 500,
+     "A": 320,
+     "P": 470,
+     "x": 1800,
+     "y": 530,
+     "z": 40
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "Tudo encaixado",
+   "pontos_para_conferir": 0,
+   "conexoes": [
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Móvel m1: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Recorte para tomada",
+     "detalhe": "Tomada da parede A atrás de Móvel m1: recorte no fundo para alcançar.",
+     "correcao": null
+    }
+   ]
+  }
+ },
+ {
+  "nome": "planta: porta, pilar, janela e viga",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 3600,
+    "P": 2800,
+    "A": 2700,
+    "planta": {
+     "cantos": [
+      [
+       0,
+       0
+      ],
+      [
+       3600,
+       0
+      ],
+      [
+       3600,
+       2800
+      ],
+      [
+       0,
+       2800
+      ]
+     ],
+     "pe_direito": 2700,
+     "aberturas": [
+      {
+       "id": "a1",
+       "parede": 0,
+       "tipo": "janela",
+       "x": 1500,
+       "largura": 1200,
+       "altura": 1000,
+       "peitoril": 1100
+      },
+      {
+       "id": "a2",
+       "parede": 2,
+       "tipo": "porta",
+       "x": 2400,
+       "largura": 800,
+       "altura": 2100,
+       "lado": "dir"
+      }
+     ],
+     "pilares": [
+      {
+       "id": "p1",
+       "parede": 0,
+       "x": 3300,
+       "largura": 300,
+       "prof": 250
+      }
+     ],
+     "pontos": [
+      {
+       "id": "q1",
+       "parede": 0,
+       "tipo": "agua",
+       "x": 2050,
+       "y": 600
+      },
+      {
+       "id": "q2",
+       "parede": 0,
+       "tipo": "esgoto",
+       "x": 2150,
+       "y": 450
+      },
+      {
+       "id": "q3",
+       "parede": 0,
+       "tipo": "tomada",
+       "x": 700,
+       "y": 300
+      },
+      {
+       "id": "q4",
+       "parede": 0,
+       "tipo": "interruptor",
+       "x": 300,
+       "y": 1100
+      },
+      {
+       "id": "q5",
+       "parede": 1,
+       "tipo": "gas",
+       "x": 600,
+       "y": 500
+      }
+     ],
+     "detalhes": [
+      {
+       "id": "d1",
+       "parede": 0,
+       "tipo": "viga",
+       "x": 0,
+       "largura": 1500,
+       "altura": 300
+      },
+      {
+       "id": "d2",
+       "parede": 0,
+       "tipo": "revestimento",
+       "x": 0,
+       "largura": 3600,
+       "altura": 1600
+      }
+     ]
+    }
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Móvel m1"
+    },
+    {
+     "id": "m2",
+     "nome": "Móvel m2"
+    },
+    {
+     "id": "m3",
+     "nome": "Móvel m3"
+    },
+    {
+     "id": "m4",
+     "nome": "Móvel m4"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "L": 800,
+     "A": 850,
+     "P": 540,
+     "x": 500,
+     "y": 0,
+     "z": 2260
+    },
+    {
+     "id": "e2",
+     "movel": "m2",
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "L": 600,
+     "A": 850,
+     "P": 540,
+     "x": 3000,
+     "y": 0,
+     "z": 0
+    },
+    {
+     "id": "e3",
+     "movel": "m3",
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "L": 900,
+     "A": 700,
+     "P": 350,
+     "x": 1600,
+     "y": 1500,
+     "z": 0
+    },
+    {
+     "id": "e4",
+     "movel": "m4",
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "L": 1200,
+     "A": 1000,
+     "P": 350,
+     "x": 0,
+     "y": 1500,
+     "z": 0
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "4 pontos para conferir",
+   "pontos_para_conferir": 4,
+   "conexoes": [
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Móvel m1: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "erro",
+     "ids": [
+      "e1"
+     ],
+     "titulo": "Na frente da porta",
+     "detalhe": "Móvel m1 fica na passagem da porta da parede C.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Móvel m2: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "erro",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Bate no pilar",
+     "detalhe": "Móvel m2 ocupa o lugar do pilar da parede A.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e3"
+     ],
+     "titulo": "Pendurado na parede",
+     "detalhe": "Móvel m3: trilho de aço e 2 suportes reguláveis por módulo, bucha 8 na alvenaria.",
+     "correcao": null
+    },
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e3"
+     ],
+     "titulo": "Cobre a janela",
+     "detalhe": "Móvel m3 fica na frente da janela da parede A (peitoril de 1.100 mm).",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e4"
+     ],
+     "titulo": "Pendurado na parede",
+     "detalhe": "Móvel m4: trilho de aço e 2 suportes reguláveis por módulo, bucha 8 na alvenaria.",
+     "correcao": null
+    },
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e4"
+     ],
+     "titulo": "Bate na viga",
+     "detalhe": "Móvel m4 sobe até 2.500 mm e a viga da parede A desce até 2.400 mm.",
+     "correcao": {
+      "texto": "Descer 100 mm",
+      "movel": "m4",
+      "dx": 0,
+      "dy": -100.0,
+      "dz": 0
+     }
+    }
+   ]
+  }
+ },
+ {
+  "nome": "planta: afastado da parede B e fora do ambiente",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 3600,
+    "P": 2800,
+    "A": 2700,
+    "planta": {
+     "cantos": [
+      [
+       0,
+       0
+      ],
+      [
+       3600,
+       0
+      ],
+      [
+       3600,
+       2800
+      ],
+      [
+       0,
+       2800
+      ]
+     ],
+     "pe_direito": 2700,
+     "aberturas": [
+      {
+       "id": "a1",
+       "parede": 0,
+       "tipo": "janela",
+       "x": 1500,
+       "largura": 1200,
+       "altura": 1000,
+       "peitoril": 1100
+      },
+      {
+       "id": "a2",
+       "parede": 2,
+       "tipo": "porta",
+       "x": 2400,
+       "largura": 800,
+       "altura": 2100,
+       "lado": "dir"
+      }
+     ],
+     "pilares": [
+      {
+       "id": "p1",
+       "parede": 0,
+       "x": 3300,
+       "largura": 300,
+       "prof": 250
+      }
+     ],
+     "pontos": [
+      {
+       "id": "q1",
+       "parede": 0,
+       "tipo": "agua",
+       "x": 2050,
+       "y": 600
+      },
+      {
+       "id": "q2",
+       "parede": 0,
+       "tipo": "esgoto",
+       "x": 2150,
+       "y": 450
+      },
+      {
+       "id": "q3",
+       "parede": 0,
+       "tipo": "tomada",
+       "x": 700,
+       "y": 300
+      },
+      {
+       "id": "q4",
+       "parede": 0,
+       "tipo": "interruptor",
+       "x": 300,
+       "y": 1100
+      },
+      {
+       "id": "q5",
+       "parede": 1,
+       "tipo": "gas",
+       "x": 600,
+       "y": 500
+      }
+     ],
+     "detalhes": [
+      {
+       "id": "d1",
+       "parede": 0,
+       "tipo": "viga",
+       "x": 0,
+       "largura": 1500,
+       "altura": 300
+      },
+      {
+       "id": "d2",
+       "parede": 0,
+       "tipo": "revestimento",
+       "x": 0,
+       "largura": 3600,
+       "altura": 1600
+      }
+     ]
+    }
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Móvel m1"
+    },
+    {
+     "id": "m2",
+     "nome": "Móvel m2"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "L": 600,
+     "A": 850,
+     "P": 600,
+     "x": 2900,
+     "y": 0,
+     "z": 1200
+    },
+    {
+     "id": "e2",
+     "movel": "m2",
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "L": 600,
+     "A": 850,
+     "P": 540,
+     "x": -100,
+     "y": 0,
+     "z": 1200
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "2 pontos para conferir",
+   "pontos_para_conferir": 2,
+   "conexoes": [
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e1"
+     ],
+     "titulo": "Afastado da parede",
+     "detalhe": "Móvel m1 está a 100 mm da parede B.",
+     "correcao": {
+      "texto": "Encostar na parede",
+      "movel": "m1",
+      "dx": 100.0,
+      "dy": 0,
+      "dz": 0.0
+     }
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Móvel m2: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "erro",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Fora do ambiente",
+     "detalhe": "Móvel m2 passa das paredes medidas. Confira a planta do cômodo.",
+     "correcao": null
+    }
+   ]
+  }
+ },
+ {
+  "nome": "planta: cuba sem pontos",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 3600,
+    "P": 2800,
+    "A": 2700,
+    "planta": {
+     "cantos": [
+      [
+       0,
+       0
+      ],
+      [
+       4200,
+       0
+      ],
+      [
+       4200,
+       1800
+      ],
+      [
+       2400,
+       1800
+      ],
+      [
+       2400,
+       3600
+      ],
+      [
+       0,
+       3600
+      ]
+     ],
+     "pe_direito": 2600
+    }
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Móvel m1"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "L": 1400,
+     "A": 850,
+     "P": 540,
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    {
+     "id": "e2",
+     "movel": "m1",
+     "tipo": "aparelho",
+     "ap": "cuba",
+     "L": 500,
+     "A": 320,
+     "P": 470,
+     "x": 200,
+     "y": 530,
+     "z": 40
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "2 pontos para conferir",
+   "pontos_para_conferir": 2,
+   "conexoes": [
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Móvel m1: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Cuba longe da água",
+     "detalhe": "Nenhum ponto de água marcado na planta para a cuba de Móvel m1 (eletrodoméstico).",
+     "correcao": null
+    },
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Cuba longe do esgoto",
+     "detalhe": "Nenhum ponto de esgoto marcado na planta para a cuba de Móvel m1 (eletrodoméstico).",
+     "correcao": null
+    }
+   ]
+  }
  }
 ]

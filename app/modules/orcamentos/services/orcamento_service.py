@@ -13,6 +13,7 @@ from app.modules.agenda.services.vinculo import visita_do_momento
 from app.modules.auditoria.services.auditoria_service import registrar
 from app.modules.clientes.models import Cliente, Endereco
 from app.modules.clientes.services import cliente_service
+from app.modules.montador.dtos.planta import Planta
 from app.modules.montador.models.orcamento import MontadorRetrato
 from app.modules.orcamentos.dtos.orcamento_dtos import ComodoAtualizar
 from app.modules.orcamentos.models import (
@@ -207,6 +208,25 @@ def atualizar_comodo(
     registrar(
         sessao, usuario, "comodo", comodo.id, "alterar", None, {"campos": sorted(mudancas)}, ip
     )
+    tocar(orcamento)
+    sessao.commit()
+    return comodo
+
+
+def salvar_planta(
+    sessao: Session,
+    usuario: Usuario,
+    orcamento_id: uuid.UUID,
+    comodo_id: uuid.UUID,
+    planta: Planta,
+    ip: str | None,
+) -> Comodo:
+    """Troca a planta do cômodo pela enviada (já validada) e registra quantas paredes ela tem."""
+    orcamento = rascunho(sessao, usuario, orcamento_id)
+    comodo = comodo_do(orcamento, comodo_id)
+    comodo.planta = planta.model_dump(mode="json")
+    resumo = {"paredes": len(planta.cantos), "pontos": len(planta.pontos)}
+    registrar(sessao, usuario, "comodo", comodo.id, "planta", None, resumo, ip)
     tocar(orcamento)
     sessao.commit()
     return comodo

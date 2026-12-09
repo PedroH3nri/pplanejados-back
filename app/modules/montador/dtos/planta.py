@@ -1,0 +1,136 @@
+"""Contrato da planta do cômodo: cantos do piso, aberturas, pilares, pontos e detalhes das paredes.
+
+Tudo em milímetros. Os cantos vão no sentido horário visto de cima (x à direita, z para a frente);
+a parede i vai do canto i ao seguinte. "Esquerda" é a de quem olha a parede de dentro do cômodo.
+"""
+
+from math import hypot
+from typing import Annotated, Literal, Self
+
+from pydantic import Field, model_validator
+
+from app.modules.montador.dtos.base import Contrato, Identificador
+
+COORDENADA_MAXIMA = 50_000
+MAXIMO_CANTOS = 40
+TOLERANCIA = 1.0
+
+Coordenada = Annotated[float, Field(ge=-COORDENADA_MAXIMA, le=COORDENADA_MAXIMA)]
+Canto = Annotated[list[Coordenada], Field(min_length=2, max_length=2)]
+Comprimento = Annotated[float, Field(gt=0, le=COORDENADA_MAXIMA)]
+Distancia = Annotated[float, Field(ge=0, le=COORDENADA_MAXIMA)]
+AlturaTeto = Annotated[float, Field(ge=500, le=10_000)]
+IndiceParede = Annotated[int, Field(ge=0, lt=MAXIMO_CANTOS)]
+Observacao = Annotated[str, Field(max_length=200)]
+
+
+class NaParede(Contrato):
+    """Algo preso numa parede: índice da parede e distância do canto esquerdo."""
+
+    id: Identificador
+    parede: IndiceParede
+    x: Distancia
+
+
+class Abertura(NaParede):
+    """Porta, porta de correr, janela ou vão livre."""
+
+    tipo: Literal["porta", "correr", "janela", "vao"]
+    largura: Comprimento
+    altura: Comprimento
+    peitoril: Distancia = 0
+    lado: Literal["esq", "dir"] = "esq"
+    abre: Literal["dentro", "fora"] = "dentro"
+
+
+class Pilar(NaParede):
+    """Pilar encostado na parede, avançando para dentro do cômodo."""
+
+    largura: Comprimento
+    prof: Comprimento
+
+
+class Ponto(NaParede):
+    """Ponto de elétrica, hidráulica, gás ou ar, pela altura do chão até o centro."""
+
+    tipo: Literal["tomada", "interruptor", "luz", "agua", "quente", "esgoto", "gas", "ar", "quadro"]
+    y: Distancia
+    obs: Observacao = ""
+
+
+class Detalhe(NaParede):
+    """Viga ou rebaixo (altura descendo do teto), cano (do chão) ou revestimento (do chão)."""
+
+    tipo: Literal["viga", "rebaixo", "cano", "revestimento"]
+    largura: Comprimento
+    altura: Comprimento
+
+
+def _cruza(a, b, c, d) -> bool:
+    """Os segmentos ab e cd se cruzam (sem contar ponta com ponta)."""
+
+    def lado(p, q, r) -> float:
+        """Sinal da volta p, q, r."""
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    d1, d2, d3, d4 = lado(c, d, a), lado(c, d, b), lado(a, b, c), lado(a, b, d)
+    return d1 * d2 < 0 and d3 * d4 < 0
+
+
+class Planta(Contrato):
+    """Planta do cômodo: polígono do piso, pé-direito por canto e o que está nas paredes."""
+
+    versao: Literal[1] = 1
+    cantos: Annotated[list[Canto], Field(min_length=3, max_length=MAXIMO_CANTOS)]
+    pe_direito: AlturaTeto = 2700
+    alturas: Annotated[dict[IndiceParede, AlturaTeto], Field(max_length=MAXIMO_CANTOS)] = {}
+    espessura: Annotated[float, Field(ge=50, le=600)] = 150
+    aberturas: Annotated[list[Abertura], Field(max_length=100)] = []
+    pilares: Annotated[list[Pilar], Field(max_length=50)] = []
+    pontos: Annotated[list[Ponto], Field(max_length=300)] = []
+    detalhes: Annotated[list[Detalhe], Field(max_length=100)] = []
+
+    @model_validator(mode="after")
+    def checar_planta(self) -> Self:
+        """Polígono horário, sem parede zerada ou cruzada, e itens dentro das paredes."""
+        n = len(self.cantos)
+        comprimentos = [
+            hypot(
+                self.cantos[(i + 1) % n][0] - self.cantos[i][0],
+                self.cantos[(i + 1) % n][1] - self.cantos[i][1],
+            )
+            for i in range(n)
+        ]
+        if min(comprimentos) < 10:
+            raise ValueError("há parede com menos de 10 mm")
+        area = sum(
+            self.cantos[i][0] * self.cantos[(i + 1) % n][1]
+            - self.cantos[(i + 1) % n][0] * self.cantos[i][1]
+            for i in range(n)
+        )
+        if area <= 0:
+            raise ValueError("os cantos precisam ir no sentido horário, vistos de cima")
+        for i in range(n):
+            for j in range(i + 2, n):
+                if i == 0 and j == n - 1:
+                    continue
+                a, b = self.cantos[i], self.cantos[(i + 1) % n]
+                if _cruza(a, b, self.cantos[j], self.cantos[(j + 1) % n]):
+                    raise ValueError("há paredes se cruzando")
+        if any(k >= n for k in self.alturas):
+            raise ValueError("altura num canto que não existe")
+        ids = [o.id for grupo in self._grupos() for o in grupo]
+        if len(ids) != len(set(ids)):
+            raise ValueError("há itens da planta com o mesmo id")
+        for grupo in self._grupos():
+            for o in grupo:
+                if o.parede >= n:
+                    raise ValueError(f"{o.id} está numa parede que não existe")
+                fim = o.x + getattr(o, "largura", 0)
+                if fim > comprimentos[o.parede] + TOLERANCIA:
+                    raise ValueError(f"{o.id} passa do fim da parede")
+        return self
+
+    def _grupos(self) -> tuple[list, ...]:
+        """Listas de itens presos nas paredes."""
+        return (self.aberturas, self.pilares, self.pontos, self.detalhes)

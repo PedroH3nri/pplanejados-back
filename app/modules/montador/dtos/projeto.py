@@ -2,24 +2,20 @@
 
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import Field, model_validator
+
+from app.modules.montador.dtos.base import Contrato, Identificador
+from app.modules.montador.dtos.planta import Planta
 
 VERSAO_ESQUEMA = 1
 MEDIDA_MAXIMA = 20_000
 POSICAO_MAXIMA = 50_000
 
-Identificador = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
 Medida = Annotated[float, Field(gt=0, le=MEDIDA_MAXIMA)]
 Posicao = Annotated[float, Field(ge=-POSICAO_MAXIMA, le=POSICAO_MAXIMA)]
 Altura = Annotated[float, Field(ge=0, le=POSICAO_MAXIMA)]
 Espessura = Annotated[float, Field(gt=0, le=100)]
 Raio = Literal[0, 50, 100, 150]
-
-
-class Contrato(BaseModel):
-    """Base dos DTOs do montador: rejeita campo desconhecido e aceita os nomes do protótipo."""
-
-    model_config = ConfigDict(extra="forbid", populate_by_name=True, frozen=True)
 
 
 class ElementoBase(Contrato):
@@ -297,6 +293,7 @@ class Ambiente(Contrato):
     pe_direito: Medida = Field(alias="A")
     vao_min: Annotated[float, Field(ge=0, le=2000)] = Field(600, alias="vaoMin")
     vao_cook: Annotated[float, Field(ge=0, le=2000)] = Field(650, alias="vaoCook")
+    planta: Planta | None = None
 
 
 class Movel(Contrato):

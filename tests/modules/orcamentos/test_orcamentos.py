@@ -137,3 +137,44 @@ def test_busca_por_cliente_ou_codigo(client, auth):
     assert client.get("/orcamentos?busca=ana paula", headers=h).json()["total"] == 1
     assert client.get(f"/orcamentos?busca={orc['codigo']}", headers=h).json()["total"] == 1
     assert client.get("/orcamentos?busca=ninguem", headers=h).json()["total"] == 0
+
+
+PLANTA = {
+    "cantos": [[0, 0], [3600, 0], [3600, 2800], [0, 2800]],
+    "alturas": {"1": 2400},
+    "aberturas": [
+        {
+            "id": "a1",
+            "parede": 0,
+            "tipo": "janela",
+            "x": 1500,
+            "largura": 1200,
+            "altura": 1000,
+            "peitoril": 1100,
+        }
+    ],
+    "pontos": [{"id": "q1", "parede": 0, "tipo": "agua", "x": 2050, "y": 600}],
+}
+
+
+def test_planta_do_comodo_e_gravada_e_volta_no_detalhe(client, auth, sessao):
+    h = auth("vendas")
+    orc = _orcamento(client, h)
+    comodo = client.post(f"/orcamentos/{orc['id']}/comodos", headers=h).json()
+    url = f"/orcamentos/{orc['id']}/comodos/{comodo['id']}/planta"
+    r = client.put(url, json=PLANTA, headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json()["planta"]["alturas"] == {"1": 2400.0}
+    detalhe = client.get(f"/orcamentos/{orc['id']}", headers=h).json()
+    assert detalhe["comodos"][0]["planta"]["pontos"][0]["tipo"] == "agua"
+    assert sessao.query(RegistroAuditoria).filter_by(acao="planta").count() == 1
+
+
+def test_planta_invalida_e_recusada_e_pede_login(client, auth):
+    h = auth("vendas")
+    orc = _orcamento(client, h)
+    comodo = client.post(f"/orcamentos/{orc['id']}/comodos", headers=h).json()
+    url = f"/orcamentos/{orc['id']}/comodos/{comodo['id']}/planta"
+    invertida = {"cantos": [[0, 0], [0, 2800], [3600, 2800], [3600, 0]]}
+    assert client.put(url, json=invertida, headers=h).status_code == 422
+    assert client.put(url, json=PLANTA).status_code == 401
