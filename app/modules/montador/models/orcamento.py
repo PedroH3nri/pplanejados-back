@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     JSON,
@@ -57,6 +58,10 @@ class MontadorMovelSalvo(Base):
     orcamento: Mapped[str | None] = mapped_column(String(20), nullable=True)
     dados: Mapped[dict] = mapped_column(JSON)
     elementos: Mapped[int] = mapped_column(Integer)
+    ambiente: Mapped[str] = mapped_column(String(40), default="Outros", server_default="Outros")
+    medidas: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    preco: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+    usos: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     foto: Mapped[str | None] = mapped_column(Text, nullable=True)
     autor: Mapped[str] = mapped_column(String(80))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
