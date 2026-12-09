@@ -11,12 +11,31 @@ from app.modules.montador.dtos.conexoes import Conexao, Conferencia, Correcao
 from app.modules.montador.dtos.projeto import Ambiente, Aparelho, Elemento, Movel, Painel, Projeto
 from app.modules.montador.services.aparelhos import arred
 from app.modules.montador.services.geometria import Peca, pecas_no_ambiente, recortes_tampo
+from app.modules.montador.services.planta import (
+    Parede,
+    altura_canto,
+    dentro,
+    distancia_parede,
+    paredes,
+    teto,
+)
 
 AMBIENTE_PADRAO = Ambiente(L=3000, P=2200, A=2700)
 FORA_DA_CAIXA = {"cooktop", "queimador", "cuba", "rodabanca"}
 ALTURA_SUSPENSO = 1000
 FOLGA_GELADEIRA = 30
 CORREDOR_MIN, CORREDOR_BOM, CORREDOR_LONGE = 900, 1000, 1300
+LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+ENCOSTADO = 30
+FRENTE_JANELA, PASSAGEM, ALCANCE_TETO = 100, 600, 700
+CUBA_ATE, COOKTOP_ATE = 600, 1000
+NOME_PONTO = {
+    "tomada": "Tomada",
+    "interruptor": "Interruptor",
+    "quadro": "Quadro de luz",
+    "ar": "Ponto do ar",
+}
+NOME_ABERTURA = {"porta": "da porta", "correr": "da porta de correr", "vao": "do vão livre"}
 NOME_TIPO = {
     "caixa": "Caixa em chapa",
     "metalon": "Estrutura em metalon",
@@ -147,6 +166,8 @@ def conferir(projeto: Projeto) -> Conferencia:
     conexoes += _vaos(amb)
     for m in amb.moveis:
         conexoes += _movel(amb, m)
+    if amb.amb.planta:
+        conexoes += _aparelhos_e_pontos(amb)
     conexoes = _sem_repetidas(amb, conexoes)
     n = sum(1 for c in conexoes if c.tipo != "ok")
     resumo = "Tudo encaixado" if not n else f"{n} {'ponto' if n == 1 else 'pontos'} para conferir"
@@ -344,10 +365,16 @@ def _movel(amb: _Ambiente, m: Movel) -> list[Conexao]:
     elif m.solto:
         detalhe = f"{nome}: peças soltas, fora da marcenaria."
         out = [Conexao(tipo="ok", ids=ids, titulo="Solto", detalhe=detalhe)]
+    elif amb.amb.planta:
+        out = [_na_parede_da_planta(amb, m, c, ids, nome)]
     else:
         out = [_na_parede(amb, m, c, ids, nome)]
     so_revestimento = all(_ap(e, "parede") for e in amb.els if amb.movel_de(e) == m.id)
     tol = 20 if so_revestimento else 1
+    if amb.amb.planta:
+        if m.solto != "teto":
+            out += _contra_a_planta(amb, m, c, ids, nome)
+        return out + _fora_da_planta(amb, c, ids, nome, tol)
     a = amb.amb
     if c.x1 > a.largura + tol or c.y1 > a.pe_direito + 1 or c.z1 > a.profundidade + tol:
         detalhe = f"{nome} passa das paredes medidas. Confira as medidas do ambiente."
@@ -403,10 +430,12 @@ def _corredor(amb: _Ambiente, c: Caixa) -> int | None:
     return arred(min(distancias)) if distancias else None
 
 
-def _na_parede(amb: _Ambiente, m: Movel, c: Caixa, ids: list[str], nome: str) -> Conexao:
+def _na_parede(
+    amb: _Ambiente, m: Movel, c: Caixa, ids: list[str], nome: str, encostado: bool = False
+) -> Conexao:
     """Móvel preso na parede do fundo ou da frente; avisa se ficou afastado."""
     fundo, frente = c.z0, amb.amb.profundidade - c.z1
-    if min(fundo, frente) > 2:
+    if not encostado and min(fundo, frente) > 2:
         na_frente = frente < fundo
         dz = frente if na_frente else fundo
         parede = "da frente" if na_frente else "do fundo"
@@ -454,4 +483,204 @@ def _sem_repetidas(amb: _Ambiente, conexoes: list[Conexao]) -> list[Conexao]:
         ids = list(dict.fromkeys(out[j].ids + c.ids))
         detalhe = _SEM_TIPO.sub("", out[j].detalhe)
         out[j] = out[j].model_copy(update={"ids": ids, "detalhe": detalhe})
+    return out
+
+
+def _cantos(c: Caixa) -> list[tuple[float, float]]:
+    """Os quatro cantos do móvel no piso."""
+    return [(c.x0, c.z0), (c.x1, c.z0), (c.x1, c.z1), (c.x0, c.z1)]
+
+
+def _faixa(p: Parede, x0: float, x1: float, fundo: float, frente: float) -> Caixa:
+    """Caixa no piso de uma faixa da parede, de x0 a x1, entre 'fundo' e 'frente' mm para dentro."""
+    pts = [p.ponto(x, d) for x in (x0, x1) for d in (fundo, frente)]
+    xs, zs = [q[0] for q in pts], [q[1] for q in pts]
+    return Caixa(min(xs), max(xs), 0, 0, min(zs), max(zs))
+
+
+def _no_piso(a: Caixa, b: Caixa) -> bool:
+    """As duas caixas se sobrepõem olhando de cima."""
+    return min(a.x1, b.x1) - max(a.x0, b.x0) > 2 and min(a.z1, b.z1) - max(a.z0, b.z0) > 2
+
+
+def _parede_mais_perto(amb: _Ambiente, c: Caixa) -> tuple[Parede, float]:
+    """Parede da planta mais perto do móvel e a distância até ela."""
+    ps = paredes(amb.amb.planta.cantos)
+    return min(
+        ((p, min(distancia_parede(p, q) for q in _cantos(c))) for p in ps), key=lambda t: t[1]
+    )
+
+
+def _na_parede_da_planta(amb: _Ambiente, m: Movel, c: Caixa, ids: list[str], nome: str) -> Conexao:
+    """Móvel preso na parede mais perto dele na planta; avisa se ficou afastado."""
+    p, d = _parede_mais_perto(amb, c)
+    dentro_todo = all(dentro(amb.amb.planta, x, z) for x, z in _cantos(c))
+    if d > 2 and dentro_todo:
+        reta = abs(p.u[0]) > 0.999 or abs(p.u[1]) > 0.999
+        correcao = (
+            Correcao(
+                texto="Encostar na parede", movel=m.id, dx=arred(p.n[0] * d), dz=arred(p.n[1] * d)
+            )
+            if reta
+            else None
+        )
+        return Conexao(
+            tipo="aviso",
+            ids=ids,
+            titulo="Afastado da parede",
+            detalhe=f"{nome} está a {mm(d)} mm da parede {LETRAS[p.i]}.",
+            correcao=correcao,
+        )
+    return _na_parede(amb, m, c, ids, nome, encostado=True)
+
+
+def _fora_da_planta(
+    amb: _Ambiente, c: Caixa, ids: list[str], nome: str, tol: float
+) -> list[Conexao]:
+    """O móvel passa das paredes ou do teto da planta."""
+    planta = amb.amb.planta
+    teto_max = max(altura_canto(planta, i) for i in range(len(planta.cantos)))
+    fora = any(not dentro(planta, x, z, tol) for x, z in _cantos(c)) or c.y1 > teto_max + 1
+    if not fora:
+        return []
+    detalhe = f"{nome} passa das paredes medidas. Confira a planta do cômodo."
+    return [Conexao(tipo="erro", ids=ids, titulo="Fora do ambiente", detalhe=detalhe)]
+
+
+def _contra_a_planta(
+    amb: _Ambiente, m: Movel, c: Caixa, ids: list[str], nome: str
+) -> list[Conexao]:
+    """Pilar, porta, janela, viga e pontos que o móvel encobre ou em que ele bate."""
+    planta, out = amb.amb.planta, []
+    ps = paredes(planta.cantos)
+    for pi in planta.pilares:
+        if _no_piso(c, _faixa(ps[pi.parede], pi.x, pi.x + pi.largura, 0, pi.prof)):
+            detalhe = f"{nome} ocupa o lugar do pilar da parede {LETRAS[pi.parede]}."
+            out.append(Conexao(tipo="erro", ids=ids, titulo="Bate no pilar", detalhe=detalhe))
+    for o in planta.aberturas:
+        out += _abertura(ps[o.parede], o, c, ids, nome)
+    for d in planta.detalhes:
+        if d.tipo in ("viga", "rebaixo"):
+            out += _teto_baixo(planta, ps[d.parede], d, c, m.id, ids, nome)
+    out += _pontos_atras(planta, ps, c, ids, nome)
+    return out
+
+
+def _abertura(p: Parede, o, c: Caixa, ids: list[str], nome: str) -> list[Conexao]:
+    """Móvel na passagem de porta ou vão, ou na frente da janela."""
+    letra = LETRAS[p.i]
+    if o.tipo == "janela":
+        if not _no_piso(c, _faixa(p, o.x, o.x + o.largura, 0, FRENTE_JANELA)):
+            return []
+        if c.y0 >= o.peitoril + o.altura or c.y1 <= o.peitoril:
+            return []
+        detalhe = (
+            f"{nome} fica na frente da janela da parede {letra} (peitoril de {mm(o.peitoril)} mm)."
+        )
+        return [Conexao(tipo="aviso", ids=ids, titulo="Cobre a janela", detalhe=detalhe)]
+    fundo = o.largura if o.tipo == "porta" and o.abre == "dentro" else PASSAGEM
+    if not _no_piso(c, _faixa(p, o.x, o.x + o.largura, 0, fundo)) or c.y0 >= o.altura:
+        return []
+    detalhe = f"{nome} fica na passagem {NOME_ABERTURA[o.tipo]} da parede {letra}."
+    return [Conexao(tipo="erro", ids=ids, titulo="Na frente da porta", detalhe=detalhe)]
+
+
+def _teto_baixo(
+    planta, p: Parede, d, c: Caixa, mid: str, ids: list[str], nome: str
+) -> list[Conexao]:
+    """Móvel que sobe além da viga ou do rebaixo junto da parede."""
+    if not _no_piso(c, _faixa(p, d.x, d.x + d.largura, 0, ALCANCE_TETO)):
+        return []
+    limite = min(teto(planta, p.i, d.x), teto(planta, p.i, d.x + d.largura)) - d.altura
+    if c.y1 <= limite + 1:
+        return []
+    qual = "a viga" if d.tipo == "viga" else "o rebaixo"
+    detalhe = (
+        f"{nome} sobe até {mm(c.y1)} mm e {qual} da parede {LETRAS[p.i]} desce até {mm(limite)} mm."
+    )
+    desce = arred(c.y1 - limite)
+    correcao = Correcao(texto=f"Descer {mm(desce)} mm", movel=mid, dy=-desce)
+    return [
+        Conexao(tipo="aviso", ids=ids, titulo=f"Bate n{qual}", detalhe=detalhe, correcao=correcao)
+    ]
+
+
+def _pontos_atras(planta, ps: list[Parede], c: Caixa, ids: list[str], nome: str) -> list[Conexao]:
+    """Tomada atrás do móvel vira recorte no fundo; interruptor, quadro e ar não podem sumir."""
+    out = []
+    for pt in planta.pontos:
+        if pt.tipo not in NOME_PONTO:
+            continue
+        p = ps[pt.parede]
+        if not _no_piso(c, _faixa(p, pt.x - 5, pt.x + 5, 0, ENCOSTADO)) or not c.y0 < pt.y < c.y1:
+            continue
+        letra = LETRAS[pt.parede]
+        if pt.tipo == "tomada":
+            detalhe = f"Tomada da parede {letra} atrás de {nome}: recorte no fundo para alcançar."
+            out.append(Conexao(tipo="ok", ids=ids, titulo="Recorte para tomada", detalhe=detalhe))
+        else:
+            detalhe = f"{NOME_PONTO[pt.tipo]} da parede {letra} fica escondido atrás de {nome}."
+            out.append(Conexao(tipo="aviso", ids=ids, titulo="Ponto escondido", detalhe=detalhe))
+    return out
+
+
+def _centros(amb: _Ambiente, grupo: str) -> list[tuple[Elemento, tuple[float, float]]]:
+    """Centro no piso de cada cuba ou cooktop, com o elemento dono."""
+    out = []
+    for el in amb.els:
+        ps = [q for q in amb.pecas[el.id] if q.g == grupo]
+        if ps:
+            x = (min(q.x0 for q in ps) + max(q.x1 for q in ps)) / 2
+            z = (min(q.z0 for q in ps) + max(q.z1 for q in ps)) / 2
+            out.append((el, (x, z)))
+    return out
+
+
+def _mais_perto(planta, tipos: tuple[str, ...], centro: tuple[float, float]) -> float | None:
+    """Distância no piso até o ponto mais perto dos tipos pedidos (None se não houver)."""
+    ps = paredes(planta.cantos)
+    ds = [
+        (
+            (ps[pt.parede].ponto(pt.x)[0] - centro[0]) ** 2
+            + (ps[pt.parede].ponto(pt.x)[1] - centro[1]) ** 2
+        )
+        ** 0.5
+        for pt in planta.pontos
+        if pt.tipo in tipos
+    ]
+    return min(ds) if ds else None
+
+
+def _aparelhos_e_pontos(amb: _Ambiente) -> list[Conexao]:
+    """Cuba perto da água e do esgoto; cooktop perto do gás ou de uma tomada."""
+    planta, out = amb.amb.planta, []
+    for el, centro in _centros(amb, "cuba"):
+        for tipos, nome_ponto, titulo in (
+            (("agua", "quente"), "água", "Cuba longe da água"),
+            (("esgoto",), "esgoto", "Cuba longe do esgoto"),
+        ):
+            d = _mais_perto(planta, tipos, centro)
+            if d is None:
+                detalhe = (
+                    f"Nenhum ponto de {nome_ponto} marcado na planta "
+                    f"para a cuba de {amb.nome_el(el)}."
+                )
+            elif d > CUBA_ATE:
+                detalhe = (
+                    f"Cuba de {amb.nome_el(el)} a {mm(d)} mm do ponto de {nome_ponto} (até 600 mm)."
+                )
+            else:
+                continue
+            out.append(Conexao(tipo="aviso", ids=[el.id], titulo=titulo, detalhe=detalhe))
+    for el, centro in _centros(amb, "cooktop"):
+        d = _mais_perto(planta, ("gas", "tomada"), centro)
+        if d is None or d > COOKTOP_ATE:
+            detalhe = (
+                f"Nenhum ponto de gás ou tomada a menos de 1 m do cooktop de {amb.nome_el(el)}."
+            )
+            out.append(
+                Conexao(
+                    tipo="aviso", ids=[el.id], titulo="Cooktop sem gás nem tomada", detalhe=detalhe
+                )
+            )
     return out

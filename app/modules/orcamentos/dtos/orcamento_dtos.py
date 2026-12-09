@@ -7,6 +7,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.modules.clientes.dtos.cliente_dtos import PessoaResumo
+from app.modules.montador.dtos.planta import Planta
 from app.modules.orcamentos.models import SituacaoOrcamento
 from app.modules.orcamentos.services.opcoes import PARTES, TIPOS_COMODO, material_valido
 from app.shared.campos import texto
@@ -92,6 +93,7 @@ class ComodoSaida(BaseModel):
     materiais: dict[str, str | None]
     medidas: list[MedidaSaida]
     fotos: list[FotoSaida]
+    planta: Planta | None = None
 
 
 class EnderecoResumo(BaseModel):

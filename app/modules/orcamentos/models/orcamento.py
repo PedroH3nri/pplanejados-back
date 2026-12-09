@@ -94,6 +94,7 @@ class Comodo(Entidade, Base):
     material_portas: Mapped[str | None] = mapped_column(String(60))
     material_puxador: Mapped[str | None] = mapped_column(String(60))
     material_tampo: Mapped[str | None] = mapped_column(String(60))
+    planta: Mapped[dict | None] = mapped_column(JSON)
 
     orcamento: Mapped[Orcamento] = relationship(viewonly=True)
     medidas: Mapped[list["MedidaComodo"]] = relationship(

@@ -13,6 +13,7 @@ from app.modules.agenda.services.vinculo import instante
 from app.modules.clientes.dtos.cliente_dtos import PessoaResumo
 from app.modules.clientes.models import Endereco
 from app.modules.clientes.services import cliente_service
+from app.modules.montador.dtos.planta import Planta
 from app.modules.orcamentos.dtos.orcamento_dtos import (
     ComodoAtualizar,
     ComodoSaida,
@@ -118,6 +119,24 @@ def atualizar_comodo(
     return _comodo(comodo)
 
 
+@router.put("/{orcamento_id}/comodos/{comodo_id}/planta")
+def salvar_planta(
+    orcamento_id: uuid.UUID,
+    comodo_id: uuid.UUID,
+    planta: Planta,
+    usuario: Editor,
+    sessao: SessaoBanco,
+    request: Request,
+) -> ComodoSaida:
+    """Grava a planta do cômodo (paredes, aberturas, pontos), usada por todos os móveis dele."""
+    with _erros():
+        comodo = servico.salvar_planta(
+            sessao, usuario, orcamento_id, comodo_id, planta, ip_cliente(request)
+        )
+    sessao.refresh(comodo)
+    return _comodo(comodo)
+
+
 @router.delete("/{orcamento_id}/comodos/{comodo_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remover_comodo(
     orcamento_id: uuid.UUID,
@@ -199,6 +218,7 @@ def _comodo(comodo: Comodo) -> ComodoSaida:
         materiais={p: getattr(comodo, f"material_{p}") for p in opcoes.PARTES},
         medidas=[MedidaSaida.model_validate(m) for m in comodo.medidas],
         fotos=[FotoSaida.model_validate(f) for f in comodo.fotos],
+        planta=Planta.model_validate(comodo.planta) if comodo.planta else None,
     )
 
 
