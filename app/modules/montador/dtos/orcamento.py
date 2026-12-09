@@ -1,7 +1,7 @@
 """Contratos do orçamento e da biblioteca: retrato congelado, diferença de preço e móvel salvo."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -86,11 +86,15 @@ class Diferenca(Contrato):
     linhas: list[LinhaDiferenca]
 
 
+AmbienteMovel = Literal["Cozinhas", "Dormitórios", "Salas", "Banheiros", "Escritórios", "Outros"]
+
+
 class PedidoMovelSalvo(Contrato):
     """Guardar um móvel na biblioteca (Móveis salvos)."""
 
     nome: Nome
     projeto: Projeto
+    ambiente: AmbienteMovel = "Outros"
     orcamento: CodigoOrcamento | None = None
     foto: Foto | None = None
 
@@ -102,6 +106,11 @@ class MovelSalvo(Contrato):
     nome: str
     orcamento: str | None
     elementos: int
+    ambiente: str = "Outros"
+    medidas: str = ""
+    preco: float | None = None
+    usos: int = 0
+    tem_foto: bool = False
     autor: str
     criado_em: datetime
 

@@ -112,8 +112,8 @@ def test_biblioteca_guarda_lista_e_abre_copia(sessao):
     )
     salvo = biblioteca.salvar_movel(sessao, "marceneiro", "bia", pd)
     assert (salvo.nome, salvo.elementos) == ("Armário aéreo pia", 1)
-    assert [m.id for m in biblioteca.listar_moveis(sessao, "vendas", "054")] == [salvo.id]
-    assert biblioteca.listar_moveis(sessao, "vendas", "guarda-roupa") == []
+    assert [m.id for m in biblioteca.listar_moveis(sessao, "vendas", "054")[0]] == [salvo.id]
+    assert biblioteca.listar_moveis(sessao, "vendas", "guarda-roupa") == ([], 0)
     aberto = biblioteca.abrir_movel(sessao, "gerente", salvo.id)
     assert aberto.elementos[0].largura == 800
     assert biblioteca.abrir_movel(sessao, "gerente", 999) is None
