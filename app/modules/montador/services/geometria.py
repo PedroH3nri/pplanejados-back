@@ -12,6 +12,7 @@ from app.modules.montador.dtos.catalogo import ModeloPuxador
 from app.modules.montador.dtos.projeto import (
     Acabamento,
     Aparelho,
+    Barra,
     Caixa,
     CaixaBase,
     ConfigPorta,
@@ -100,6 +101,8 @@ def pecas_do_elemento(
         return _pecas_caixa(el, SEM_PUXADOR)
     if isinstance(el, Caixa):
         return _pecas_caixa(el, modelo_puxador(el, puxadores))
+    if isinstance(el, Barra):
+        return _pecas_barra(el)
     if isinstance(el, Metalon):
         return _pecas_metalon(el)
     if isinstance(el, Porta):
@@ -112,6 +115,24 @@ def pecas_do_elemento(
         caixas = caixas_aparelho(el) if isinstance(el, Aparelho) else caixas_pes(el)
         return [Peca(f"ap{i}", *c) for i, c in enumerate(caixas, 1)]
     raise ValueError(f"tipo de elemento sem geometria: {el.tipo}")
+
+
+def dims_barra(el: Barra) -> tuple[float, float, float]:
+    """Largura, altura e profundidade da barra: o comprimento vai no eixo da orientação."""
+    t, c = el.tubo, el.largura
+    if el.orient == "vertical":
+        return t, c, t
+    if el.orient == "profundidade":
+        return t, t, c
+    return c, t, t
+
+
+def _pecas_barra(el: Barra) -> list[Peca]:
+    """Barra de metalon avulsa: um tubo quadrado inteiro."""
+    pc = _Pecas()
+    x, y, z = dims_barra(el)
+    pc.add("barra-met", 0, x, 0, y, 0, z)
+    return pc.lista
 
 
 def pecas_giradas(el: Elemento, puxadores: dict[str, ModeloPuxador] | None = None) -> list[Peca]:
@@ -143,6 +164,9 @@ def pecas_no_ambiente(
 
 def _dims_base(el: Elemento) -> tuple[float, float]:
     """Largura e profundidade da pegada do elemento antes do giro."""
+    if isinstance(el, Barra):
+        x, _, z = dims_barra(el)
+        return x, z
     if isinstance(el, Painel) and el.orient == "lateral":
         return el.espessura, el.profundidade
     if isinstance(el, Painel) and el.orient == "vertical":
@@ -412,6 +436,7 @@ def _portas_giro(
         ponta = r > 0 and i in (0, n - 1)
         cantos = None if n == 1 else ["tl", "bl"] if i == 0 else ["tr", "br"] if i == n - 1 else []
         meta = {"porta": i + 1}
+        margem = _margem_dobradica(c, i, n, r)
         if c.folha in ("vidro", "espelho") and not ponta:
             f = PERFIL_VIDRO
             z = prof + e / 2
@@ -428,7 +453,7 @@ def _portas_giro(
             shaker = ac.frente == "shaker" and c.folha == "chapa"
             pc.add("porta", x, x + wd, py0, py1, prof, prof + e, moldura=shaker, **meta)
         for k in range(c.dobradicas):
-            pc.add("dobradica", *_dobradica(c, k, x, wd, py0, py1, prof, e), **meta)
+            pc.add("dobradica", *_dobradica(c, k, x, wd, py0, py1, prof, e, margem), **meta)
         if pux.forma != "toque":
             cima = c.lado == "cima"
             borda = "baixo" if cima else "dir" if c.lado == "esquerda" else "esq"
@@ -477,17 +502,38 @@ def _caixa_dobradica(ov: float) -> tuple[float, float, float, float, float, floa
     return min(xs), max(xs), -26, 26, -60, 0
 
 
+def _margem_dobradica(c: ConfigPorta, i: int, n: int, r: float) -> float:
+    """Distância da 1ª dobradiça à ponta: 100 mm (80 no basculante) ou depois do canto curvo."""
+    base = 80 if c.lado == "cima" else 100
+    na_curva = r > 0 and (
+        c.lado == "cima"
+        or (i == 0 and c.lado == "esquerda")
+        or (i == n - 1 and c.lado == "direita")
+    )
+    return max(base, r + 50) if na_curva else base
+
+
 def _dobradica(
-    c: ConfigPorta, k: int, x: float, wd: float, py0: float, py1: float, prof: float, e: float
+    c: ConfigPorta,
+    k: int,
+    x: float,
+    wd: float,
+    py0: float,
+    py1: float,
+    prof: float,
+    e: float,
+    margem: float,
 ) -> tuple[float, float, float, float, float, float]:
-    """Caixa da k-ésima dobradiça da porta, distribuída a 100 mm das pontas (80 no basculante)."""
+    """Caixa da k-ésima dobradiça da porta, distribuída a partir da margem de cada ponta."""
     hx0, hx1, hy0, hy1, hz0, hz1 = _caixa_dobradica(e - 2)
     dob, alt = c.dobradicas, py1 - py0
     if c.lado == "cima":
-        xx = x + wd / 2 if dob == 1 else x + 80 + (wd - 160) * k / (dob - 1)
+        m = min(margem, wd / 2 - 1)
+        xx = x + wd / 2 if dob == 1 else x + m + (wd - 2 * m) * k / (dob - 1)
         by = py1 - (e - 2)
         return xx + hy0, xx + hy1, by - hx1, by - hx0, prof + hz0, prof + hz1
-    yy = py0 + alt / 2 if dob == 1 else py0 + 100 + (alt - 200) * k / (dob - 1)
+    m = min(margem, alt / 2 - 1)
+    yy = py0 + alt / 2 if dob == 1 else py0 + m + (alt - 2 * m) * k / (dob - 1)
     if c.lado == "esquerda":
         bx = x + e - 2
         return bx + hx0, bx + hx1, yy + hy0, yy + hy1, prof + hz0, prof + hz1

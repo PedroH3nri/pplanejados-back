@@ -28,7 +28,10 @@ MEDIDAS_PADRAO: dict[str, dict[str, float]] = {
     "pendente": {"L": 220, "A": 1000, "P": 220},
     "vinhos": {"L": 564, "A": 414, "P": 480},
     "barra": {"L": 800, "A": 220, "P": 110},
+    "cuba": {"L": 500, "A": 320, "P": 470},
+    "cubadupla": {"L": 800, "A": 320, "P": 500},
 }
+ATRAS_DA_CUBA = 70
 
 
 def arred(v: float) -> int:
@@ -360,6 +363,42 @@ def _pendente(el: Aparelho, b: Desenho) -> None:
     b("ap-luz", c - r + 15, c + r - 15, 0, 8, p / 2 - r + 15, p / 2 + r - 15)
 
 
+def _cuba(el: Aparelho, b: Desenho) -> None:
+    """Cuba de inox: borda sobre o tampo, bacia(s) por baixo, válvula e torneira atrás."""
+    lg, a, p = el.largura, el.altura, el.profundidade
+    z0, aba, w, fundo = ATRAS_DA_CUBA, 15, 1.2, -200
+    b("ap-inox", 0, lg, 0, 2, z0, z0 + aba)
+    b("ap-inox", 0, lg, 0, 2, p - aba, p)
+    b("ap-inox", 0, aba, 0, 2, z0 + aba, p - aba)
+    b("ap-inox", lg - aba, lg, 0, 2, z0 + aba, p - aba)
+    dupla = el.ap == "cubadupla"
+    bacias = (
+        [(aba + 2, lg / 2 - 12), (lg / 2 + 12, lg - aba - 2)]
+        if dupla
+        else [(aba + 2, lg - aba - 2)]
+    )
+    if dupla:
+        b("ap-inox", lg / 2 - 12, lg / 2 + 12, -2, 2, z0 + aba, p - aba)
+    for x0, x1 in bacias:
+        zz0, zz1 = z0 + aba + 2, p - aba - 2
+        b("cuba", x0, x1, fundo, fundo + w, zz0, zz1)
+        b("cuba", x0, x0 + w, fundo, 0, zz0, zz1)
+        b("cuba", x1 - w, x1, fundo, 0, zz0, zz1)
+        b("cuba", x0, x1, fundo, 0, zz0, zz0 + w)
+        b("cuba", x0, x1, fundo, 0, zz1 - w, zz1)
+        cx, cz = (x0 + x1) / 2, (zz0 + zz1) / 2
+        b("ap-escuro", cx - 22, cx + 22, fundo + w, fundo + w + 3, cz - 22, cz + 22)
+        b("ap-inox", cx - 12, cx + 12, fundo + w + 3, fundo + w + 4, cz - 12, cz + 12)
+    tx, bico = (lg * 0.3 if dupla else lg / 2), z0 + (p - z0) * 0.42
+    b("ap-inox", tx - 28, tx + 28, 0, 30, 12, 64)
+    b("ap-inox", tx - 14, tx + 14, 30, a - 22, 24, 52)
+    b("ap-inox", tx - 12, tx + 12, a - 22, a, 24, bico)
+    b("ap-inox", tx - 10, tx + 10, a - 70, a - 22, bico - 22, bico)
+    b("ap-escuro", tx - 7, tx + 7, a - 72, a - 70, bico - 18, bico - 4)
+    b("ap-inox", tx + 14, tx + 22, a - 120, a - 110, 30, 46)
+    b("ap-inox", tx + 22, tx + 80, a - 118, a - 112, 34, 42)
+
+
 def _generico(el: Aparelho, b: Desenho) -> None:
     """Volume inox com rodapé escuro."""
     b("ap-inox", 0, el.largura, 0, el.altura, 0, el.profundidade)
@@ -367,6 +406,8 @@ def _generico(el: Aparelho, b: Desenho) -> None:
 
 
 _DESENHOS: dict[str, Callable[[Aparelho, Desenho], None]] = {
+    "cuba": _cuba,
+    "cubadupla": _cuba,
     "geladeira": _geladeira,
     "fogao": _fogao,
     "forno": _forno,
