@@ -133,12 +133,13 @@ def test_geracao_usa_chave_modelo_e_limite_dos_ajustes(client, auth, anthropic):
     r = client.put(URL, json={"modelo": "claude-opus-5-5", "limite_dia": 1}, headers=g)
     assert r.json()["modelo"] == "claude-opus-5-5" and r.json()["limite_dia"] == 1
     v = auth("vendas")
-    gerado = client.post("/montador/ambientes/gerar-ia", json=PEDIDO, headers=v)
+    gerado = client.post("/montador/ambientes/gerar-ia/arranjo", json=PEDIDO, headers=v)
     assert gerado.status_code == 200, gerado.text
     assert gerado.json()["modelo"] == "claude-opus-5-5"
     cliente = anthropic.criados[-1]
     assert cliente.chave == CHAVE and cliente.chamadas[0]["model"] == "claude-opus-5-5"
-    assert client.post("/montador/ambientes/gerar-ia", json=PEDIDO, headers=v).status_code == 429
+    arranjo = "/montador/ambientes/gerar-ia/arranjo"
+    assert client.post(arranjo, json=PEDIDO, headers=v).status_code == 429
     assert client.get(URL, headers=g).json()["usadas_hoje"] == 1
     padrao = client.put(URL, json={"modelo": None, "limite_dia": None}, headers=g).json()
     assert padrao["modelo"] is None and padrao["modelo_padrao"] == settings.ia_modelo

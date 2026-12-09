@@ -1,0 +1,77 @@
+"""Conferência dos elementos da IA: portas e gavetas avulsas, barra e ponto de personalidade."""
+
+from app.modules.montador.dtos.ambientes import Estilo
+from app.modules.montador.dtos.geracao_ia import ComposicaoIa, MovelArranjo
+from app.modules.montador.services.conferencia_ia import conferir_movel
+
+MOVEL = MovelArranjo(
+    nome="Estante", parede="A", inicio_mm=0, largura_mm=1200, altura_mm=2000,
+    profundidade_mm=450, altura_do_chao_mm=0, intencao="Estante com nichos", porque="Livre.",
+)  # fmt: skip
+NICHO = {"tipo": "nicho", "x": 0, "y": 0, "z": 0, "L": 600, "A": 800, "P": 400}
+
+
+def _estilo(personalidade="vidro"):
+    """Estilo de teste com o ponto de personalidade pedido."""
+    return Estilo(
+        id="claro", nome="Claro", frente="carvalho-claro", interno="carvalho-claro",
+        tampo="branco-dallas", puxador="perfil-al", personalidade=personalidade,
+    )  # fmt: skip
+
+
+def _conferir(*elementos, personalidade="vidro"):
+    """Confere a composição com os elementos dados."""
+    composicao = ComposicaoIa.model_validate({"elementos": list(elementos)})
+    return conferir_movel(MOVEL, composicao, _estilo(personalidade))
+
+
+def test_gavetas_e_porta_avulsas_no_vao_do_nicho():
+    gavetas = {"tipo": "gavetas", "x": 18, "y": 18, "z": 0, "L": 564, "A": 300, "P": 400,
+               "gavetas": 2, "trilho": "oculto"}  # fmt: skip
+    porta = {"tipo": "porta", "x": 0, "y": 400, "z": 400, "L": 600, "A": 400, "lado": "cima"}
+    elementos, problemas = _conferir(NICHO, gavetas, porta)
+    assert problemas == []
+    gav, prt = elementos[1], elementos[2]
+    assert gav["tipo"] == "gavetas" and gav["G"] == 2 and gav["trilho"] == "oculto"
+    assert (gav["fx0"], gav["fx1"], gav["fy0"], gav["fy1"]) == (0, 564, 0, 300)
+    assert prt["tipo"] == "porta" and prt["e"] == 18 and "P" not in prt
+    assert prt["cfgPortas"][0]["lado"] == "cima" and prt["puxModelo"] == "perfil-al"
+
+
+def test_gavetas_e_porta_sem_nicho_sao_recusadas():
+    gavetas = {"tipo": "gavetas", "x": 700, "y": 0, "z": 0, "L": 400, "A": 300, "P": 400,
+               "gavetas": 2}  # fmt: skip
+    porta = {"tipo": "porta", "x": 0, "y": 0, "z": 300, "L": 600, "A": 800}
+    elementos, problemas = _conferir(NICHO, gavetas, porta)
+    assert len(elementos) == 1
+    assert "dentro do vão de um nicho" in problemas[0]
+    assert "na frente do vão de um nicho" in problemas[1]
+
+
+def test_barra_ocupa_o_tubo_fora_da_orientacao():
+    barra = {"tipo": "barra", "x": 700, "y": 0, "z": 0, "comprimento": 1900, "orient": "vertical",
+             "tubo": 40}  # fmt: skip
+    elementos, problemas = _conferir(barra)
+    assert problemas == []
+    el = elementos[0]
+    assert (el["tipo"], el["L"], el["orient"], el["tubo"]) == ("barra", 1900, "vertical", 40)
+    assert "A" not in el and "P" not in el
+    alta = barra | {"comprimento": 2100}
+    assert "passa da altura" in _conferir(alta)[1][0]
+
+
+def test_ponto_de_personalidade_do_estilo_no_elemento_marcado():
+    caixa = {"tipo": "caixa", "x": 0, "y": 0, "z": 0, "L": 600, "A": 800, "P": 400, "portas": 2,
+             "personalidade": True}  # fmt: skip
+    (com_vidro,), _ = _conferir(caixa)
+    assert {p["folha"] for p in com_vidro["cfgPortas"]} == {"vidro"}
+    (palhinha,), _ = _conferir(caixa, personalidade="palhinha")
+    assert palhinha["frente"] == "shaker" and palhinha["molMiolo"] == "palhinha"
+    (nicho,), _ = _conferir(NICHO | {"personalidade": True}, personalidade="nicho")
+    assert nicho["nichoEscuro"] is True and nicho["led"] == "prateleiras"
+    painel = {"tipo": "painel", "orient": "vertical", "x": 0, "y": 0, "z": 0, "L": 1200,
+              "A": 900, "P": 40, "personalidade": True}  # fmt: skip
+    (ripado,), _ = _conferir(painel, personalidade="ripado")
+    assert ripado["ripado"] is True and ripado["ripaP"] == 22
+    (sem,), _ = _conferir(caixa | {"personalidade": False})
+    assert {p["folha"] for p in sem["cfgPortas"]} == {"chapa"}
