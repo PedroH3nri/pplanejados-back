@@ -24,6 +24,12 @@ ESTILOS_PADRAO = (
         puxador="perfil-al",
         base="pes",
         personalidade="vidro",
+        contexto=(
+            "Ambientes claros e calmos, para quem gosta de casa leve. Madeira clara do chão ao "
+            "teto, linhas retas e poucas alças: perfil de alumínio sempre que der. Valorize a luz "
+            "natural e o LED quente embaixo dos aéreos. Vidro canelado em sequência nas portas de "
+            "cima para não pesar. Evite preto, metalon e muitos nichos abertos."
+        ),
     ),
     Estilo(
         id="industrial",
@@ -36,6 +42,12 @@ ESTILOS_PADRAO = (
         base="rodape",
         personalidade="metalon",
         metalon=True,
+        contexto=(
+            "Clima de loft: grafite com freijó, metalon preto aparente e alça barra. Estante de "
+            "metalon com prateleiras de madeira, nichos com LED e bancada escura. Pode deixar "
+            "coisas à mostra (adega, temperos) sem bagunçar. Evite branco brilhante e vidro "
+            "espelhado; prefira texturas foscas."
+        ),
     ),
 )
 
@@ -51,6 +63,14 @@ def listar_estilos(sessao: Session, papel: str, todos: bool = False) -> list[Est
     for linha in sessao.scalars(select(MontadorEstilo).order_by(MontadorEstilo.nome)):
         por_id[linha.id] = Estilo.model_validate(linha.dados | {"ativo": linha.ativo})
     return [e for e in por_id.values() if todos or e.ativo]
+
+
+def estilo_cadastrado(sessao: Session, estilo_id: str) -> Estilo | None:
+    """Estilo do cadastro pelo id (padrão ou salvo), sem checar perfil; para uso interno."""
+    linha = sessao.get(MontadorEstilo, estilo_id)
+    if linha is not None:
+        return Estilo.model_validate(linha.dados | {"ativo": linha.ativo})
+    return next((e for e in ESTILOS_PADRAO if e.id == estilo_id), None)
 
 
 def salvar_estilo(sessao: Session, papel: str, estilo: Estilo) -> Estilo:
