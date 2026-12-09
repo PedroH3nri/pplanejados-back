@@ -58,7 +58,7 @@ ESTOQUE_EXEMPLO = (
         local="Depósito",
     ),
 )  # fmt: skip
-TUBOS = {"montante", "travessa-fr", "travessa-lat", "quadro-met"}
+TUBOS = {"montante", "travessa-fr", "travessa-lat", "quadro-met", "barra-met"}
 FERRAGENS = {"dobradica", "trilho", "puxador", "trilho-correr", "perfil-porta", "pistao"}
 FITA_4_LADOS = {"porta", "frente", "painel", "prat-met"}
 SEM_FITA = {"fundo", "gav-fundo", "canto"}
