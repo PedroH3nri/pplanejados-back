@@ -32,6 +32,7 @@ from app.modules.montador.services.catalogo import (
     puxadores_por_id,
     tem_miolo,
 )
+from app.modules.montador.services.interno import Vao, item_da_coluna, pecas_do_interno
 from app.modules.montador.services.solidos import (
     altura_puxador,
     envolvente,
@@ -371,8 +372,14 @@ def _corpo_caixa(pc: _Pecas, el: CaixaBase, d: int, n: int) -> None:
         x = e + (i + 1) * larg_vao + i * e
         pc.add("divisoria", x, x + e, rod + e, alt - e, 0, prof)
     gap = (alt - rod - 2 * e - n * e) / (n + 1)
+    gavetas_internas = 0
     for v in range(d + 1):
         x = e + v * (larg_vao + e)
+        if el.interno:
+            vao = Vao(x, x + larg_vao, rod + e, alt - e, prof)
+            item = item_da_coluna(el, v)
+            gavetas_internas += pecas_do_interno(pc.add, vao, item, e, gavetas_internas)
+            continue
         for k in range(n):
             y = rod + e + (k + 1) * gap + k * e
             pc.add("prateleira", x + 1, x + larg_vao - 1, y, y + e, 0, prof - 20)

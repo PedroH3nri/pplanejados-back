@@ -72,6 +72,21 @@ class Painel(ElementoBase):
         return self
 
 
+class ItemInterno(Contrato):
+    """Interno de uma coluna da caixa: cabideiros, gaveteiro interno, prateleiras ou sapateira."""
+
+    tipo: Literal[
+        "cabideiro_longo",
+        "cabideiro_curto",
+        "cabideiro_duplo",
+        "cabideiro_gaveteiro",
+        "prateleiras",
+        "sapateira",
+    ]
+    n: Annotated[int, Field(ge=0, le=20)] = 0
+    gavetas: Annotated[int, Field(ge=1, le=4)] = 3
+
+
 class CaixaBase(ElementoBase):
     """Corpo em chapa com laterais, base, tampo, divisórias, prateleiras, rodapé e fundo."""
 
@@ -87,6 +102,7 @@ class CaixaBase(ElementoBase):
         "interruptor", alias="ledAcion"
     )
     mat_caixa: Literal["mdf", "mdp", "compensado"] = Field("mdf", alias="matCaixa")
+    interno: Annotated[list[ItemInterno], Field(max_length=11)] | None = None
 
     @model_validator(mode="after")
     def checar_minimo_fisico(self) -> Self:
@@ -95,6 +111,8 @@ class CaixaBase(ElementoBase):
             raise ValueError("largura menor que as laterais e divisórias somadas")
         if self.altura <= self.rodape + (2 + self.prateleiras) * self.espessura:
             raise ValueError("altura menor que base, tampo, prateleiras e rodapé somados")
+        if self.interno and len(self.interno) > self.divisorias + 1:
+            raise ValueError("interno com mais itens que colunas")
         return self
 
 
