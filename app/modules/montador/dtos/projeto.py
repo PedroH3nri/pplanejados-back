@@ -17,6 +17,7 @@ Posicao = Annotated[float, Field(ge=-POSICAO_MAXIMA, le=POSICAO_MAXIMA)]
 Altura = Annotated[float, Field(ge=0, le=POSICAO_MAXIMA)]
 Espessura = Annotated[float, Field(gt=0, le=100)]
 Raio = Literal[0, 50, 100, 150]
+NomeCurto = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^<>\x00-\x1f]*$")]
 
 
 class ElementoBase(Contrato):
@@ -33,6 +34,8 @@ class ElementoBase(Contrato):
     rot: Literal[0, 90, 180, 270] = 0
     componente: Identificador | None = Field(None, alias="comp")
     bloco: Identificador | None = None
+    grupo: Identificador | None = None
+    nome: NomeCurto | None = None
 
 
 class Painel(ElementoBase):
@@ -48,6 +51,8 @@ class Painel(ElementoBase):
     ) = None
     raio: Raio = 0
     cantos: Literal["todos", "frente", "cima"] = "todos"
+    solta: bool = False
+    espaco_minimo: Annotated[float, Field(ge=60, le=3000)] | None = Field(None, alias="espMin")
     ripado: bool = False
     ripa_largura: Annotated[float, Field(gt=0, le=300)] = Field(40, alias="ripaL")
     ripa_vao: Annotated[float, Field(ge=0, le=300)] = Field(20, alias="ripaV")
@@ -69,6 +74,8 @@ class Painel(ElementoBase):
             raise ValueError("pedra só em tampo deitado e com a pedra escolhida")
         if (self.cooktop or self.cuba != "nenhum") and self.orient != "horizontal":
             raise ValueError("recorte de cooktop ou cuba só em tampo deitado")
+        if self.solta and (self.orient != "horizontal" or self.papel != "prateleira"):
+            raise ValueError("só prateleira deitada pode ser solta (conteúdo do módulo)")
         return self
 
 
@@ -120,7 +127,7 @@ class ConfigPorta(Contrato):
     """Como uma porta abre: lado, dobradiças de caneco, folha e pistão do basculante."""
 
     lado: Literal["esquerda", "direita", "cima"] | None = None
-    dobradicas: Annotated[int, Field(ge=0, le=8)] = Field(0, alias="dob")
+    dobradicas: Annotated[int, Field(ge=0, le=8)] | None = Field(None, alias="dob")
     tipo_dobradica: Literal["reta", "curva", "supercurva"] = Field("reta", alias="tipoDob")
     angulo: Literal[110, 165] = 110
     amortecedor: bool = Field(True, alias="amort")
@@ -201,6 +208,7 @@ class Gavetas(ElementoBase, GavetasBase):
 
     tipo: Literal["gavetas"]
     espessura: Espessura = Field(18, alias="e")
+    interna: bool = False
     frente_x0: Posicao = Field(alias="fx0")
     frente_x1: Posicao = Field(alias="fx1")
     frente_y0: Posicao = Field(alias="fy0")
@@ -299,6 +307,13 @@ class Aparelho(ElementoBase):
     rev: Literal["tijolo", "cimento"] = "tijolo"
 
 
+class Cabideiro(ElementoBase):
+    """Tubo oval cromado com um suporte em cada ponta, dentro de um módulo; y = base do suporte."""
+
+    tipo: Literal["cabideiro"]
+    altura: Medida = Field(42, alias="A")
+
+
 class Pes(ElementoBase):
     """Quatro pés palito nos cantos, por baixo de um balcão."""
 
@@ -307,7 +322,17 @@ class Pes(ElementoBase):
 
 
 Elemento = Annotated[
-    Painel | Caixa | Nicho | Metalon | Barra | Porta | Gaveteiro | Gavetas | Aparelho | Pes,
+    Painel
+    | Caixa
+    | Nicho
+    | Metalon
+    | Barra
+    | Porta
+    | Gaveteiro
+    | Gavetas
+    | Aparelho
+    | Pes
+    | Cabideiro,
     Field(discriminator="tipo"),
 ]
 
@@ -383,6 +408,14 @@ class TexturaDaPeca(Contrato):
 ChavePeca = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}/[a-z][a-z0-9-]{0,39}$")]
 
 
+class Grupo(Contrato):
+    """Grupo de elementos (ex.: os módulos de um guarda-roupa); travado move junto mas não edita."""
+
+    id: Identificador
+    nome: NomeCurto
+    travado: bool = False
+
+
 class Projeto(Contrato):
     """Projeto inteiro do montador, como fica guardado e versionado."""
 
@@ -390,6 +423,7 @@ class Projeto(Contrato):
     nome: Annotated[str, Field(min_length=1, max_length=120)]
     ambiente: Ambiente | None = Field(None, alias="amb")
     moveis: Annotated[list[Movel], Field(max_length=100)] = []
+    grupos: Annotated[list[Grupo], Field(max_length=200)] = []
     elementos: Annotated[list[Elemento], Field(max_length=2000)]
     ov: Annotated[dict[ChavePeca, TexturaDaPeca], Field(max_length=20_000)] = {}
     ocultas: Annotated[dict[ChavePeca, bool], Field(max_length=20_000)] = {}
@@ -403,4 +437,9 @@ class Projeto(Contrato):
         moveis = {m.id for m in self.moveis}
         if moveis and any(el.movel and el.movel not in moveis for el in self.elementos):
             raise ValueError("elemento aponta para um móvel que não existe")
+        grupos = {g.id for g in self.grupos}
+        if len(grupos) != len(self.grupos):
+            raise ValueError("há grupos com o mesmo id")
+        if any(el.grupo and el.grupo not in grupos for el in self.elementos):
+            raise ValueError("elemento aponta para um grupo que não existe")
         return self

@@ -149,3 +149,15 @@ def test_coluna_solta_dentro_do_comodo_e_recusada_fora():
     assert Planta(cantos=RET, colunas=[coluna]).colunas[0].formato == "ret"
     with pytest.raises(ValidationError):
         Planta(cantos=RET, colunas=[coluna | {"x": 5000}])
+
+
+def test_cor_das_paredes_geral_e_por_parede():
+    """Cor geral e de uma parede (índice em texto, do JSON) ficam; parede inexistente não."""
+    p = Planta.model_validate(
+        {"cantos": RET, "corParede": "#f2eee8", "coresParede": {"1": "#33475b"}}
+    )
+    assert (p.cor_parede, p.cores_parede) == ("#f2eee8", {1: "#33475b"})
+    with pytest.raises(ValidationError, match="não existe"):
+        Planta.model_validate({"cantos": RET, "coresParede": {"9": "#33475b"}})
+    with pytest.raises(ValidationError):
+        Planta.model_validate({"cantos": RET, "corParede": "red; background:url(x)"})

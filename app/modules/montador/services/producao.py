@@ -130,9 +130,9 @@ def etapas_producao(projeto: Projeto, calc: Calculo) -> list[EtapaProducao]:
 def _giro(el: Elemento):
     """Configuração das portas de giro do elemento (caixa ou porta avulsa)."""
     if isinstance(el, Caixa) and el.abertura == "giro":
-        return configs_portas(el.config_portas, el.portas)
+        return configs_portas(el.config_portas, el.portas, el)
     if isinstance(el, Porta):
-        return configs_portas(el.config_portas, 1)
+        return configs_portas(el.config_portas, 1, el)
     return []
 
 

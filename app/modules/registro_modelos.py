@@ -21,6 +21,7 @@ from app.modules.montador.models.orcamento import (
     MontadorAmbiente,
     MontadorEstilo,
     MontadorFotoObra,
+    MontadorModeloMovel,
     MontadorMovelSalvo,
     MontadorRetrato,
 )
@@ -67,6 +68,7 @@ __all__ = [
     "MontadorEstilo",
     "MontadorFotoObra",
     "MontadorModeloPuxador",
+    "MontadorModeloMovel",
     "MontadorMovelSalvo",
     "MontadorRetrato",
     "MontadorPedra",
