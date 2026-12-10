@@ -293,7 +293,7 @@ def _chamar[Saida: BaseModel](
     registro.tokens_entrada += getattr(uso, "input_tokens", 0) or 0
     registro.tokens_saida += getattr(uso, "output_tokens", 0) or 0
     log.info(
-        "Chamada da IA (%s, %s): %.1f s, %s tokens de saída, parada %s",
+        "Chamada da IA (%s, %s): %.1f s, saída de %s, parada %s",
         formato.__name__, registro.modelo, time.monotonic() - inicio,
         getattr(uso, "output_tokens", "?"), resposta.stop_reason,
     )  # fmt: skip
