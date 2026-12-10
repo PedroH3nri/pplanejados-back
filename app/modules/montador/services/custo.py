@@ -32,7 +32,7 @@ from app.modules.montador.dtos.projeto import (
     Projeto,
 )
 from app.modules.montador.services.aparelhos import arred
-from app.modules.montador.services.catalogo import TEXTURAS_PADRAO
+from app.modules.montador.services.catalogo import TEXTURAS_PADRAO, modelo_moldura, tem_miolo
 from app.modules.montador.services.corte import nome_elemento, numero_js
 from app.modules.montador.services.geometria import (
     TRILHOS_GAVETA,
@@ -415,7 +415,7 @@ def _puxador_e_frentes(
     if el.frente != "shaker":
         return
     nome_el = nome_elemento(projeto, el)
-    if el.miolo != "chapa":
+    if tem_miolo(el):
         miolos = [p for p in pecas_do_elemento(el, puxadores) if p.miolo]
         area = 0.0
         for p in miolos:
@@ -436,10 +436,16 @@ def _puxador_e_frentes(
     n_shk = el.gavetas if gaveta else chapa
     rodape = el.rodape if isinstance(el, Caixa) else 0
     area = el.largura * (el.altura - rodape) / 1e6 * (n_shk / qtd)
-    larg = el.moldura_largura
-    ln.add("Usinagem", f"Moldura shaker {larg} mm fresada ({nome_el})", n_shk, "frente", 38)
-    nome = "Pintura PU das frentes com moldura (2 faces e bordas)"
-    ln.add("Adicionais", nome, _r(area * 2.2, 2), "m²", 160)
+    md = modelo_moldura(el)
+    if el.moldura_modelo is None:
+        nome = f"Moldura shaker {el.moldura_largura} mm fresada ({nome_el})"
+        ln.add("Usinagem", nome, n_shk, "frente", 38)
+    else:
+        nome = f"Moldura {md.nome} fresada ({nome_el})"
+        ln.add("Usinagem", nome, n_shk, "frente", md.usinagem)
+    if md.pintar:
+        nome = "Pintura PU das frentes com moldura (2 faces e bordas)"
+        ln.add("Adicionais", nome, _r(area * 2.2, 2), "m²", 160)
 
 
 def _furo(el: Caixa | Porta | Gaveteiro | Gavetas) -> tuple[float, float]:

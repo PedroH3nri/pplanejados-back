@@ -26,7 +26,12 @@ from app.modules.montador.dtos.projeto import (
     Porta,
 )
 from app.modules.montador.services.aparelhos import caixas_aparelho, caixas_pes
-from app.modules.montador.services.catalogo import PUXADOR_PADRAO, puxadores_por_id
+from app.modules.montador.services.catalogo import (
+    PUXADOR_PADRAO,
+    modelo_moldura,
+    puxadores_por_id,
+    tem_miolo,
+)
 from app.modules.montador.services.solidos import (
     altura_puxador,
     envolvente,
@@ -446,7 +451,7 @@ def _portas_giro(
         elif r > 0 and (cantos is None or cantos):
             contorno = ret_arred(x, x + wd, py0, py1, max(1, r - 2), 8, cantos)
             pc.solido("porta", extrudar_z(contorno, prof, prof + e), folha=c.folha, **meta)
-        elif ac.frente == "shaker" and c.folha == "chapa" and ac.miolo != "chapa":
+        elif c.folha == "chapa" and tem_miolo(ac):
             ret = (x, x + wd, py0, py1)
             _quadro_miolo(pc, ac, ret, prof, e, "porta", "quadro-porta", **meta)
         else:
@@ -479,7 +484,7 @@ def _quadro_miolo(
 ) -> None:
     """Moldura de 4 réguas com miolo (palhinha, vidro, perfurada) num rebaixo por trás."""
     x0, x1, y0, y1 = ret
-    w = min(ac.moldura_largura, (x1 - x0) / 2 - 20, (y1 - y0) / 2 - 20)
+    w = min(modelo_moldura(ac).larg or 65, (x1 - x0) / 2 - 20, (y1 - y0) / 2 - 20)
     th = {"palhinha": 2, "vidro": 4, "perfurado": 6}.get(ac.miolo, 3)
     zm = max(2, e - 10 - th)
     miolo = (x0 + w - 8, x1 - w + 8, y0 + w - 8, y1 - w + 8, z + zm, z + zm + th)
@@ -610,7 +615,7 @@ def _gavetas(
     for k in range(g):
         y0, sai = r + 2 + k * (hf + 3), {"gaveta": k + 1}
         ret = (2, largura - 2, y0, y0 + hf)
-        if el.frente == "shaker" and el.miolo != "chapa":
+        if tem_miolo(el):
             _quadro_miolo(pc, el, ret, prof, e, "frente", "quadro-frente", **sai)
         else:
             moldura = el.frente == "shaker"

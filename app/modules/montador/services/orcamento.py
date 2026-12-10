@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.montador.dtos.calculo import Calculo, PedidoCalculo
 from app.modules.montador.dtos.catalogo import ModeloPuxador, Textura
+from app.modules.montador.dtos.moldura import ModeloMoldura
 from app.modules.montador.dtos.orcamento import (
     Diferenca,
     GrupoMateriais,
@@ -22,7 +23,7 @@ from app.modules.montador.dtos.orcamento import (
 from app.modules.montador.dtos.projeto import Projeto
 from app.modules.montador.models.orcamento import MontadorRetrato
 from app.modules.montador.services.calculo import calcular
-from app.modules.montador.services.catalogo import TEXTURAS_PADRAO
+from app.modules.montador.services.catalogo import TEXTURAS_PADRAO, com_molduras
 from app.modules.montador.services.custo import GRUPOS
 from app.modules.montador.services.producao import fmt
 from app.shared.permissoes import pode
@@ -70,11 +71,13 @@ def salvar_no_orcamento(
     texturas: tuple[Textura, ...] = TEXTURAS_PADRAO,
     comodo_id: uuid.UUID | None = None,
     pedras: dict[str, tuple[str, float, float]] | None = None,
+    molduras: dict[str, ModeloMoldura] | None = None,
 ) -> Retrato:
     """Congela o móvel no orçamento como item novo ou como a versão seguinte do item."""
     if not pode(papel, "salvar_orcamento"):
         raise SemPermissaoError("só vendas e gerente salvam no orçamento")
-    calc = calcular(pedido, puxadores, texturas, pedras)
+    pedido = pedido.model_copy(update={"projeto": com_molduras(pedido.projeto, molduras)})
+    calc = calcular(pedido, puxadores, texturas, pedras, molduras)
     item = pedido.item or _proximo(sessao, MontadorRetrato.item, pedido.orcamento)
     versao = _proximo(sessao, MontadorRetrato.versao, pedido.orcamento, item)
     linha = MontadorRetrato(
@@ -118,6 +121,7 @@ def recalcular(
     texturas: tuple[Textura, ...] = TEXTURAS_PADRAO,
     pedras: dict[str, tuple[str, float, float]] | None = None,
     precos: dict | None = None,
+    molduras: dict[str, ModeloMoldura] | None = None,
 ) -> Diferenca:
     """Recalcula com os preços de hoje (catálogo e valores) e devolve a diferença; nada muda."""
     if not pode(papel, "salvar_orcamento"):
@@ -130,7 +134,7 @@ def recalcular(
     if precos:
         parametros = pedido.parametros.model_copy(update=precos)
         pedido = pedido.model_copy(update={"parametros": parametros})
-    agora = calcular(pedido, puxadores, texturas, pedras)
+    agora = calcular(pedido, puxadores, texturas, pedras, molduras)
     qtd = linha.quantidade
     congelado = float(linha.preco_unitario) * qtd
     atual = round(agora.preco.preco, 2) * qtd

@@ -5,6 +5,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from app.modules.montador.dtos.catalogo import ModeloPuxador, Textura
+from app.modules.montador.dtos.moldura import ModeloMoldura
 from app.modules.montador.dtos.projeto import Identificador
 
 Nome = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^<>\x00-\x1f]*$")]
@@ -28,6 +29,12 @@ class PuxadorCadastro(ModeloPuxador):
 
     ativo: bool = True
     tem_foto: bool = False
+
+
+class MolduraCadastro(ModeloMoldura):
+    """Modelo de moldura com a situação (fora de linha continua abrindo móveis antigos)."""
+
+    ativo: bool = True
 
 
 class Pedra(BaseModel):
