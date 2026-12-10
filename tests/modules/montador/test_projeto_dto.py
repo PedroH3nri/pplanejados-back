@@ -133,3 +133,54 @@ def test_gavetas_no_vao_exigem_frente_com_tamanho():
         Projeto.model_validate(
             projeto(elementos=[{**gav, "fx0": 10, "fx1": 10, "fy0": 0, "fy1": 400}])
         )
+
+
+def prateleira(**o):
+    """Prateleira deitada solta dentro de um módulo."""
+    base = {"id": "e2", "tipo": "painel", "orient": "horizontal", "papel": "prateleira"}
+    return base | {"L": 764, "A": 18, "P": 500, "e": 18, "y": 300, "solta": True} | o
+
+
+def test_prateleira_solta_guarda_o_espaco_minimo():
+    """Prateleira solta do mapa dos vãos guarda o espaço mínimo pedido."""
+    p = Projeto.model_validate(projeto(elementos=[CAIXA, prateleira(espMin=300)]))
+    assert (p.elementos[1].solta, p.elementos[1].espaco_minimo) == (True, 300)
+
+
+@pytest.mark.parametrize(
+    "mudanca", [{"orient": "lateral"}, {"papel": "base"}, {"espMin": 10}, {"espMin": 5000}]
+)
+def test_prateleira_solta_invalida_e_recusada(mudanca):
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(elementos=[CAIXA, prateleira(**mudanca)]))
+
+
+def test_cabideiro_e_gaveta_interna_entram_no_projeto():
+    """Cabideiro avulso e gavetas internas (atrás da porta) são aceitos."""
+    cab = {"id": "e2", "tipo": "cabideiro", "x": 18, "y": 1700, "L": 764, "P": 500}
+    gav = {"id": "e3", "tipo": "gavetas", "x": 18, "y": 118, "L": 764, "A": 549, "P": 500, "G": 3}
+    gav |= {"interna": True, "fx0": 22, "fx1": 742, "fy0": 0, "fy1": 549, "puxModelo": "toque"}
+    p = Projeto.model_validate(projeto(elementos=[CAIXA, cab, gav]))
+    assert p.elementos[1].altura == 42
+    assert p.elementos[2].interna is True
+
+
+def test_grupos_com_nome_e_cadeado():
+    """Elemento aponta para um grupo existente; grupo inexistente ou repetido é recusado."""
+    grupo = {"id": "g1", "nome": "Guarda-roupa", "travado": True}
+    p = Projeto.model_validate(projeto(grupos=[grupo], elementos=[CAIXA | {"grupo": "g1"}]))
+    assert p.grupos[0].travado
+    with pytest.raises(ValidationError, match="grupo que não existe"):
+        Projeto.model_validate(projeto(elementos=[CAIXA | {"grupo": "g9"}]))
+    with pytest.raises(ValidationError, match="mesmo id"):
+        Projeto.model_validate(projeto(grupos=[grupo, grupo]))
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(grupos=[grupo | {"nome": "<script>"}]))
+
+
+def test_porta_sem_dobradica_escolhida_fica_em_aberto():
+    """Sem dob no JSON a porta fica sem número (a geometria põe as recomendadas pela altura)."""
+    p = Projeto.model_validate(
+        projeto(elementos=[CAIXA | {"n": 1, "cfgPortas": [{"lado": "esquerda"}]}])
+    )
+    assert p.elementos[0].config_portas[0].dobradicas is None

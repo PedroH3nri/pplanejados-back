@@ -13,6 +13,7 @@ from app.modules.montador.dtos.projeto import (
     Acabamento,
     Aparelho,
     Barra,
+    Cabideiro,
     Caixa,
     CaixaBase,
     ConfigPorta,
@@ -109,6 +110,8 @@ def pecas_do_elemento(
         return _pecas_caixa(el, modelo_puxador(el, puxadores))
     if isinstance(el, Barra):
         return _pecas_barra(el)
+    if isinstance(el, Cabideiro):
+        return _pecas_cabideiro(el)
     if isinstance(el, Metalon):
         return _pecas_metalon(el)
     if isinstance(el, Porta):
@@ -138,6 +141,16 @@ def _pecas_barra(el: Barra) -> list[Peca]:
     pc = _Pecas()
     x, y, z = dims_barra(el)
     pc.add("barra-met", 0, x, 0, y, 0, z)
+    return pc.lista
+
+
+def _pecas_cabideiro(el: Cabideiro) -> list[Peca]:
+    """Cabideiro solto num módulo: tubo oval 30 × 15 mm e um suporte em cada ponta."""
+    pc = _Pecas()
+    zc = min(el.profundidade / 2, 300)
+    pc.add("tubo-cabide", 3, el.largura - 3, 6, 36, zc - 7.5, zc + 7.5)
+    for x in (0, el.largura - 3):
+        pc.add("suporte-cabide", x, x + 3, 0, 42, zc - 20, zc + 20)
     return pc.lista
 
 
@@ -336,7 +349,7 @@ def _pecas_caixa(el: Caixa | Nicho, pux: ModeloPuxador) -> list[Peca]:
         _portas_correr(pc, el, pux)
     elif isinstance(el, Caixa) and el.portas > 0:
         porta = _Porta(el.largura, el.altura, el.profundidade, el.espessura, el.rodape, el.y)
-        _portas_giro(pc, porta, configs_portas(el.config_portas, el.portas), el, pux, _raio(el))
+        _portas_giro(pc, porta, configs_portas(el.config_portas, el.portas, el), el, pux, _raio(el))
     _led(pc, el, el.divisorias)
     return pc.lista
 
@@ -414,14 +427,34 @@ def _led(pc: _Pecas, el: CaixaBase, d: int) -> None:
                 pc.add("led", x, x + 7, y0, y1, prof - 45, prof - 28)
 
 
-def configs_portas(cfgs: list[ConfigPorta], n: int) -> list[ConfigPorta]:
-    """Configuração de cada porta; o lado padrão abre para fora a partir do meio."""
+def configs_portas(
+    cfgs: list[ConfigPorta], n: int, el: Caixa | Porta | None = None
+) -> list[ConfigPorta]:
+    """Configuração de cada porta: lado padrão para fora do meio, dobradiças pela altura."""
     saida = []
     for i in range(n):
         c = cfgs[i] if i < len(cfgs) else ConfigPorta()
         lado = c.lado or ("esquerda" if i < n / 2 else "direita")
-        saida.append(c.model_copy(update={"lado": lado}))
+        dob = c.dobradicas if c.dobradicas is not None else _dobradicas_padrao(el, lado)
+        saida.append(c.model_copy(update={"lado": lado, "dobradicas": dob}))
     return saida
+
+
+def _dobradicas_padrao(el: Caixa | Porta | None, lado: str) -> int:
+    """Dobradiças de quem não escolheu: as recomendadas pela altura da porta (2 no basculante)."""
+    if el is None or lado == "cima":
+        return 2
+    altura = el.altura if isinstance(el, Porta) else el.altura - el.rodape
+    return dobradicas_recomendadas(altura)
+
+
+def dobradicas_recomendadas(altura_porta: float) -> int:
+    """Dobradiças recomendadas pela altura da porta: 2, 3, 4 ou 5."""
+    if altura_porta <= 900:
+        return 2
+    if altura_porta <= 1600:
+        return 3
+    return 4 if altura_porta <= 2200 else 5
 
 
 @dataclass(frozen=True)
@@ -584,7 +617,7 @@ def _pecas_porta(el: Porta, pux: ModeloPuxador) -> list[Peca]:
     """Porta avulsa: a mesma porta sobreposta de uma caixa, sem a caixa."""
     pc = _Pecas()
     corpo = _Porta(el.largura + 4, el.altura + 4, 0, el.espessura, 0, el.y)
-    _portas_giro(pc, corpo, configs_portas(el.config_portas, 1), el, pux, 0)
+    _portas_giro(pc, corpo, configs_portas(el.config_portas, 1, el), el, pux, 0)
     return [_deslocar(p, -2, -2, 0) for p in pc.lista]
 
 

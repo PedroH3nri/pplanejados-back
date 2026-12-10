@@ -23,7 +23,7 @@ from app.modules.montador.dtos.geracao_ia import (
     ResumoPlanta,
 )
 from app.modules.montador.dtos.projeto import Elemento
-from app.modules.montador.services.cozinha import dob_recomendadas
+from app.modules.montador.services.geometria import dobradicas_recomendadas as dob_recomendadas
 
 FOLGA = 2
 ALTURA_BAIXA = 1100

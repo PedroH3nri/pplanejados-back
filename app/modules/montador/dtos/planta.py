@@ -131,6 +131,9 @@ def _no_poligono(cantos: list[list[float]], x: float, z: float) -> bool:
     return dentro
 
 
+CorParede = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
+
+
 class Planta(Contrato):
     """Planta do cômodo: polígono do piso, pé-direito por canto e o que está nas paredes."""
 
@@ -146,6 +149,10 @@ class Planta(Contrato):
     moveis: Annotated[list[MovelNaPlanta], Field(max_length=60)] = []
     internas: Annotated[list[ParedeInterna], Field(max_length=MAXIMO_CANTOS)] = []
     colunas: Annotated[list[Coluna], Field(max_length=20)] = []
+    cor_parede: CorParede | None = Field(None, alias="corParede")
+    cores_parede: Annotated[dict[IndiceParede, CorParede], Field(max_length=MAXIMO_CANTOS)] = Field(
+        {}, alias="coresParede"
+    )
 
     @model_validator(mode="after")
     def checar_planta(self) -> Self:
@@ -174,6 +181,8 @@ class Planta(Contrato):
                 a, b = self.cantos[i], self.cantos[(i + 1) % n]
                 if _cruza(a, b, self.cantos[j], self.cantos[(j + 1) % n]):
                     raise ValueError("há paredes se cruzando")
+        if any(k >= n for k in self.cores_parede):
+            raise ValueError("cor numa parede que não existe")
         if any(k >= n for k in self.alturas):
             raise ValueError("altura num canto que não existe")
         ids = [o.id for grupo in (*self._grupos(), self.internas, self.colunas) for o in grupo]
