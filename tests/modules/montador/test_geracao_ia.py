@@ -368,3 +368,36 @@ def test_pedido_guarda_respostas_e_estado_de_cada_movel(client, auth, ia, sessao
         assert registro.plano["moveis"][0]["estado"] in {"corrigindo", "com_descartes"}
     assert registro.plano["moveis"][0] == {"estado": "com_descartes", "composicoes": 3}
     assert registro.plano["moveis"][1]["estado"] == "pendente"
+
+
+def test_esquema_da_ia_cabe_nos_limites_da_saida_estruturada():
+    """A API recusa (400, esquema complexo) mais de 24 opcionais ou 16 uniões por pedido."""
+    from anthropic.lib._parse._transform import transform_schema
+
+    from app.modules.montador.dtos.geracao_ia import ComposicaoIa
+
+    def contar(no):
+        opcionais = unioes = 0
+        if isinstance(no, dict):
+            if "properties" in no:
+                obrigatorios = set(no.get("required", []))
+                for nome, campo in no["properties"].items():
+                    opcionais += nome not in obrigatorios
+                    itens = campo.get("items", {})
+                    unioes += (
+                        "anyOf" in campo or isinstance(campo.get("type"), list) or "anyOf" in itens
+                    )
+            for valor in no.values():
+                o, u = contar(valor)
+                opcionais, unioes = opcionais + o, unioes + u
+        elif isinstance(no, list):
+            for valor in no:
+                o, u = contar(valor)
+                opcionais, unioes = opcionais + o, unioes + u
+        return opcionais, unioes
+
+    for modelo in (ArranjoIa, ComposicaoIa):
+        esquema = transform_schema(modelo)
+        opcionais, unioes = contar(esquema)
+        assert opcionais <= 24 and unioes <= 16, modelo.__name__
+        assert "discriminator" not in str(esquema)
