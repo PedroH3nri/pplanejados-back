@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import time
 from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -16,7 +17,7 @@ from app.core.config import settings
 from app.modules.empresa.services import ia_service as ia_config
 from app.modules.montador.dtos.geracao_ia import (
     ArranjoIa,
-    ComposicaoIa,
+    ComposicaoCompactaIa,
     Contexto,
     PedidoArranjo,
     PedidoComposicao,
@@ -25,6 +26,7 @@ from app.modules.montador.dtos.geracao_ia import (
 )
 from app.modules.montador.models.geracao_ia import MontadorGeracaoIa
 from app.modules.montador.services import ambientes
+from app.modules.montador.services.compacto_ia import compactar, expandir
 from app.modules.montador.services.conferencia_ia import conferir_arranjo, conferir_movel
 from app.modules.orcamentos.models import Comodo
 from app.modules.orcamentos.services import orcamento_service
@@ -70,8 +72,8 @@ Regras do arranjo:
   (um aéreo pode ficar acima de um balcão, com altura_do_chao maior).
 - Móvel alto vai até perto do teto: no máximo 150 mm de folga (que vira testeira).
 - Pontos de água e esgoto chamam pia, gabinete e lavanderia; tomadas, a parede da TV.
-- Profundidades de referência: armário 550 a 600, balcão 600, aéreo 350, painel 18 a 60,
-  cama com cabeceira 2.000 a 2.100.
+- Profundidades de referência: armário 550 a 600, balcão 600, aéreo 350, painel 18 a 60
+  (painel de TV com a TV na frente: 150; com rack: a do rack), cama com cabeceira 2.000 a 2.100.
 - "porque" diz em uma frase curta por que o móvel ficou ali."""
 )
 
@@ -82,29 +84,46 @@ INSTRUCOES_MOVEL = (
 Agora MONTE UM MÓVEL, elemento por elemento, como o marceneiro monta no sistema. Você recebe o
 volume do móvel (largura, altura, profundidade) e a intenção. Cada elemento é uma caixa
 envolvente dentro desse volume: x da esquerda do móvel, y de baixo do móvel, z a partir da parede
-(0 = encostado);
-L largura, A altura, P profundidade.
+(0 = encostado); L largura, A altura, P profundidade. O y conta da base do móvel, não do chão:
+num móvel com altura_do_chao_mm de 1.500, o primeiro elemento começa em y = 0, e nada passa de
+y + A = altura_mm.
 
-Elementos:
-- caixa: corpo em chapa de 18 mm com divisórias, prateleiras, rodapé e portas (giro, ou correr com
-  2 a 4 folhas). abre_para_cima para basculante. folha vidro ou espelho na porta; frente shaker com
-  miolo palhinha, vidro ou perfurado. led nas prateleiras.
-- nicho: caixa aberta, sem portas; fundo_escuro e led opcionais.
-- gaveteiro: caixa com 1 a 8 gavetas e trilho (telescopico ou oculto).
-- gavetas: gavetas dentro do vão de um nicho já montado antes na lista. O bloco é o vão por
-  dentro das chapas (desconte 18 mm de cada lado, de cima e de baixo do nicho).
-- porta: porta avulsa de 18 mm na frente do vão de um nicho já montado antes na lista (z = z do
-  nicho + P do nicho; x, y, L, A dentro do nicho). lado: esquerda, direita ou cima.
-- painel: chapa. lateral tem a espessura em L, horizontal (tampo, prateleira solta) em A, vertical
-  (cabeceira, painel de TV, testeira, fundo) em P. ripado só em vertical com P de 23 mm ou mais.
-  pedra para tampo deitado de pedra (cuba e cooktop só nele). cor: frente, interno ou contraste
-  (testeira e detalhes).
-- metalon: estrutura de tubo com prateleiras de madeira ou vidro, de piso ou suspensa no teto.
-- barra: tubo de metalon solto (20, 25, 30 ou 40 mm), com comprimento na orientação horizontal,
-  vertical ou profundidade; para cabideiro, mão-francesa ou estrutura aparente.
-- pes: quatro pés palito embaixo de um módulo (150 mm de altura).
-- aparelho: eletrodoméstico ou objeto (geladeira, forno, micro, fogao, coifa, lavalouca, cama, tv,
-  sofa...), só volume de referência; deixe o vão com 25 mm de folga dos lados e 30 a 50 mm em cima.
+Cada elemento tem tipo, x, y, z, L, A, P e "opcoes": só o que foge do padrão, no formato
+"chave=valor; chave=valor" (vazio quando tudo é padrão; sim/nao para ligar e desligar). Use só as
+chaves do tipo, com os valores listados; chave de outro tipo descarta o elemento.
+
+Tipos e opções (padrão entre parênteses):
+- caixa: corpo em chapa de 18 mm. divisorias (0), prateleiras (0), rodape em mm (0), portas (0, até
+  8), abertura giro|correr (giro; correr com 2 a 4 folhas), abre_para_cima (nao; basculante),
+  folha chapa|vidro|espelho, frente lisa|shaker, miolo chapa|palhinha|vidro|perfurado (só shaker),
+  led (nao; nas prateleiras), personalidade (nao).
+- nicho: caixa aberta, sem portas. divisorias, prateleiras, fundo_escuro, led, personalidade.
+- gaveteiro: caixa com gavetas. gavetas 1 a 8 (OBRIGATÓRIA), rodape, frente lisa|shaker,
+  trilho telescopico|oculto.
+- gavetas: gavetas dentro do vão de um nicho já montado antes na lista; a caixa é o vão por dentro
+  das chapas (desconte 18 mm de cada lado, de cima e de baixo do nicho). gavetas (OBRIGATÓRIA),
+  frente, trilho.
+- porta: porta avulsa na frente do vão de um nicho já montado antes (z = z do nicho + P do nicho;
+  x, y, L, A dentro do nicho; P = 18). O nicho com porta na frente fica 18 mm mais raso que o
+  móvel, para a porta caber. lado esquerda|direita|cima (direita), folha, frente, miolo,
+  personalidade.
+- painel: chapa. orient lateral|horizontal|vertical (OBRIGATÓRIA): lateral tem a espessura em L,
+  horizontal (tampo, prateleira solta) em A, vertical (cabeceira, painel de TV, testeira, fundo)
+  em P. cor frente|interno|contraste (interno), ripado (só vertical com P de 23 mm ou mais),
+  pedra (tampo deitado de pedra), cuba nenhum|simples|dupla e cooktop 0|4|5 (só no de pedra),
+  personalidade.
+- metalon: estrutura de tubo com prateleiras. prateleiras 1 a 10 (3), prateleira_de_vidro,
+  suspenso, portas 0 a 4.
+- barra: tubo de metalon solto; a caixa é o tubo (o maior lado é o comprimento, os outros dois a
+  seção). tubo 20|25|30|40 (30). Para cabideiro, mão-francesa ou estrutura aparente.
+- pes: quatro pés palito embaixo de um módulo (A = 150). Sem opções.
+- aparelho: eletrodoméstico ou objeto, só volume de referência. ap (OBRIGATÓRIA): geladeira,
+  fogao, forno, micro, coifa, lavalouca, coifailha, banqueta, pendente, vinhos, barra, tv, sofa,
+  parede, tapete, cama, cuba, cubadupla. Forno, micro, adega e geladeira embutidos ficam dentro do
+  vão de um nicho montado antes, com 25 mm de folga dos lados e 30 a 50 mm em cima.
+
+Exemplo: {"tipo": "caixa", "x": 0, "y": 100, "z": 0, "L": 800, "A": 2100, "P": 580,
+"opcoes": "portas=2; prateleiras=3; rodape=100"}
 
 Regras de marcenaria:
 - Elementos não se sobrepõem (exceto cuba, tapete e pendente). Nada passa do volume do móvel.
@@ -114,6 +133,11 @@ Regras de marcenaria:
 - Materiais, cores e puxador vêm do estilo: não escolha textura.
 - personalidade: marque em poucos elementos (caixa, porta, nicho ou painel) onde entra o ponto de
   personalidade do estilo (vidro nas portas, palhinha, nicho com LED, ripado). O sistema aplica.
+- Guarda-roupa e armário fechado têm portas em todos os módulos (portas=2, ou abertura=correr no
+  de correr). Por dentro: cabideiro (barra dentro da caixa, com pelo menos 1.000 mm livres
+  embaixo), prateleiras, gaveteiro de até 900 mm de altura e maleiro em cima; nunca gaveteiro do
+  chão ao teto.
+- Cuba e cooktop vão como opção do tampo de pedra (cuba=simples); não use aparelho cuba nele.
 - Até 40 elementos. "observacao" diz em uma frase o que foi pensado."""
 )
 
@@ -235,7 +259,9 @@ def compor_movel(
     movel = arranjo.moveis[indice]
     texto = mensagem_movel(pedido, arranjo, indice, *_contextos(sessao, usuario, pedido))
     try:
-        composicao = _chamar(cliente, INSTRUCOES_MOVEL, texto, ComposicaoIa, registro, TOKENS_MOVEL)
+        compacta = _chamar(
+            cliente, INSTRUCOES_MOVEL, texto, ComposicaoCompactaIa, registro, TOKENS_MOVEL
+        )
     except (APIError, ValidationError, ValueError) as erro:
         _guardar_estado(sessao, registro, estados, indice, "falhou")
         motivo = motivo_da_falha(erro)
@@ -244,7 +270,9 @@ def compor_movel(
         )
         raise IaIndisponivel(f"A IA não respondeu a montagem de {movel.nome}: {motivo}") from erro
     estilo = ambientes.estilo_cadastrado(sessao, pedido.estilo.id) or pedido.estilo
+    composicao, descartados = expandir(compacta)
     elementos, problemas = conferir_movel(movel, composicao, estilo)
+    problemas = descartados + problemas
     ultima = estados[indice]["composicoes"] >= COMPOSICOES_POR_MOVEL
     estado = "conferido" if not problemas else ("com_descartes" if ultima else "corrigindo")
     _guardar_estado(sessao, registro, estados, indice, estado)
@@ -279,6 +307,7 @@ def _chamar[Saida: BaseModel](
 ) -> Saida:  # fmt: skip
     """Chamada com saída estruturada; soma os tokens no registro e devolve a saída validada."""
     extra = {} if MODELO_SEM_ESFORCO.match(registro.modelo) else {"effort": "medium"}
+    inicio = time.monotonic()
     resposta = cliente.messages.parse(
         model=registro.modelo,
         max_tokens=tokens,
@@ -290,6 +319,11 @@ def _chamar[Saida: BaseModel](
     uso = getattr(resposta, "usage", None)
     registro.tokens_entrada += getattr(uso, "input_tokens", 0) or 0
     registro.tokens_saida += getattr(uso, "output_tokens", 0) or 0
+    log.info(
+        "Chamada da IA (%s, %s): %.1f s, saída de %s, parada %s",
+        formato.__name__, registro.modelo, time.monotonic() - inicio,
+        getattr(uso, "output_tokens", "?"), resposta.stop_reason,
+    )  # fmt: skip
     if registro.resultado != "ok":
         registro.resultado = "invalido"
     if resposta.stop_reason == "max_tokens":
@@ -388,7 +422,7 @@ def mensagem_movel(
     partes.append(f"Outros móveis do cômodo: {', '.join(outros) or 'nenhum'}")
     partes.append(f"Móvel a montar: {movel.model_dump_json()}")
     if pedido.anterior is not None:
-        partes.append(f"Montagem anterior: {pedido.anterior.model_dump_json()}")
+        partes.append(f"Montagem anterior: {compactar(pedido.anterior).model_dump_json()}")
     if pedido.avisos:
         lista = "\n- ".join(pedido.avisos)
         partes.append(f"A conferência do sistema achou problemas; corrija:\n- {lista}")

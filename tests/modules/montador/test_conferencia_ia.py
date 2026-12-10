@@ -75,3 +75,20 @@ def test_ponto_de_personalidade_do_estilo_no_elemento_marcado():
     assert ripado["ripado"] is True and ripado["ripaP"] == 22
     (sem,), _ = _conferir(caixa | {"personalidade": False})
     assert {p["folha"] for p in sem["cfgPortas"]} == {"chapa"}
+
+
+def test_forno_embutido_no_vao_do_nicho_e_aceito_mas_fora_dele_nao():
+    forno = {"tipo": "aparelho", "ap": "forno", "x": 25, "y": 200, "z": 0, "L": 550, "A": 450,
+             "P": 380}  # fmt: skip
+    vazando = forno | {"x": 300}
+    elementos, problemas = _conferir(NICHO, forno, vazando)
+    assert [el["tipo"] for el in elementos] == ["nicho", "aparelho"]
+    assert len(problemas) == 1 and "elemento 1 (nicho)" in problemas[0]
+
+
+def test_cabideiro_dentro_da_caixa_e_aceito():
+    caixa = {"tipo": "caixa", "x": 600, "y": 0, "z": 0, "L": 600, "A": 1900, "P": 450,
+             "portas": 2}  # fmt: skip
+    barra = {"tipo": "barra", "x": 618, "y": 1700, "z": 200, "comprimento": 564}
+    elementos, problemas = _conferir(caixa, barra)
+    assert problemas == [] and [el["tipo"] for el in elementos] == ["caixa", "barra"]
