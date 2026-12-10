@@ -115,3 +115,13 @@ def test_acabamentos_levam_metalon_do_estilo_e_nivel():
     assert "portas de vidro" in texto and "também leva metalon" in texto
     assert "alto padrão" in texto
     assert "nada de vidro" in acabamentos(vidro_e_metalon, "economico")
+
+
+def test_gaveta_acima_do_alcance_e_descartada():
+    baixo = {"tipo": "gaveteiro", "x": 0, "y": 0, "z": 0, "L": 600, "A": 800, "P": 400,
+             "gavetas": 4}  # fmt: skip
+    alto = {"tipo": "gaveteiro", "x": 600, "y": 1400, "z": 0, "L": 600, "A": 400, "P": 400,
+            "gavetas": 2}  # fmt: skip
+    elementos, problemas = _conferir(baixo, alto)
+    assert len(elementos) == 1
+    assert "estatura média" in problemas[0] and "1800 mm do chão" in problemas[0]
