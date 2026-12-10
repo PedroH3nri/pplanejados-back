@@ -117,6 +117,24 @@ def test_ferragens_de_portas_e_gavetas():
     assert linha(c, "Par de trilhos ocultos").total == 4 * 95
 
 
+def test_porta_sem_dobradica_escolhida_leva_as_da_altura():
+    """Caixa de 2.000 mm com rodapé de 100: cada porta de 1.900 leva 4 dobradiças."""
+    c = calc(projeto(caixa(A=2000, R=100, n=2)))
+    f = {i.nome: i.qtd for i in c.ferragens}
+    assert f["Dobradiça de caneco 35 mm"] == 8
+
+
+def test_cabideiro_avulso_entra_no_corte_das_ferragens_e_no_custo():
+    """Tubo oval cortado na medida, 2 suportes e a barra de 3 m no custo."""
+    cab = {"id": "e2", "tipo": "cabideiro", "x": 18, "y": 500, "L": 600, "P": 480}
+    c = calc(projeto(caixa(), cab))
+    f = {i.nome: i.qtd for i in c.ferragens}
+    assert f["Tubo oval cromado 30 × 15 mm, corte de 594 mm"] == 1
+    assert f["Suporte de tubo oval (flange)"] == 2
+    assert linha(c, "Tubo oval cromado 30 × 15 mm (barra de 3 m)").qtd == 1
+    assert linha(c, "Suporte de tubo oval (par)").qtd == 1
+
+
 def test_pedra_com_saia_e_rodabanca():
     """Área da pedra soma rodabanca e saia de 40 mm; espessura 30 custa 30% a mais."""
     tampo = {"id": "e1", "tipo": "painel", "L": 1000, "A": 600, "P": 600, "e": 30,

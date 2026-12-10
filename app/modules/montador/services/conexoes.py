@@ -47,6 +47,7 @@ NOME_TIPO = {
     "pes": "Pés palito",
     "barra": "Barra de metalon",
     "painel": "Chapa",
+    "cabideiro": "Cabideiro",
 }
 
 

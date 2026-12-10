@@ -18,6 +18,7 @@ from app.modules.montador.dtos.calculo import (
 from app.modules.montador.dtos.catalogo import ModeloPuxador, Textura
 from app.modules.montador.dtos.projeto import (
     Barra,
+    Cabideiro,
     Caixa,
     CaixaBase,
     ConfigPorta,
@@ -144,9 +145,9 @@ def _qtd_frentes(el: Elemento) -> int:
 def _portas_giro(el: Elemento) -> list[ConfigPorta]:
     """Configuração de cada porta de giro do elemento (vazio para correr e outros tipos)."""
     if isinstance(el, Caixa) and el.abertura == "giro":
-        return configs_portas(el.config_portas, el.portas)
+        return configs_portas(el.config_portas, el.portas, el)
     if isinstance(el, Porta):
-        return configs_portas(el.config_portas, 1)
+        return configs_portas(el.config_portas, 1, el)
     return []
 
 
@@ -194,6 +195,8 @@ def ferragens(
             _grampos(fz, el)
             if el.interno:
                 _ferragens_interno(fz, el)
+        if isinstance(el, Cabideiro):
+            _ferragens_interno(fz, el)
         qtd = _qtd_frentes(el)
         m = modelo_puxador(el, puxadores) if qtd else None
         if m and m.forma == "sobreposto" and m.unidade != "m":
@@ -216,12 +219,17 @@ def _ferragens_gavetas(fz: _Ferragens, el: Gaveteiro | Gavetas) -> None:
         _grampos(fz, el)
 
 
+def _espessura(el: Caixa | Nicho | Cabideiro) -> float:
+    """Espessura da chapa do elemento (o cabideiro avulso não tem chapa: usa 18)."""
+    return 18 if isinstance(el, Cabideiro) else el.espessura
+
+
 def _prateleiras_internas(el: Caixa | Nicho) -> int:
     """Prateleiras soltas do interno (a de cima do gaveteiro interno também vai em pino)."""
     return sum(1 for p in pecas_do_elemento(el) if p.g == "prateleira")
 
 
-def _ferragens_interno(fz: _Ferragens, el: Caixa | Nicho) -> None:
+def _ferragens_interno(fz: _Ferragens, el: Caixa | Nicho | Cabideiro) -> None:
     """Tubos cortados na medida, suportes, corrediças e parafusos das gavetas internas."""
     pecas = pecas_do_elemento(el)
     tubos = [p for p in pecas if p.g == "tubo-cabide"]
@@ -231,7 +239,7 @@ def _ferragens_interno(fz: _Ferragens, el: Caixa | Nicho) -> None:
     fz.add("Suporte de tubo oval (flange)", 2 * len(tubos), "un", "um em cada ponta")
     g, tl = (
         sum(1 for p in pecas if p.g == "gav-frente"),
-        trilho_interno(el.profundidade, el.espessura),
+        trilho_interno(el.profundidade, _espessura(el)),
     )
     if tl:
         fz.add(f"Corrediça telescópica {tl} mm (par)", g, "par", "um par por gaveta")
@@ -406,7 +414,7 @@ def _por_elemento(
         tipo = "ocultos com amortecedor" if oculto else "telescópicos"
         nome = f"Par de trilhos {tipo} {_trilho(el)} mm"
         ln.add("Ferragens", nome, el.gavetas, "par", 95 if oculto else 38)
-    if isinstance(el, Caixa | Nicho) and el.interno:
+    if (isinstance(el, Caixa | Nicho) and el.interno) or isinstance(el, Cabideiro):
         _custo_interno(ln, cont, el)
     qtd = _qtd_frentes(el)
     if qtd:
@@ -421,7 +429,7 @@ def _por_elemento(
         ln.add("Ferragens", nome, 4, "un", 24)
 
 
-def _custo_interno(ln: _Linhas, cont: _Contagem, el: Caixa | Nicho) -> None:
+def _custo_interno(ln: _Linhas, cont: _Contagem, el: Caixa | Nicho | Cabideiro) -> None:
     """Tubo oval por barra de 3 m (5% de perda), suportes e trilhos das gavetas internas."""
     pecas = pecas_do_elemento(el)
     tubo = sum(p.x1 - p.x0 for p in pecas if p.g == "tubo-cabide")
@@ -431,7 +439,7 @@ def _custo_interno(ln: _Linhas, cont: _Contagem, el: Caixa | Nicho) -> None:
     ln.add("Ferragens", "Suporte de tubo oval (par)", pares, "par", 3.5)
     g = sum(1 for p in pecas if p.g == "gav-frente")
     cont.gavetas += g
-    nome = f"Par de trilhos telescópicos {trilho_interno(el.profundidade, el.espessura)} mm"
+    nome = f"Par de trilhos telescópicos {trilho_interno(el.profundidade, _espessura(el))} mm"
     ln.add("Ferragens", nome, g, "par", 38)
 
 

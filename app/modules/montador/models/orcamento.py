@@ -69,6 +69,22 @@ class MontadorMovelSalvo(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class MontadorModeloMovel(Base):
+    """Modelo de móvel da empresa: guarda as regras (elementos relativos ao canto), não a medida."""
+
+    __tablename__ = "montador_modelo_movel"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    nome: Mapped[str] = mapped_column(String(80))
+    largura: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    altura: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    profundidade: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    dados: Mapped[dict] = mapped_column(JSON)
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    autor: Mapped[str] = mapped_column(String(80))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class MontadorEstilo(Base):
     """Estilo do cadastro do montador; os padrões ficam no código e uma linha aqui os substitui."""
 

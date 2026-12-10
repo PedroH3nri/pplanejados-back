@@ -11,6 +11,7 @@ from pydantic import TypeAdapter
 from app.modules.montador.dtos.cozinha import Andar, LinhaCozinha, ModuloLinha
 from app.modules.montador.dtos.projeto import Ambiente, Elemento, Projeto
 from app.modules.montador.services.aparelhos import MEDIDAS_PADRAO, arred
+from app.modules.montador.services.geometria import dobradicas_recomendadas as dob_recomendadas
 from app.modules.montador.services.geometria import pecas_do_elemento
 
 ANDARES_PADRAO = (
@@ -56,15 +57,6 @@ SEM_TEXTURA = {
 }
 BALCOES = {"portas", "pia", "gav"}
 _elemento = TypeAdapter(Elemento)
-
-
-def dob_recomendadas(altura_porta: float) -> int:
-    """Dobradiças recomendadas pela altura da porta: 2, 3, 4 ou 5."""
-    if altura_porta <= 900:
-        return 2
-    if altura_porta <= 1600:
-        return 3
-    return 4 if altura_porta <= 2200 else 5
 
 
 def _portas(n: int, lado: str | None, altura: float) -> list[dict[str, Any]]:
