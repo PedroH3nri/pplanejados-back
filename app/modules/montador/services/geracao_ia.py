@@ -104,7 +104,8 @@ Regras do arranjo:
   e estante ficam 700 mm livres para abrir portas e gavetas, contando os móveis das outras
   paredes (a cama, que avança uns 2.100 mm da parede, é a que mais bloqueia).
 - Com cama e TV no cômodo, a TV fica na parede de frente para os pés da cama (a parede oposta à
-  da cabeceira); se não der, a cama vira para a parede da TV.
+  da cabeceira) e no eixo da cama: o centro do painel da TV na mesma linha do centro da cama (até
+  300 mm de diferença). Se não der, a cama vira para a parede da TV.
 - Canto em L: o móvel da parede vizinha começa depois da profundidade do que já ocupa o canto
   (balcão de 600 no fim da parede A: o da parede B começa em inicio_mm 600 ou mais). O mesmo vale
   para aéreos acima, com a profundidade do aéreo. A cama conta com uns 2.100 mm de profundidade
@@ -179,6 +180,8 @@ Regras de marcenaria:
   de correr). Por dentro: cabideiro (barra dentro da caixa, com pelo menos 1.000 mm livres
   embaixo), prateleiras, gaveteiro de até 900 mm de altura e maleiro em cima; nunca gaveteiro do
   chão ao teto.
+- Estatura média (1,70 m): gavetas só até 1.500 mm do chão (conte altura_do_chao_mm + y + A).
+  Acima disso, portas, basculantes ou maleiro; gaveta no alto é descartada.
 - Cuba e cooktop vão como opção do tampo de pedra (cuba=simples); não use aparelho cuba nele.
 - Até 40 elementos. "observacao" diz em uma frase o que foi pensado."""
 )

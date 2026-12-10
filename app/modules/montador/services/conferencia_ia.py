@@ -117,7 +117,10 @@ def conferir_movel(
         nome = f"Elemento {i} ({el.tipo})"
         anteriores = [a for a, _ in aceitos]
         motivo = (
-            _fora_do_movel(movel, el) or _sem_vao(el, anteriores) or _sobreposto(el, anteriores)
+            _fora_do_movel(movel, el)
+            or _gaveta_alta(movel, el)
+            or _sem_vao(el, anteriores)
+            or _sobreposto(el, anteriores)
         )
         if motivo:
             problemas.append(f"{nome}: {motivo}")
@@ -129,6 +132,22 @@ def conferir_movel(
             continue
         aceitos.append((el, convertido))
     return [c for _, c in aceitos], problemas
+
+
+ALCANCE_DA_GAVETA = 1500
+
+
+def _gaveta_alta(movel: MovelArranjo, el: Any) -> str:
+    """Gaveta com o topo acima do alcance de uma pessoa de estatura média (1.500 mm do chão)."""
+    if el.tipo not in {"gavetas", "gaveteiro"}:
+        return ""
+    topo = movel.altura_do_chao_mm + el.y + el.A
+    if topo <= ALCANCE_DA_GAVETA + FOLGA:
+        return ""
+    return (
+        f"gaveta até {topo} mm do chão: acima de {ALCANCE_DA_GAVETA} mm uma pessoa de estatura "
+        "média não alcança; use porta, basculante ou maleiro no alto."
+    )
 
 
 def _fora_do_movel(movel: MovelArranjo, el: Any) -> str:
