@@ -22,7 +22,16 @@ COR_PADRAO = "#cfcfcc"
 COR_METAL = "#a7a9ad"
 COR_PEDRA = "#e9e6df"
 COR_VIDRO = "#cfe3ea"
-METAL = {"dobradica", "puxador", "trilho", "trilho-correr", "perfil-porta", "pistao"}
+METAL = {
+    "dobradica",
+    "tubo-cabide",
+    "suporte-cabide",
+    "puxador",
+    "trilho",
+    "trilho-correr",
+    "perfil-porta",
+    "pistao",
+}
 FORA = {"recorte", "queimador", "led"}
 FACES = (  # normal e os 4 cantos (0 = mínimo, 1 = máximo em x, y, z)
     ((1, 0, 0), ((1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1))),
