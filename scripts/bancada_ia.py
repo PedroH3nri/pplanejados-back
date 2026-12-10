@@ -3,7 +3,7 @@
 Uso (com a chave em PPLANEJADOS_IA_CHAVE no ambiente; gasta crédito de API). Na nuvem do Claude Code
 o ANTHROPIC_API_KEY é retirado do ambiente, por isso o nome próprio; ele só vale como reserva:
 
-    uv run python scripts/bancada_ia.py --arranjo claude-sonnet-5-5 --movel claude-haiku-5-5
+    PYTHONPATH=. uv run python scripts/bancada_ia.py --arranjo claude-sonnet-5-5 --movel claude-haiku-5-5
 
 Usa os mesmos textos, esquemas e conferências do serviço, sem banco: os cômodos de teste ficam
 aqui embaixo. Nada do pedido é gravado; o resultado vai para a saída e, com --json, para um arquivo.
