@@ -1,9 +1,9 @@
 """Contratos da geração com IA: perguntas e planta na ida; arranjo e móveis na volta."""
 
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from app.modules.montador.dtos.ambientes import Estilo
 from app.modules.montador.dtos.base import Contrato
@@ -17,6 +17,28 @@ Posicao = Annotated[int, Field(ge=0, le=20_000)]
 Medida = Annotated[int, Field(ge=1, le=20_000)]
 MAX_MOVEIS = 8
 MAX_ELEMENTOS = 40
+
+
+def _tudo_obrigatorio(schema: dict[str, Any]) -> None:
+    """Esquema enviado à IA sem campo opcional nem discriminator (limites da saída estruturada).
+
+    A API aceita no máximo 24 parâmetros opcionais por pedido; o padrão continua valendo na
+    validação, mas a IA é obrigada a mandar todos os campos.
+    """
+    schema.pop("discriminator", None)
+    if "properties" in schema:
+        schema["required"] = list(schema["properties"])
+    for valor in schema.get("properties", {}).values():
+        if isinstance(valor, dict):
+            valor.pop("discriminator", None)
+            if isinstance(valor.get("items"), dict):
+                valor["items"].pop("discriminator", None)
+
+
+class _SaidaIa(Contrato):
+    """Base do que a IA devolve: todos os campos obrigatórios no esquema enviado à API."""
+
+    model_config = ConfigDict(json_schema_extra=_tudo_obrigatorio)
 
 
 class AberturaResumo(Contrato):
@@ -61,7 +83,7 @@ class OrigemComodo(Contrato):
     comodo_id: uuid.UUID
 
 
-class MovelArranjo(Contrato):
+class MovelArranjo(_SaidaIa):
     """Móvel do arranjo: parede, trecho, volume, altura do chão e a intenção em uma frase."""
 
     nome: Annotated[Texto, Field(min_length=1, max_length=60)]
@@ -75,7 +97,7 @@ class MovelArranjo(Contrato):
     porque: Annotated[Texto, Field(max_length=200)] = ""
 
 
-class ArranjoIa(Contrato):
+class ArranjoIa(_SaidaIa):
     """Arranjo do cômodo devolvido pela IA: um resumo e os móveis, ainda sem elementos."""
 
     resumo: Annotated[Texto, Field(max_length=300)] = ""
@@ -115,7 +137,7 @@ ESPESSURA_PORTA = 18
 _EIXO_DA_BARRA = {"horizontal": "L", "vertical": "A", "profundidade": "P"}
 
 
-class _Bloco(Contrato):
+class _Bloco(_SaidaIa):
     """Caixa envolvente do elemento dentro do móvel: x da esquerda, y de baixo, z da parede."""
 
     x: Posicao = 0
@@ -173,7 +195,7 @@ class GavetasIa(_Bloco):
     trilho: Trilho = "telescopico"
 
 
-class PortaIa(Contrato):
+class PortaIa(_SaidaIa):
     """Porta avulsa na frente do vão de um nicho já montado; 18 mm de espessura."""
 
     tipo: Literal["porta"]
@@ -217,7 +239,7 @@ class MetalonIa(_Bloco):
     portas: Annotated[int, Field(ge=0, le=4)] = 0
 
 
-class BarraIa(Contrato):
+class BarraIa(_SaidaIa):
     """Tubo de metalon solto: comprimento na orientação e seção quadrada do tubo."""
 
     tipo: Literal["barra"]
@@ -276,7 +298,7 @@ ElementoIa = Annotated[
 ]
 
 
-class ComposicaoIa(Contrato):
+class ComposicaoIa(_SaidaIa):
     """Composição de um móvel devolvida pela IA: os elementos e uma observação curta."""
 
     elementos: Annotated[list[ElementoIa], Field(max_length=MAX_ELEMENTOS)]
