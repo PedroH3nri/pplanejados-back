@@ -2,7 +2,13 @@
 
 from app.modules.montador.dtos.ambientes import Estilo
 from app.modules.montador.dtos.geracao_ia import ComposicaoIa, MovelArranjo
-from app.modules.montador.services.conferencia_ia import ao_nivel, conferir_movel
+from app.modules.montador.services.conferencia_ia import (
+    ao_nivel,
+    conferir_movel,
+    conferir_riqueza,
+    medidas_da_tv,
+    polegadas_da_tv,
+)
 from app.modules.montador.services.geracao_ia import acabamentos
 
 MOVEL = MovelArranjo(
@@ -175,3 +181,31 @@ def test_porta_acima_do_alcance_e_descartada():
         maleiro, ComposicaoIa.model_validate({"elementos": [alta, aberta]}), _estilo()
     )
     assert len(problemas) == 1 and "2000 mm do chão" in problemas[0]
+
+
+def test_polegadas_da_tv_nas_preferencias():
+    assert polegadas_da_tv("tv de 50 polegadas, led amarelo") == 50
+    assert polegadas_da_tv('TV 65" no painel') == 65
+    assert polegadas_da_tv("TV de 55 pol") == 55
+    assert polegadas_da_tv("painel de 2400 mm e 3 nichos") is None
+    assert polegadas_da_tv("TV de 12 polegadas") is None
+    assert medidas_da_tv(50) == (1107, 622)
+
+
+def test_movel_grande_simples_demais_no_nivel_alto():
+    uma = ComposicaoIa.model_validate({"elementos": [NICHO]})
+    assert "simples demais" in conferir_riqueza(MOVEL, uma, "alto")[0]
+    assert conferir_riqueza(MOVEL, uma, "economico") == []
+    quatro = ComposicaoIa.model_validate(
+        {
+            "elementos": [
+                NICHO,
+                {**NICHO, "x": 600},
+                {**NICHO, "y": 800},
+                {**NICHO, "x": 600, "y": 800},
+            ]
+        }
+    )
+    assert conferir_riqueza(MOVEL, quatro, "alto") == []
+    pequeno = MOVEL.model_copy(update={"largura_mm": 450})
+    assert conferir_riqueza(pequeno, uma, "alto") == []

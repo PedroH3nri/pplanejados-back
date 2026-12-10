@@ -35,6 +35,9 @@ from app.modules.montador.services.conferencia_ia import (
     ao_nivel,
     conferir_arranjo,
     conferir_movel,
+    conferir_riqueza,
+    conferir_tv,
+    itens_faltando,
 )
 from scripts.qualidade_arranjo import avaliar
 
@@ -207,6 +210,35 @@ COMODOS = {
             "preferencias": "Painel ripado.",
         },
     },
+    "quarto_industrial": {
+        "tipo": "quarto_solteiro",
+        "planta": {
+            "pe_direito": 2700,
+            "paredes": [
+                _parede(
+                    "A",
+                    3600,
+                    aberturas=[{"tipo": "porta", "inicio": 150, "largura": 800}],
+                    livre_baixo=[[950, 3600]],
+                    livre_alto=[[950, 3600]],
+                ),
+                _parede(
+                    "B",
+                    3300,
+                    aberturas=[{"tipo": "janela", "inicio": 1050, "largura": 1200}],
+                    livre_alto=[[0, 1050], [2250, 3300]],
+                ),
+                _parede("C", 3600, pontos=["tomada"]),
+                _parede("D", 3300),
+            ],
+        },  # fmt: skip
+        "respostas": {
+            "precisa": ["Guarda-roupa", "Cama com cabeceira", "Estante", "Painel de TV"],
+            "prioridade": "visual",
+            "preferencias": "tv de 50 polegadas, estante deve ficar na parede da porta, cama de "
+            "casal, guarda roupa com as portas do meio de vidro, led amarelo",
+        },
+    },
 }
 
 
@@ -247,6 +279,7 @@ def _arranjo(cliente: Anthropic, modelo: str, base: dict) -> tuple[Any, dict, li
     if arranjo is None:
         return None, medida, []
     arranjo, descartados = conferir_arranjo(pedido.planta, arranjo)
+    descartados += itens_faltando(pedido.respostas.precisa, arranjo)
     avisos = descartados + avaliar(base["planta"], _volumes(arranjo))["avisos"]
     medida["avisos_1a"] = avisos
     if not avisos:
@@ -261,6 +294,7 @@ def _arranjo(cliente: Anthropic, modelo: str, base: dict) -> tuple[Any, dict, li
     if corrigido is None:
         return arranjo, medida, descartados
     corrigido, descartados = conferir_arranjo(pedido.planta, corrigido)
+    descartados += itens_faltando(pedido.respostas.precisa, corrigido)
     return corrigido, medida, descartados
 
 
@@ -282,22 +316,34 @@ def rodar(cliente: Anthropic, tipo: str, modelo_arranjo: str, modelo_movel: str)
     pedido_movel = PedidoComposicao.model_validate(base)
 
     def montar(indice: int) -> dict:
-        """Monta um móvel e confere."""
-        movel = arranjo.moveis[indice]
-        texto = ia.mensagem_movel(pedido_movel, arranjo, indice, estilo.contexto, "")
-        comp, med = _medir(
-            cliente, modelo_movel, ia.INSTRUCOES_MOVEL, texto, ComposicaoCompactaIa, ia.TOKENS_MOVEL
-        )
-        if comp is not None:
-            med["compacta"] = comp.model_dump(mode="json")
+        """Monta um móvel e confere; com problemas, pede até 2 correções, como o front."""
+        movel, anterior, avisos, total = arranjo.moveis[indice], None, [], {}
+        for _ in range(ia.COMPOSICOES_POR_MOVEL):
+            pedido = pedido_movel.model_copy(update={"anterior": anterior, "avisos": avisos})
+            texto = ia.mensagem_movel(pedido, arranjo, indice, estilo.contexto, "")
+            comp, med = _medir(
+                cliente, modelo_movel, ia.INSTRUCOES_MOVEL, texto, ComposicaoCompactaIa,
+                ia.TOKENS_MOVEL,
+            )  # fmt: skip
+            for k in ("segundos", "entrada", "saida", "custo"):
+                total[k] = round(total.get(k, 0) + med[k], 4)
+            total["erro"], total["rodadas"] = med["erro"], total.get("rodadas", 0) + 1
+            if comp is None:
+                break
+            total["compacta"] = comp.model_dump(mode="json")
             comp, descartados = expandir(comp)
             comp, cortes = ao_nivel(comp, ESCOLHA["nivel"])
             elementos, problemas = conferir_movel(movel, comp, estilo)
+            problemas += conferir_tv(movel, comp, ia._polegadas(pedido_movel))
+            problemas += conferir_riqueza(movel, comp, ESCOLHA["nivel"])
             problemas = descartados + cortes + problemas
-            med["acabamentos"] = _caros(comp)
-            med |= {"elementos": len(elementos), "problemas": problemas}
-            med["composicao"] = comp.model_dump(mode="json")
-        return {"nome": movel.nome, "volume": movel.model_dump(mode="json"), **med}
+            total["acabamentos"] = _caros(comp)
+            total |= {"elementos": len(elementos), "problemas": problemas}
+            total["composicao"] = comp.model_dump(mode="json")
+            if not problemas:
+                break
+            anterior, avisos = comp, [p[:200] for p in problemas[:20]]
+        return {"nome": movel.nome, "volume": movel.model_dump(mode="json"), **total}
 
     with ThreadPoolExecutor(max_workers=len(arranjo.moveis) or 1) as grupo:
         resultado["moveis"] = list(grupo.map(montar, range(len(arranjo.moveis))))

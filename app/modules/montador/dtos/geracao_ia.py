@@ -17,6 +17,7 @@ Posicao = Annotated[int, Field(ge=0, le=20_000)]
 Medida = Annotated[int, Field(ge=1, le=20_000)]
 MAX_MOVEIS = 8
 MAX_ELEMENTOS = 40
+MAX_ITENS_ATENDIDOS = 8
 
 
 def _tudo_obrigatorio(schema: dict[str, Any]) -> None:
@@ -84,7 +85,7 @@ class OrigemComodo(Contrato):
 
 
 class MovelArranjo(_SaidaIa):
-    """Móvel do arranjo: parede, trecho, volume, altura do chão e a intenção em uma frase."""
+    """Móvel do arranjo: parede, trecho, volume, altura do chão, intenção e o que ele atende."""
 
     nome: Annotated[Texto, Field(min_length=1, max_length=60)]
     parede: Letra
@@ -93,8 +94,11 @@ class MovelArranjo(_SaidaIa):
     altura_mm: Annotated[int, Field(ge=100, le=10_000)]
     profundidade_mm: Annotated[int, Field(ge=18, le=3_000)]
     altura_do_chao_mm: Annotated[int, Field(ge=0, le=5_000)] = 0
-    intencao: Annotated[Texto, Field(min_length=1, max_length=300)]
+    intencao: Annotated[Texto, Field(min_length=1, max_length=400)]
     porque: Annotated[Texto, Field(max_length=200)] = ""
+    atende: Annotated[
+        list[Annotated[Texto, Field(max_length=60)]], Field(max_length=MAX_ITENS_ATENDIDOS)
+    ] = []
 
 
 class ArranjoIa(_SaidaIa):

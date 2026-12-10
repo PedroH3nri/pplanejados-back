@@ -1,7 +1,9 @@
 """Conferência do que a IA devolve: arranjo contra a planta e elementos contra o volume do móvel."""
 
+import re
 from math import ceil
 from typing import Any
+from unicodedata import normalize
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -511,3 +513,79 @@ _CONVERSORES = {
     PesIa: _pes,
     AparelhoIa: _aparelho,
 }
+
+
+def _sem_acento(texto: str) -> str:
+    """Texto em minúsculas e sem acento, para comparar nomes."""
+    return normalize("NFD", texto).encode("ascii", "ignore").decode().lower().strip()
+
+
+def itens_faltando(precisa: list[str], arranjo: ArranjoIa) -> list[str]:
+    """Avisos dos itens que o vendedor marcou e nenhum móvel do arranjo atende."""
+    atendidos = {_sem_acento(item) for movel in arranjo.moveis for item in movel.atende}
+    return [
+        f"Faltou {item}: foi pedido e nenhum móvel atende. Inclua (ponha o nome em atende); "
+        "se faltar parede, diminua os outros móveis, sem tirar nada do que foi pedido."
+        for item in precisa
+        if _sem_acento(item) not in atendidos
+    ]
+
+
+POLEGADAS = re.compile(r"(\d{2})\s*(?:\"|”|''|pol\b|polegadas?)", re.IGNORECASE)
+MM_POR_POLEGADA_L = 22.14
+MM_POR_POLEGADA_A = 12.45
+FOLGA_DA_TV = 0.15
+
+
+def polegadas_da_tv(texto: str) -> int | None:
+    """Tamanho da TV em polegadas escrito nas preferências (32 a 100), se houver."""
+    achado = POLEGADAS.search(texto or "")
+    polegadas = int(achado.group(1)) if achado else 0
+    return polegadas if 32 <= polegadas <= 100 else None
+
+
+def medidas_da_tv(polegadas: int) -> tuple[int, int]:
+    """Largura e altura (mm) de uma TV 16:9 com a moldura, pelas polegadas."""
+    return round(polegadas * MM_POR_POLEGADA_L), round(polegadas * MM_POR_POLEGADA_A)
+
+
+def eh_movel_da_tv(movel: MovelArranjo) -> bool:
+    """O móvel é a parede, o painel ou o rack da TV (pelo que atende ou pelo nome)."""
+    texto = _sem_acento(" ".join([movel.nome, *movel.atende]))
+    return bool(re.search(r"\btv\b|televis|home theater", texto)) and "cama" not in texto
+
+
+def conferir_tv(movel: MovelArranjo, composicao: ComposicaoIa, polegadas: int | None) -> list[str]:
+    """No móvel da TV, a TV precisa estar lá e, com polegadas pedidas, no tamanho certo."""
+    if not eh_movel_da_tv(movel):
+        return []
+    tvs = [el for el in composicao.elementos if isinstance(el, AparelhoIa) and el.ap == "tv"]
+    if not tvs:
+        return ["O móvel da TV ficou sem a TV: inclua um aparelho ap=tv na frente do painel."]
+    if polegadas is None:
+        return []
+    largura, altura = medidas_da_tv(polegadas)
+    tv = tvs[0]
+    if abs(tv.L - largura) <= largura * FOLGA_DA_TV and abs(tv.A - altura) <= altura * FOLGA_DA_TV:
+        return []
+    return [
+        f"A TV pedida tem {polegadas} polegadas: o aparelho tv precisa ter L {largura} e "
+        f"A {altura} (veio com L {round(tv.L)} e A {round(tv.A)})."
+    ]
+
+
+MINIMO_DE_ELEMENTOS = {"intermediario": 3, "alto": 4}
+MOVEL_GRANDE = (600, 1000)
+
+
+def conferir_riqueza(movel: MovelArranjo, composicao: ComposicaoIa, nivel: str) -> list[str]:
+    """Móvel grande montado com pouquíssimos elementos no nível intermediário ou alto (genérico)."""
+    minimo = MINIMO_DE_ELEMENTOS.get(nivel, 0)
+    grande = movel.largura_mm >= MOVEL_GRANDE[0] and movel.altura_mm >= MOVEL_GRANDE[1]
+    if not grande or len(composicao.elementos) >= minimo:
+        return []
+    return [
+        f"Móvel simples demais para o nível {nivel} ({len(composicao.elementos)} elemento(s)): "
+        f"monte a intenção com pelo menos {minimo} elementos, misturando módulos fechados, "
+        "nichos abertos e o destaque."
+    ]
