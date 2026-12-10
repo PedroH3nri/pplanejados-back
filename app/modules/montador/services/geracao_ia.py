@@ -1,16 +1,18 @@
 """Geração com IA em duas etapas: arranjo do cômodo e montagem de cada móvel por elemento."""
 
 import json
+import logging
 import re
 from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from anthropic import Anthropic, APIError
+from anthropic import Anthropic, APIError, APIStatusError, APITimeoutError
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.modules.empresa.services import ia_service as ia_config
 from app.modules.montador.dtos.geracao_ia import (
     ArranjoIa,
@@ -35,6 +37,7 @@ TOKENS_MOVEL = 12000
 TENTATIVAS_ARRANJO = 3
 COMPOSICOES_POR_MOVEL = 3
 MAX_PEDIDO_CLIENTE = 2000
+log = logging.getLogger(__name__)
 MODELO_SEM_ESFORCO = re.compile(r"^claude-(3|haiku-4|sonnet-4-[05]|opus-4-[01])")
 
 PRIORIDADES = {
@@ -162,7 +165,9 @@ def gerar_arranjo(
     except (APIError, ValidationError, ValueError) as erro:
         registro.resultado = registro.resultado or "sem_resposta"
         sessao.commit()
-        raise IaIndisponivel("A IA não respondeu um arranjo válido.") from erro
+        motivo = motivo_da_falha(erro)
+        log.warning("Arranjo da IA falhou (pedido %s): %s", registro.id, motivo)
+        raise IaIndisponivel(f"A IA não respondeu um arranjo válido: {motivo}") from erro
     arranjo, descartados = conferir_arranjo(pedido.planta, arranjo)
     if arranjo.moveis:
         registro.resultado, registro.composicoes = "ok", 0
@@ -233,7 +238,11 @@ def compor_movel(
         composicao = _chamar(cliente, INSTRUCOES_MOVEL, texto, ComposicaoIa, registro, TOKENS_MOVEL)
     except (APIError, ValidationError, ValueError) as erro:
         _guardar_estado(sessao, registro, estados, indice, "falhou")
-        raise IaIndisponivel(f"A IA não respondeu a montagem de {movel.nome}.") from erro
+        motivo = motivo_da_falha(erro)
+        log.warning(
+            "Montagem do móvel %s da IA falhou (pedido %s): %s", indice, registro.id, motivo
+        )
+        raise IaIndisponivel(f"A IA não respondeu a montagem de {movel.nome}: {motivo}") from erro
     estilo = ambientes.estilo_cadastrado(sessao, pedido.estilo.id) or pedido.estilo
     elementos, problemas = conferir_movel(movel, composicao, estilo)
     ultima = estados[indice]["composicoes"] >= COMPOSICOES_POR_MOVEL
@@ -283,9 +292,26 @@ def _chamar[Saida: BaseModel](
     registro.tokens_saida += getattr(uso, "output_tokens", 0) or 0
     if registro.resultado != "ok":
         registro.resultado = "invalido"
+    if resposta.stop_reason == "max_tokens":
+        raise ValueError(f"a resposta passou do limite de {tokens} tokens.")
     if resposta.stop_reason == "refusal" or resposta.parsed_output is None:
         raise ValueError("A IA recusou ou não devolveu a resposta.")
     return formato.model_validate(resposta.parsed_output.model_dump())
+
+
+def motivo_da_falha(erro: Exception) -> str:
+    """Motivo curto da falha da chamada, para o log e para o chat (sem dados do pedido)."""
+    if isinstance(erro, APITimeoutError):
+        return f"a IA passou de {settings.ia_timeout} s sem responder."
+    if isinstance(erro, APIStatusError):
+        corpo = erro.body if isinstance(erro.body, dict) else {}
+        detalhe = (corpo.get("error") or {}).get("message") or erro.message
+        return f"a API respondeu {erro.status_code}: {str(detalhe)[:160]}"
+    if isinstance(erro, ValidationError):
+        return "a resposta veio fora do formato combinado."
+    if isinstance(erro, APIError):
+        return "falha de conexão com a API."
+    return str(erro)[:160]
 
 
 def _contextos(sessao: Session, usuario: Usuario, pedido: Contexto) -> tuple[str, str]:
