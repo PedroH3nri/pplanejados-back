@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import time
 from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -279,6 +280,7 @@ def _chamar[Saida: BaseModel](
 ) -> Saida:  # fmt: skip
     """Chamada com saída estruturada; soma os tokens no registro e devolve a saída validada."""
     extra = {} if MODELO_SEM_ESFORCO.match(registro.modelo) else {"effort": "medium"}
+    inicio = time.monotonic()
     resposta = cliente.messages.parse(
         model=registro.modelo,
         max_tokens=tokens,
@@ -290,6 +292,11 @@ def _chamar[Saida: BaseModel](
     uso = getattr(resposta, "usage", None)
     registro.tokens_entrada += getattr(uso, "input_tokens", 0) or 0
     registro.tokens_saida += getattr(uso, "output_tokens", 0) or 0
+    log.info(
+        "Chamada da IA (%s, %s): %.1f s, %s tokens de saída, parada %s",
+        formato.__name__, registro.modelo, time.monotonic() - inicio,
+        getattr(uso, "output_tokens", "?"), resposta.stop_reason,
+    )  # fmt: skip
     if registro.resultado != "ok":
         registro.resultado = "invalido"
     if resposta.stop_reason == "max_tokens":
