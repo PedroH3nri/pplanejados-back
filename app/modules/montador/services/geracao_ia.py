@@ -102,7 +102,10 @@ Regras do arranjo:
   sem fechar a passagem (com prioridade "circulação", deixe mais paredes livres).
 - Nenhum móvel bloqueia a frente de outro: na frente de armário, guarda-roupa, balcão, gaveteiro
   e estante ficam 700 mm livres para abrir portas e gavetas, contando os móveis das outras
-  paredes (a cama, que avança uns 2.100 mm da parede, é a que mais bloqueia).
+  paredes (a cama, que avança uns 2.100 mm da parede, é a que mais bloqueia). Isso vale também
+  no canto: ao lado de um guarda-roupa de 600 que vai até o canto, o móvel da parede vizinha
+  fica a 1.300 mm ou mais do canto (600 do guarda-roupa + 700 livres). Só balcões da cozinha
+  ou da lavanderia em L podem ocupar a ponta morta do canto.
 - Com cama e TV no cômodo, a TV fica na parede de frente para os pés da cama (a parede oposta à
   da cabeceira) e no eixo da cama: o centro do painel da TV na mesma linha do centro da cama (até
   300 mm de diferença). Se não der, a cama vira para a parede da TV.
