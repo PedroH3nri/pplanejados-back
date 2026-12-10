@@ -11,10 +11,11 @@ from app.core.config import settings
 from app.main import app
 from app.modules.empresa.services import ia_service
 from app.modules.montador.controllers.geracao_ia_controller import cliente_ia
-from app.modules.montador.dtos.geracao_ia import ArranjoIa
+from app.modules.montador.dtos.geracao_ia import ArranjoIa, ComposicaoCompactaIa, ComposicaoIa
 from app.modules.montador.dtos.projeto import Projeto
 from app.modules.montador.models.geracao_ia import MontadorGeracaoIa
 from app.modules.montador.services import geracao_ia
+from app.modules.montador.services.compacto_ia import compactar
 from tests.modules.orcamentos.test_orcamentos import _orcamento
 
 URL = "/montador/ambientes/gerar-ia"
@@ -104,8 +105,10 @@ class ClienteFalso:
         if self.erro:
             raise self.erro
         formato = kw["output_format"]
-        dados = self.plano if formato is ArranjoIa else self.movel
-        saida = formato.model_validate(dados) if dados else None
+        if formato is ArranjoIa:
+            saida = formato.model_validate(self.plano) if self.plano else None
+        else:
+            saida = compactar(ComposicaoIa.model_validate(self.movel)) if self.movel else None
         uso = SimpleNamespace(input_tokens=1200, output_tokens=300)
         return SimpleNamespace(parsed_output=saida, stop_reason=self.parar, usage=uso)
 
@@ -374,8 +377,6 @@ def test_esquema_da_ia_cabe_nos_limites_da_saida_estruturada():
     """A API recusa (400, esquema complexo) mais de 24 opcionais ou 16 uniões por pedido."""
     from anthropic.lib._parse._transform import transform_schema
 
-    from app.modules.montador.dtos.geracao_ia import ComposicaoIa
-
     def contar(no):
         opcionais = unioes = 0
         if isinstance(no, dict):
@@ -396,7 +397,7 @@ def test_esquema_da_ia_cabe_nos_limites_da_saida_estruturada():
                 opcionais, unioes = opcionais + o, unioes + u
         return opcionais, unioes
 
-    for modelo in (ArranjoIa, ComposicaoIa):
+    for modelo in (ArranjoIa, ComposicaoCompactaIa):
         esquema = transform_schema(modelo)
         opcionais, unioes = contar(esquema)
         assert opcionais <= 24 and unioes <= 16, modelo.__name__

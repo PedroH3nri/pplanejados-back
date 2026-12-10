@@ -1,8 +1,10 @@
 """Bancada da geração com IA: roda arranjo e móveis de verdade e mede tempo, tokens e custo.
 
-Uso (com ANTHROPIC_API_KEY no ambiente; gasta crédito de API):
+Uso (com a chave em PPLANEJADOS_IA_CHAVE no ambiente; gasta crédito de API). Na nuvem do Claude
+Code o ANTHROPIC_API_KEY é retirado do ambiente, por isso o nome próprio; ele só vale como reserva:
 
-    uv run python scripts/bancada_ia.py --arranjo claude-sonnet-5-5 --movel claude-haiku-5-5
+    PYTHONPATH=. uv run python scripts/bancada_ia.py \
+        --arranjo claude-sonnet-5-5 --movel claude-haiku-5-5
 
 Usa os mesmos textos, esquemas e conferências do serviço, sem banco: os cômodos de teste ficam
 aqui embaixo. Nada do pedido é gravado; o resultado vai para a saída e, com --json, para um arquivo.
@@ -10,6 +12,7 @@ aqui embaixo. Nada do pedido é gravado; o resultado vai para a saída e, com --
 
 import argparse
 import json
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
@@ -20,13 +23,15 @@ from pydantic import ValidationError
 from app.modules.montador.dtos.ambientes import Estilo
 from app.modules.montador.dtos.geracao_ia import (
     ArranjoIa,
-    ComposicaoIa,
+    ComposicaoCompactaIa,
     PedidoArranjo,
     PedidoComposicao,
 )
 from app.modules.montador.services import geracao_ia as ia
+from app.modules.montador.services.compacto_ia import expandir
 from app.modules.montador.services.conferencia_ia import conferir_arranjo, conferir_movel
 
+API_OFICIAL = "https://api.anthropic.com"  # ignora ANTHROPIC_BASE_URL do ambiente
 PRECOS = {  # US$ por milhão de tokens (entrada, saída)
     "claude-sonnet-5-5": (2.0, 10.0),
     "claude-sonnet-5": (2.0, 10.0),
@@ -181,10 +186,13 @@ def rodar(cliente: Anthropic, tipo: str, modelo_arranjo: str, modelo_movel: str)
         movel = arranjo.moveis[indice]
         texto = ia.mensagem_movel(pedido_movel, arranjo, indice, ESTILO.contexto, "")
         comp, med = _medir(
-            cliente, modelo_movel, ia.INSTRUCOES_MOVEL, texto, ComposicaoIa, ia.TOKENS_MOVEL
+            cliente, modelo_movel, ia.INSTRUCOES_MOVEL, texto, ComposicaoCompactaIa, ia.TOKENS_MOVEL
         )
         if comp is not None:
+            med["compacta"] = comp.model_dump(mode="json")
+            comp, descartados = expandir(comp)
             elementos, problemas = conferir_movel(movel, comp, ESTILO)
+            problemas = descartados + problemas
             med |= {"elementos": len(elementos), "problemas": problemas}
             med["composicao"] = comp.model_dump(mode="json")
         return {"nome": movel.nome, "volume": movel.model_dump(mode="json"), **med}
@@ -216,7 +224,10 @@ def main() -> None:
     args.add_argument("--timeout", type=float, default=120.0)
     args.add_argument("--json", default="")
     opcoes = args.parse_args()
-    cliente = Anthropic(timeout=opcoes.timeout, max_retries=0)
+    chave = os.environ.get("PPLANEJADOS_IA_CHAVE") or os.environ.get("ANTHROPIC_API_KEY")
+    if not chave:
+        raise SystemExit("Sem chave: defina PPLANEJADOS_IA_CHAVE no ambiente.")
+    cliente = Anthropic(api_key=chave, base_url=API_OFICIAL, timeout=opcoes.timeout, max_retries=0)
     resultados = []
     for tipo in opcoes.comodos:
         resultados.append(rodar(cliente, tipo, opcoes.arranjo, opcoes.movel))

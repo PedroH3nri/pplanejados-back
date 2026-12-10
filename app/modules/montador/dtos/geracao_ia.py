@@ -305,6 +305,44 @@ class ComposicaoIa(_SaidaIa):
     observacao: Annotated[Texto, Field(max_length=200)] = ""
 
 
+TipoElemento = Literal[
+    "caixa",
+    "nicho",
+    "gaveteiro",
+    "gavetas",
+    "porta",
+    "painel",
+    "metalon",
+    "barra",
+    "pes",
+    "aparelho",
+]
+
+
+class ElementoCompactoIa(_SaidaIa):
+    """Elemento como a IA escreve: tipo, caixa envolvente e só as opções que fogem do padrão.
+
+    Um tipo só, sem união, mantém a gramática da saída estruturada pequena; o sistema expande
+    cada um no elemento completo (ElementoIa) e descarta o que não validar.
+    """
+
+    tipo: TipoElemento
+    x: Posicao
+    y: Posicao
+    z: Posicao
+    L: Medida
+    A: Medida
+    P: Medida
+    opcoes: Annotated[Texto, Field(max_length=300)] = ""
+
+
+class ComposicaoCompactaIa(_SaidaIa):
+    """Composição de um móvel no formato compacto que a IA devolve."""
+
+    elementos: Annotated[list[ElementoCompactoIa], Field(max_length=MAX_ELEMENTOS)]
+    observacao: Annotated[Texto, Field(max_length=200)] = ""
+
+
 class PedidoComposicao(Contexto):
     """Pedido da composição de um móvel do arranjo guardado; com a tentativa anterior e avisos."""
 

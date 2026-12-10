@@ -148,10 +148,13 @@ def _na_frente(nicho: NichoIa, porta: PortaIa) -> bool:
 
 
 def _pode_sobrepor(el: Any, outro: Any) -> bool:
-    """Cubas, tapete e pendente sobrepõem; gavetas ficam dentro do nicho que as contém."""
+    """Cubas, tapete e pendente sobrepõem; gavetas e aparelho no nicho; cabideiro na caixa."""
     if any(isinstance(x, AparelhoIa) and x.ap in SOBREPOE for x in (el, outro)):
         return True
-    return isinstance(el, GavetasIa) and isinstance(outro, NichoIa) and _contem(outro, el)
+    if isinstance(el, BarraIa) and isinstance(outro, CaixaIa | NichoIa):
+        return _contem(outro, el)
+    no_vao = isinstance(el, GavetasIa | AparelhoIa)
+    return no_vao and isinstance(outro, NichoIa) and _contem(outro, el)
 
 
 def _sobreposto(el: Any, aceitos: list[Any]) -> str:
