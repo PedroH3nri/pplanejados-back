@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from anthropic import APITimeoutError
+from anthropic import APITimeoutError, BadRequestError
 
 from app.core.config import settings
 from app.main import app
@@ -401,3 +401,22 @@ def test_esquema_da_ia_cabe_nos_limites_da_saida_estruturada():
         opcionais, unioes = contar(esquema)
         assert opcionais <= 24 and unioes <= 16, modelo.__name__
         assert "discriminator" not in str(esquema)
+
+
+def test_motivo_da_falha_vai_para_o_chat(client, auth, ia):
+    ia(plano=PLANO, movel=COMPOSICAO)
+    h = auth("vendas")
+    gid = client.post(ARRANJO_URL, json=PEDIDO, headers=h).json()["geracao_id"]
+    pedido_http = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    corpo = {"error": {"type": "invalid_request_error", "message": "Schema is too complex"}}
+    recusa = BadRequestError("400", response=httpx.Response(400, request=pedido_http), body=corpo)
+    ia(plano=PLANO, erro=recusa)
+    r = client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h)
+    assert r.status_code == 503
+    assert "a API respondeu 400: Schema is too complex" in r.json()["detail"]
+    ia(plano=PLANO, erro=APITimeoutError(request=pedido_http))
+    r = client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h)
+    assert "passou de" in r.json()["detail"]
+    ia(plano=PLANO, movel=COMPOSICAO, parar="max_tokens")
+    r = client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h)
+    assert "passou do limite de" in r.json()["detail"]
