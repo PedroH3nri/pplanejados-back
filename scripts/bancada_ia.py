@@ -16,6 +16,7 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
+from typing import Any
 
 from anthropic import Anthropic, APIError
 from pydantic import ValidationError
@@ -24,12 +25,18 @@ from app.modules.montador.dtos.ambientes import Estilo
 from app.modules.montador.dtos.geracao_ia import (
     ArranjoIa,
     ComposicaoCompactaIa,
+    ComposicaoIa,
     PedidoArranjo,
     PedidoComposicao,
 )
 from app.modules.montador.services import geracao_ia as ia
 from app.modules.montador.services.compacto_ia import expandir
-from app.modules.montador.services.conferencia_ia import conferir_arranjo, conferir_movel
+from app.modules.montador.services.conferencia_ia import (
+    ao_nivel,
+    conferir_arranjo,
+    conferir_movel,
+)
+from scripts.qualidade_arranjo import avaliar
 
 API_OFICIAL = "https://api.anthropic.com"  # ignora ANTHROPIC_BASE_URL do ambiente
 PRECOS = {  # US$ por milhão de tokens (entrada, saída)
@@ -43,6 +50,15 @@ ESTILO = Estilo(
     tampo="branco-dallas", puxador="perfil-al", base="pes", personalidade="vidro",
     contexto="Visual leve, frentes lisas, vidro canelado nos módulos de destaque e LED quente.",
 )  # fmt: skip
+ESTILOS = {
+    "claro": ESTILO,
+    "industrial": Estilo(
+        id="industrial", nome="Industrial", frente="grafite", interno="freijo", tampo="concreto",
+        puxador="alca-preta", base="pes", personalidade="metalon", metalon=True,
+        contexto="Grafite e freijó, metalon preto aparente, vidro em quadro de tubo.",
+    ),
+}  # fmt: skip
+ESCOLHA = {"estilo": ESTILO, "nivel": "intermediario"}
 
 
 def _parede(letra: str, comprimento: int, **extra: object) -> dict:
@@ -109,6 +125,60 @@ COMODOS = {
             "preferencias": "",
         },
     },
+    "quarto_solteiro": {
+        "planta": {
+            "pe_direito": 2600,
+            "paredes": [
+                _parede("A", 3000, pontos=["tomada"]),
+                _parede(
+                    "B",
+                    2800,
+                    aberturas=[{"tipo": "janela", "inicio": 900, "largura": 1000}],
+                    livre_alto=[[0, 900], [1900, 2800]],
+                ),
+                _parede(
+                    "C",
+                    3000,
+                    aberturas=[{"tipo": "porta", "inicio": 2100, "largura": 800}],
+                    livre_baixo=[[0, 2100]],
+                    livre_alto=[[0, 2100]],
+                ),
+                _parede("D", 2800),
+            ],
+        },  # fmt: skip
+        "respostas": {
+            "precisa": ["Guarda-roupa", "Cama com cabeceira", "Escrivaninha", "Painel de TV"],
+            "prioridade": "guardar",
+            "preferencias": "",
+        },
+    },
+    "home_office": {
+        "planta": {
+            "pe_direito": 2700,
+            "paredes": [
+                _parede("A", 3200, pontos=["tomada"]),
+                _parede(
+                    "B",
+                    2600,
+                    aberturas=[{"tipo": "janela", "inicio": 700, "largura": 1200}],
+                    livre_alto=[[0, 700], [1900, 2600]],
+                ),
+                _parede(
+                    "C",
+                    3200,
+                    aberturas=[{"tipo": "porta", "inicio": 200, "largura": 800}],
+                    livre_baixo=[[1000, 3200]],
+                    livre_alto=[[1000, 3200]],
+                ),
+                _parede("D", 2600),
+            ],
+        },  # fmt: skip
+        "respostas": {
+            "precisa": ["Escrivaninha", "Estante", "Armário com portas"],
+            "prioridade": "visual",
+            "preferencias": "Escrivaninha de frente para a janela.",
+        },
+    },
     "sala": {
         "planta": {
             "pe_direito": 2700,
@@ -154,8 +224,9 @@ def _custo(modelo: str, entrada: int, saida: int) -> float:
 def _medir(cliente: Anthropic, modelo: str, instrucoes: str, texto: str, formato, tokens: int):
     """Uma chamada com o tempo, os tokens e o erro, se houver."""
     reg, inicio = _registro(modelo), time.monotonic()
+    esforco = ia.ESFORCO_ARRANJO if formato is ArranjoIa else ia.ESFORCO_MOVEL
     try:
-        saida, erro = ia._chamar(cliente, instrucoes, texto, formato, reg, tokens), ""
+        saida, erro = ia._chamar(cliente, instrucoes, texto, formato, reg, tokens, esforco), ""
     except (APIError, ValidationError, ValueError) as falha:
         saida, erro = None, ia.motivo_da_falha(falha)
     segundos = time.monotonic() - inicio
@@ -166,33 +237,64 @@ def _medir(cliente: Anthropic, modelo: str, instrucoes: str, texto: str, formato
     }  # fmt: skip
 
 
-def rodar(cliente: Anthropic, tipo: str, modelo_arranjo: str, modelo_movel: str) -> dict:
-    """Arranjo de um cômodo de teste e todos os móveis em paralelo, como o front faz."""
-    base = {"tipo": tipo, "estilo": ESTILO, **COMODOS[tipo]}
+def _arranjo(cliente: Anthropic, modelo: str, base: dict) -> tuple[Any, dict, list[str]]:
+    """Arranjo como o front pede: uma tentativa e, com avisos, uma correção."""
     pedido = PedidoArranjo.model_validate(base)
     texto = ia.mensagem_arranjo(pedido, ESTILO.contexto, "")
     arranjo, medida = _medir(
-        cliente, modelo_arranjo, ia.INSTRUCOES_ARRANJO, texto, ArranjoIa, ia.TOKENS_ARRANJO
+        cliente, modelo, ia.INSTRUCOES_ARRANJO, texto, ArranjoIa, ia.TOKENS_ARRANJO
     )
-    resultado = {"tipo": tipo, "arranjo": medida, "moveis": []}
+    if arranjo is None:
+        return None, medida, []
+    arranjo, descartados = conferir_arranjo(pedido.planta, arranjo)
+    avisos = descartados + avaliar(base["planta"], _volumes(arranjo))["avisos"]
+    medida["avisos_1a"] = avisos
+    if not avisos:
+        return arranjo, medida, []
+    pedido = PedidoArranjo.model_validate(base | {"anterior": arranjo, "avisos": avisos[:20]})
+    texto = ia.mensagem_arranjo(pedido, ESTILO.contexto, "")
+    corrigido, med2 = _medir(
+        cliente, modelo, ia.INSTRUCOES_ARRANJO, texto, ArranjoIa, ia.TOKENS_ARRANJO
+    )
+    medida |= {k: round(medida[k] + med2[k], 4) for k in ("segundos", "entrada", "saida", "custo")}
+    medida["correcao_s"] = med2["segundos"]
+    if corrigido is None:
+        return arranjo, medida, descartados
+    corrigido, descartados = conferir_arranjo(pedido.planta, corrigido)
+    return corrigido, medida, descartados
+
+
+def _volumes(arranjo: ArranjoIa) -> list[dict]:
+    """Móveis do arranjo como dicionários, para a conferência das regras gerais."""
+    return [m.model_dump(mode="json") for m in arranjo.moveis]
+
+
+def rodar(cliente: Anthropic, tipo: str, modelo_arranjo: str, modelo_movel: str) -> dict:
+    """Arranjo de um cômodo de teste e todos os móveis em paralelo, como o front faz."""
+    estilo, comodo = ESCOLHA["estilo"], COMODOS[tipo]
+    respostas = comodo["respostas"] | {"nivel": ESCOLHA["nivel"]}
+    base = {"tipo": tipo, "estilo": estilo, **comodo, "respostas": respostas}
+    arranjo, medida, descartados = _arranjo(cliente, modelo_arranjo, base)
+    resultado = {"tipo": tipo, "arranjo": medida, "moveis": [], "descartados": descartados}
     if arranjo is None:
         return resultado
-    arranjo, descartados = conferir_arranjo(pedido.planta, arranjo)
-    resultado["descartados"] = descartados
+    resultado["qualidade"] = avaliar(base["planta"], _volumes(arranjo))
     pedido_movel = PedidoComposicao.model_validate(base)
 
     def montar(indice: int) -> dict:
         """Monta um móvel e confere."""
         movel = arranjo.moveis[indice]
-        texto = ia.mensagem_movel(pedido_movel, arranjo, indice, ESTILO.contexto, "")
+        texto = ia.mensagem_movel(pedido_movel, arranjo, indice, estilo.contexto, "")
         comp, med = _medir(
             cliente, modelo_movel, ia.INSTRUCOES_MOVEL, texto, ComposicaoCompactaIa, ia.TOKENS_MOVEL
         )
         if comp is not None:
             med["compacta"] = comp.model_dump(mode="json")
             comp, descartados = expandir(comp)
-            elementos, problemas = conferir_movel(movel, comp, ESTILO)
-            problemas = descartados + problemas
+            comp, cortes = ao_nivel(comp, ESCOLHA["nivel"])
+            elementos, problemas = conferir_movel(movel, comp, estilo)
+            problemas = descartados + cortes + problemas
+            med["acabamentos"] = _caros(comp)
             med |= {"elementos": len(elementos), "problemas": problemas}
             med["composicao"] = comp.model_dump(mode="json")
         return {"nome": movel.nome, "volume": movel.model_dump(mode="json"), **med}
@@ -200,6 +302,19 @@ def rodar(cliente: Anthropic, tipo: str, modelo_arranjo: str, modelo_movel: str)
     with ThreadPoolExecutor(max_workers=len(arranjo.moveis) or 1) as grupo:
         resultado["moveis"] = list(grupo.map(montar, range(len(arranjo.moveis))))
     return resultado
+
+
+def _caros(comp: ComposicaoIa) -> dict:
+    """Conta os acabamentos caros da montagem: vidro, metalon, barras, LED e personalidade."""
+    conta = {"vidro": 0, "metalon": 0, "barra": 0, "led": 0, "personalidade": 0}
+    for el in comp.elementos:
+        conta["metalon"] += el.tipo == "metalon"
+        conta["barra"] += el.tipo == "barra"
+        conta["led"] += bool(getattr(el, "led", False))
+        conta["personalidade"] += bool(getattr(el, "personalidade", False))
+        vidros = (getattr(el, "folha", ""), getattr(el, "miolo", ""))
+        conta["vidro"] += "vidro" in vidros or bool(getattr(el, "prateleira_de_vidro", False))
+    return conta
 
 
 def _resumo(r: dict) -> None:
@@ -210,6 +325,19 @@ def _resumo(r: dict) -> None:
     for m in r["moveis"]:
         ok = f"{m.get('elementos', 0)} el., {len(m.get('problemas', []))} problemas"
         print(f"   {m['nome'][:30]:30} {m['segundos']:5} s {m['saida']:6} tok  {ok}  {m['erro']}")
+    caros = {}
+    for m in r["moveis"]:
+        for k, v in m.get("acabamentos", {}).items():
+            caros[k] = caros.get(k, 0) + v
+    print(f"   acabamentos: {caros}")
+    q = r.get("qualidade", {})
+    regras = sum(1 for m in r["moveis"] if not m.get("elementos"))
+    avisos_1a, correcao = len(a.get("avisos_1a", [])), a.get("correcao_s", 0)
+    print(f"   1a tentativa: {avisos_1a} avisos; correção {correcao} s")
+    print(
+        f"   final: {q.get('avisos')}; parede aproveitada {q.get('aproveitamento')}; "
+        f"descartados {len(r['descartados'])}; móveis pelas regras {regras}"
+    )
     total = a["custo"] + sum(m["custo"] for m in r["moveis"])
     pior = a["segundos"] + max((m["segundos"] for m in r["moveis"]), default=0)
     print(f"   total US$ {total:.4f}; tempo do pedido (arranjo + móvel mais lento) {pior:.1f} s")
@@ -223,7 +351,13 @@ def main() -> None:
     args.add_argument("--comodos", nargs="*", default=list(COMODOS))
     args.add_argument("--timeout", type=float, default=120.0)
     args.add_argument("--json", default="")
+    args.add_argument("--esforco-arranjo", default=ia.ESFORCO_ARRANJO)
+    args.add_argument("--esforco-movel", default=ia.ESFORCO_MOVEL)
+    args.add_argument("--estilo", choices=list(ESTILOS), default="claro")
+    args.add_argument("--nivel", choices=list(ia.NIVEIS), default="intermediario")
     opcoes = args.parse_args()
+    ESCOLHA.update(estilo=ESTILOS[opcoes.estilo], nivel=opcoes.nivel)
+    ia.ESFORCO_ARRANJO, ia.ESFORCO_MOVEL = opcoes.esforco_arranjo, opcoes.esforco_movel
     chave = os.environ.get("PPLANEJADOS_IA_CHAVE") or os.environ.get("ANTHROPIC_API_KEY")
     if not chave:
         raise SystemExit("Sem chave: defina PPLANEJADOS_IA_CHAVE no ambiente.")

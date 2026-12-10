@@ -300,16 +300,18 @@ TipoComodo = Literal[
 ]
 TextoIa = Annotated[str, Field(pattern=r"^[^<>\x00-\x08\x0b-\x1f]*$")]
 Prioridade = Literal["guardar", "circulacao", "visual", "custo"]
+NivelOrcamento = Literal["economico", "intermediario", "alto"]
 
 
 class RespostasComodo(Contrato):
-    """Respostas do usuário antes de gerar: o que precisa ter, a prioridade e as preferências."""
+    """Respostas antes de gerar: o que precisa ter, prioridade, nível e preferências."""
 
     precisa: Annotated[
         list[Annotated[TextoIa, Field(min_length=1, max_length=60)]], Field(max_length=20)
     ] = []
     precisa_outros: Annotated[TextoIa, Field(max_length=300)] = ""
     prioridade: Prioridade
+    nivel: NivelOrcamento = "intermediario"
     preferencias: Annotated[TextoIa, Field(max_length=500)] = ""
 
     @model_validator(mode="after")

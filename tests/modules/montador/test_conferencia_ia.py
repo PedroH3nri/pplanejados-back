@@ -2,7 +2,8 @@
 
 from app.modules.montador.dtos.ambientes import Estilo
 from app.modules.montador.dtos.geracao_ia import ComposicaoIa, MovelArranjo
-from app.modules.montador.services.conferencia_ia import conferir_movel
+from app.modules.montador.services.conferencia_ia import ao_nivel, conferir_movel
+from app.modules.montador.services.geracao_ia import acabamentos
 
 MOVEL = MovelArranjo(
     nome="Estante", parede="A", inicio_mm=0, largura_mm=1200, altura_mm=2000,
@@ -92,3 +93,25 @@ def test_cabideiro_dentro_da_caixa_e_aceito():
     barra = {"tipo": "barra", "x": 618, "y": 1700, "z": 200, "comprimento": 564}
     elementos, problemas = _conferir(caixa, barra)
     assert problemas == [] and [el["tipo"] for el in elementos] == ["caixa", "barra"]
+
+
+def test_nivel_economico_tira_vidro_led_e_metalon():
+    caixa = {"tipo": "caixa", "x": 0, "y": 0, "z": 0, "L": 600, "A": 800, "P": 400,
+             "portas": 1, "folha": "vidro", "led": True, "personalidade": True}  # fmt: skip
+    metalon = {"tipo": "metalon", "x": 600, "y": 0, "z": 0, "L": 600, "A": 800, "P": 400}
+    composicao = ComposicaoIa.model_validate({"elementos": [caixa, metalon]})
+    assert ao_nivel(composicao, "intermediario") == (composicao, [])
+    econ, cortes = ao_nivel(composicao, "economico")
+    assert len(econ.elementos) == 1 and "metalon" in cortes[0]
+    el = econ.elementos[0]
+    assert (el.folha, el.led, el.personalidade) == ("chapa", False, False)
+
+
+def test_acabamentos_levam_metalon_do_estilo_e_nivel():
+    industrial = _estilo("metalon")
+    assert "use os tipos metalon e barra" in acabamentos(industrial, "intermediario")
+    vidro_e_metalon = _estilo("vidro").model_copy(update={"metalon": True})
+    texto = acabamentos(vidro_e_metalon, "alto")
+    assert "portas de vidro" in texto and "também leva metalon" in texto
+    assert "alto padrão" in texto
+    assert "nada de vidro" in acabamentos(vidro_e_metalon, "economico")
