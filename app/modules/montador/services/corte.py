@@ -59,8 +59,17 @@ ESTOQUE_EXEMPLO = (
     ),
 )  # fmt: skip
 TUBOS = {"montante", "travessa-fr", "travessa-lat", "quadro-met", "barra-met"}
-FERRAGENS = {"dobradica", "trilho", "puxador", "trilho-correr", "perfil-porta", "pistao"}
-FITA_4_LADOS = {"porta", "frente", "painel", "prat-met"}
+FERRAGENS = {
+    "dobradica",
+    "tubo-cabide",
+    "suporte-cabide",
+    "trilho",
+    "puxador",
+    "trilho-correr",
+    "perfil-porta",
+    "pistao",
+}
+FITA_4_LADOS = {"porta", "frente", "gav-frente", "painel", "prat-met"}
 SEM_FITA = {"fundo", "gav-fundo", "canto"}
 NOMES = {
     "ripa": "Ripa",
@@ -79,6 +88,9 @@ NOMES = {
     "gav-lateral": "Lateral",
     "gav-traseira": "Contrafrente ou traseira",
     "gav-fundo": "Fundo",
+    "gav-frente": "Frente interna",
+    "calco": "Calço da gaveta interna",
+    "batente": "Batente da sapateira",
     "canto": "Canto arredondado",
 }
 NOMES_CHAPA = {

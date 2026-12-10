@@ -163,6 +163,7 @@ class CaixaIa(_Bloco):
     miolo: Literal["chapa", "palhinha", "vidro", "perfurado"] = "chapa"
     led: bool = False
     personalidade: bool = False
+    interno: Annotated[str, Field(max_length=200)] = ""
 
 
 class NichoIa(_Bloco):

@@ -139,15 +139,29 @@ ALCANCE_DA_GAVETA = 1500
 
 def _gaveta_alta(movel: MovelArranjo, el: Any) -> str:
     """Gaveta com o topo acima do alcance de uma pessoa de estatura média (1.500 mm do chão)."""
-    if el.tipo not in {"gavetas", "gaveteiro"}:
+    if el.tipo == "caixa" and "cabideiro_gaveteiro" in el.interno.lower():
+        itens = _interno_seguro(el.interno)
+        gav = [i.get("gavetas", 3) for i in itens if i["tipo"] == "cabideiro_gaveteiro"]
+        gavetas = max(gav, default=0)
+        topo = movel.altura_do_chao_mm + el.y + el.rodape + ESPESSURA + gavetas * 183
+    elif el.tipo not in {"gavetas", "gaveteiro"}:
         return ""
-    topo = movel.altura_do_chao_mm + el.y + el.A
+    else:
+        topo = movel.altura_do_chao_mm + el.y + el.A
     if topo <= ALCANCE_DA_GAVETA + FOLGA:
         return ""
     return (
         f"gaveta até {topo} mm do chão: acima de {ALCANCE_DA_GAVETA} mm uma pessoa de estatura "
         "média não alcança; use porta, basculante ou maleiro no alto."
     )
+
+
+def _interno_seguro(texto: str) -> list[dict[str, Any]]:
+    """Interno lido sem erro (o erro aparece depois, na conversão)."""
+    try:
+        return interno_da_ia(texto)
+    except ValueError:
+        return []
 
 
 def _fora_do_movel(movel: MovelArranjo, el: Any) -> str:
@@ -265,6 +279,31 @@ def _portas_de(el: Any) -> list[dict[str, Any]]:
     return [_porta(i, el.portas, altura, el) for i in range(el.portas)]
 
 
+TIPOS_INTERNO = {
+    "cabideiro_longo",
+    "cabideiro_curto",
+    "cabideiro_duplo",
+    "cabideiro_gaveteiro",
+    "prateleiras",
+    "sapateira",
+}
+
+
+def interno_da_ia(texto: str) -> list[dict[str, Any]]:
+    """Lê 'cabideiro_gaveteiro:3/cabideiro_longo/prateleiras:4' no interno das colunas."""
+    itens = []
+    for parte in filter(None, (p.strip() for p in texto.lower().split("/"))):
+        tipo, _, numero = parte.partition(":")
+        tipo = tipo.strip()
+        if tipo not in TIPOS_INTERNO:
+            raise ValueError(f"interno '{tipo[:30]}' não existe")
+        item: dict[str, Any] = {"tipo": tipo}
+        if numero.strip().isdigit():
+            item["gavetas" if tipo == "cabideiro_gaveteiro" else "n"] = int(numero)
+        itens.append(item)
+    return itens
+
+
 def _caixa(el: CaixaIa, estilo: Estilo) -> dict[str, Any]:
     """Caixa com portas de giro (lado e dobradiças pela altura) ou de correr."""
     campos = {
@@ -283,6 +322,8 @@ def _caixa(el: CaixaIa, estilo: Estilo) -> dict[str, Any]:
         campos["led"] = "prateleiras"
     if el.abertura == "giro" and el.portas:
         campos["cfgPortas"] = _portas_de(el)
+    if el.interno:
+        campos["interno"] = interno_da_ia(el.interno)[: el.divisorias + 1]
     return campos
 
 

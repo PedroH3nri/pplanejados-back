@@ -125,3 +125,22 @@ def test_gaveta_acima_do_alcance_e_descartada():
     elementos, problemas = _conferir(baixo, alto)
     assert len(elementos) == 1
     assert "estatura média" in problemas[0] and "1800 mm do chão" in problemas[0]
+
+
+def test_interno_do_guarda_roupa_vira_colunas_e_gaveta_interna_alta_e_descartada():
+    """Texto do interno vira as colunas da caixa; gaveta interna fora do alcance sai."""
+    caixa = {"tipo": "caixa", "x": 0, "y": 0, "z": 0, "L": 1200, "A": 2000, "P": 450,
+             "divisorias": 1, "portas": 2}  # fmt: skip
+    ok = caixa | {"interno": "Cabideiro_Gaveteiro:3/cabideiro_longo/prateleiras:4"}
+    elementos, problemas = _conferir(ok)
+    assert problemas == []
+    interno = elementos[0]["interno"]
+    assert [i["tipo"] for i in interno] == ["cabideiro_gaveteiro", "cabideiro_longo"]
+    assert interno[0]["gavetas"] == 3
+    _, problemas = _conferir(caixa | {"interno": "cabideiro_magico"})
+    assert "cabideiro_magico" in problemas[0]
+    alta = caixa | {"y": 0, "A": 600, "interno": "cabideiro_gaveteiro:4"}
+    movel_alto = MOVEL.model_copy(update={"altura_do_chao_mm": 1000})
+    composicao = ComposicaoIa.model_validate({"elementos": [alta]})
+    _, problemas = conferir_movel(movel_alto, composicao, _estilo())
+    assert "estatura média" in problemas[0]

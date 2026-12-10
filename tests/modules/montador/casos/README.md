@@ -44,3 +44,8 @@ Na planta do cômodo:
   pontos dentro ou fora, e o resultado de mudar comprimento e ângulo (gerado pelo back).
 - `conexoes.json` ganhou quatro casos "planta: ..." com as conferências contra a planta (porta, janela,
   pilar, viga, tomada atrás do móvel, cuba longe da água e do esgoto, afastado e fora do ambiente).
+
+No interno do guarda-roupa:
+
+- `geometria.json` ganhou dois casos "guarda-roupa com interno: ..." (cabideiros, gaveteiro interno e
+  sapateira) e `calculo.json` um caso com os dois juntos (tubo oval, suportes e corrediças), gerados pelo back.
