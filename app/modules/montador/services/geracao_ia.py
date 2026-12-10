@@ -139,7 +139,12 @@ Tipos e opções (padrão entre parênteses):
 - caixa: corpo em chapa de 18 mm. divisorias (0), prateleiras (0), rodape em mm (0), portas (0, até
   8), abertura giro|correr (giro; correr com 2 a 4 folhas), abre_para_cima (nao; basculante),
   folha chapa|vidro|espelho, frente lisa|shaker, miolo chapa|palhinha|vidro|perfurado (só shaker),
-  led (nao; nas prateleiras), personalidade (nao).
+  led (nao; nas prateleiras), personalidade (nao), interno (vazio): o que vai dentro de cada
+  coluna, da esquerda para a direita, separado por /: cabideiro_longo, cabideiro_curto,
+  cabideiro_duplo, cabideiro_gaveteiro:N (N gavetas internas atrás da porta, 2 a 4),
+  prateleiras:N, sapateira. Ex.: interno=cabideiro_gaveteiro:3/cabideiro_longo/prateleiras:5.
+  Guarda-roupa e closet SEMPRE com interno: cabideiro em pelo menos metade das colunas e um
+  cabideiro_gaveteiro; coluna de cabide até 1.000 mm de largura e caixa de 550 mm ou mais de fundo.
 - nicho: caixa aberta, sem portas. divisorias, prateleiras, fundo_escuro, led, personalidade.
 - gaveteiro: caixa com gavetas. gavetas 1 a 8 (OBRIGATÓRIA), rodape, frente lisa|shaker,
   trilho telescopico|oculto.

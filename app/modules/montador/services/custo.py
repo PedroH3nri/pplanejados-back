@@ -41,6 +41,7 @@ from app.modules.montador.services.geometria import (
     pecas_do_elemento,
     recortes_tampo,
 )
+from app.modules.montador.services.interno import trilho_interno
 
 AREA_CHAPA_PADRAO = 2750 * 1840
 PRECO_CHAPA = {
@@ -84,6 +85,7 @@ GRUPOS = (
 
 PRECO_BARRA_METALON = {20: 48, 25: 56, 30: 64, 40: 88}
 BARRA_COMERCIAL = 6000
+BARRA_TUBO_OVAL = 3000
 
 
 def _barras_de_metalon(ln: "_Linhas", projeto: Projeto) -> None:
@@ -187,8 +189,11 @@ def ferragens(
         if isinstance(el, Caixa | Nicho):
             d, n = el.divisorias, el.prateleiras
             fz.add("Parafuso 4,0 × 50 (estrutura)", 8 + 4 * d, "un")
-            fz.add("Suporte de prateleira (pino)", 4 * n * (d + 1), "un")
+            pinos = _prateleiras_internas(el) if el.interno else n * (d + 1)
+            fz.add("Suporte de prateleira (pino)", 4 * pinos, "un")
             _grampos(fz, el)
+            if el.interno:
+                _ferragens_interno(fz, el)
         qtd = _qtd_frentes(el)
         m = modelo_puxador(el, puxadores) if qtd else None
         if m and m.forma == "sobreposto" and m.unidade != "m":
@@ -209,6 +214,29 @@ def _ferragens_gavetas(fz: _Ferragens, el: Gaveteiro | Gavetas) -> None:
     if isinstance(el, Gaveteiro):
         fz.add("Parafuso 4,0 × 50 (estrutura)", 8, "un")
         _grampos(fz, el)
+
+
+def _prateleiras_internas(el: Caixa | Nicho) -> int:
+    """Prateleiras soltas do interno (a de cima do gaveteiro interno também vai em pino)."""
+    return sum(1 for p in pecas_do_elemento(el) if p.g == "prateleira")
+
+
+def _ferragens_interno(fz: _Ferragens, el: Caixa | Nicho) -> None:
+    """Tubos cortados na medida, suportes, corrediças e parafusos das gavetas internas."""
+    pecas = pecas_do_elemento(el)
+    tubos = [p for p in pecas if p.g == "tubo-cabide"]
+    for t in tubos:
+        nome = f"Tubo oval cromado 30 × 15 mm, corte de {numero_js(round(t.x1 - t.x0))} mm"
+        fz.add(nome, 1, "un", "barra de 3 m")
+    fz.add("Suporte de tubo oval (flange)", 2 * len(tubos), "un", "um em cada ponta")
+    g, tl = (
+        sum(1 for p in pecas if p.g == "gav-frente"),
+        trilho_interno(el.profundidade, el.espessura),
+    )
+    if tl:
+        fz.add(f"Corrediça telescópica {tl} mm (par)", g, "par", "um par por gaveta")
+    fz.add("Parafuso 3,5 × 12 (fixar corrediça)", g * 14, "un", "7 por corrediça")
+    fz.add("Parafuso 3,5 × 35 (caixa da gaveta)", g * 8, "un")
 
 
 def _grampos(fz: _Ferragens, el: CaixaBase) -> None:
@@ -378,6 +406,8 @@ def _por_elemento(
         tipo = "ocultos com amortecedor" if oculto else "telescópicos"
         nome = f"Par de trilhos {tipo} {_trilho(el)} mm"
         ln.add("Ferragens", nome, el.gavetas, "par", 95 if oculto else 38)
+    if isinstance(el, Caixa | Nicho) and el.interno:
+        _custo_interno(ln, cont, el)
     qtd = _qtd_frentes(el)
     if qtd:
         _puxador_e_frentes(ln, projeto, el, qtd, puxadores)
@@ -389,6 +419,20 @@ def _por_elemento(
     if isinstance(el, Pes):
         nome = f"Pé palito de metal preto {numero_js(el.altura)} mm, com placa e parafusos"
         ln.add("Ferragens", nome, 4, "un", 24)
+
+
+def _custo_interno(ln: _Linhas, cont: _Contagem, el: Caixa | Nicho) -> None:
+    """Tubo oval por barra de 3 m (5% de perda), suportes e trilhos das gavetas internas."""
+    pecas = pecas_do_elemento(el)
+    tubo = sum(p.x1 - p.x0 for p in pecas if p.g == "tubo-cabide")
+    barras = ceil(tubo * 1.05 / BARRA_TUBO_OVAL)
+    ln.add("Ferragens", "Tubo oval cromado 30 × 15 mm (barra de 3 m)", barras, "barra", 38)
+    pares = sum(1 for p in pecas if p.g == "suporte-cabide") / 2
+    ln.add("Ferragens", "Suporte de tubo oval (par)", pares, "par", 3.5)
+    g = sum(1 for p in pecas if p.g == "gav-frente")
+    cont.gavetas += g
+    nome = f"Par de trilhos telescópicos {trilho_interno(el.profundidade, el.espessura)} mm"
+    ln.add("Ferragens", nome, g, "par", 38)
 
 
 def _puxador_e_frentes(
