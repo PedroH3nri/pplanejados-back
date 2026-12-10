@@ -19,10 +19,10 @@ def paredes(planta: dict) -> dict[str, dict]:
     c = {p["letra"]: p["comprimento"] for p in planta["paredes"]}
     largura, fundo = c["A"], c["B"]
     return {
-        "A": {"a": (0, 0), "u": (1, 0), "n": (0, 1)},
-        "B": {"a": (largura, 0), "u": (0, 1), "n": (-1, 0)},
-        "C": {"a": (largura, fundo), "u": (-1, 0), "n": (0, -1)},
-        "D": {"a": (0, fundo), "u": (0, -1), "n": (1, 0)},
+        "A": {"a": (0, 0), "u": (1, 0), "n": (0, 1), "c": largura},
+        "B": {"a": (largura, 0), "u": (0, 1), "n": (-1, 0), "c": fundo},
+        "C": {"a": (largura, fundo), "u": (-1, 0), "n": (0, -1), "c": largura},
+        "D": {"a": (0, fundo), "u": (0, -1), "n": (1, 0), "c": fundo},
     }
 
 
@@ -96,10 +96,31 @@ def _bloqueios(postos: list[dict]) -> list[str]:
         s0, d0 = mv["inicio_mm"], mv["profundidade_mm"]
         frente = _caixa(a["p"], s0, s0 + mv["largura_mm"], d0, d0 + FRENTE_LIVRE, folga=2)
         for o in postos:
-            if o is not a and _cruza_planta(o["ocupa"], frente) and _cruza(o["faixa"], a["faixa"]):
+            if (
+                o is not a
+                and _cruza_planta(o["ocupa"], frente)
+                and _cruza(o["faixa"], a["faixa"])
+                and not _so_no_canto(a, o, frente)
+            ):
                 avisos.append(f"{o['mv']['nome']} bloqueia a frente de {mv['nome']}.")
                 break
     return avisos
+
+
+def _so_no_canto(a: dict, o: dict, frente: Caixa) -> bool:
+    """Móvel de outra parede (até 700 mm) só na frente da ponta morta do canto em L."""
+    if o["mv"]["parede"] == a["mv"]["parede"] or o["mv"]["profundidade_mm"] > 700:
+        return False
+    p, oc = a["p"], o["ocupa"]
+    cantos = [
+        (max(oc[0], frente[0]), max(oc[2], frente[2])),
+        (min(oc[1], frente[1]), min(oc[3], frente[3])),
+    ]
+    ss = [(x - p["a"][0]) * p["u"][0] + (z - p["a"][1]) * p["u"][1] for x, z in cantos]
+    s0, s1, faixa = min(ss), max(ss), o["mv"]["profundidade_mm"] + 50
+    mv, fim = a["mv"], p["c"] - faixa
+    no_inicio = mv["inicio_mm"] <= faixa and s1 <= faixa
+    return no_inicio or (mv["inicio_mm"] + mv["largura_mm"] >= fim and s0 >= fim)
 
 
 def _tv_e_cama(ps: dict, postos: list[dict]) -> list[str]:
