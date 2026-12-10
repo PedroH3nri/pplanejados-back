@@ -98,6 +98,12 @@ class ClienteFalso:
         self.plano, self.movel, self.erro, self.parar = plano, movel or COMPOSICAO, erro, parar
         self.chamadas = []
         self.messages = self
+        self.opcoes = {}
+
+    def with_options(self, **kw):
+        """Imita o cliente com outro tempo limite (o arranjo em segundo plano)."""
+        self.opcoes = kw
+        return self
 
     def parse(self, **kw):
         """Imita messages.parse com saída estruturada."""
@@ -420,7 +426,72 @@ def test_motivo_da_falha_vai_para_o_chat(client, auth, ia):
     assert "a API respondeu 400: Schema is too complex" in r.json()["detail"]
     ia(plano=PLANO, erro=APITimeoutError(request=pedido_http))
     r = client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h)
-    assert "passou de" in r.json()["detail"]
+    assert "tempo limite" in r.json()["detail"]
     ia(plano=PLANO, movel=COMPOSICAO, parar="max_tokens")
     r = client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h)
     assert "passou do limite de" in r.json()["detail"]
+
+
+def test_item_pedido_sem_movel_volta_para_a_correcao(client, auth, ia):
+    ia(plano=PLANO)
+    corpo = client.post(ARRANJO_URL, json=PEDIDO, headers=auth("vendas")).json()
+    assert any(d.startswith("Faltou Guarda-roupa") for d in corpo["descartados"])
+    atendido = {**PLANO, "moveis": [{**m, "atende": [m["nome"]]} for m in PLANO["moveis"]]}
+    ia(plano=atendido)
+    corpo = client.post(ARRANJO_URL, json=PEDIDO, headers=auth("vendas")).json()
+    assert not [d for d in corpo["descartados"] if d.startswith("Faltou")]
+    assert corpo["arranjo"]["moveis"][0]["atende"] == ["Guarda-roupa"]
+
+
+def test_arranjo_em_segundo_plano_e_acompanhado(client, auth, ia, monkeypatch):
+    monkeypatch.setattr(settings, "ia_timeout_arranjo", 140)
+    cliente, h = ia(plano=PLANO), auth("vendas")
+    r = client.post(f"{ARRANJO_URL}/iniciar", json=PEDIDO, headers=h)
+    assert r.status_code == 202, r.text
+    gid = r.json()["geracao_id"]
+    assert cliente.opcoes == {"timeout": 140.0}
+    r = client.get(f"{URL}/{gid}/arranjo", headers=h)
+    assert r.status_code == 200, r.text
+    corpo = r.json()
+    assert [m["nome"] for m in corpo["arranjo"]["moveis"]] == ["Guarda-roupa", "Cabeceira"]
+    assert any("diagonal" in d for d in corpo["descartados"])
+    assert corpo["restantes_hoje"] == settings.ia_limite_dia - 1
+    assert client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h).status_code == 200
+    assert client.get(f"{URL}/{gid}/arranjo", headers=auth("gerente")).status_code == 404
+
+
+def test_arranjo_em_segundo_plano_pensando_e_falha(client, auth, ia, sessao):
+    h = auth("vendas")
+    pedido_http = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    ia(erro=APITimeoutError(request=pedido_http))
+    gid = client.post(f"{ARRANJO_URL}/iniciar", json=PEDIDO, headers=h).json()["geracao_id"]
+    r = client.get(f"{URL}/{gid}/arranjo", headers=h)
+    assert r.status_code == 503 and "tempo limite" in r.json()["detail"]
+    assert client.get(URL, headers=h).json()["restantes_hoje"] == settings.ia_limite_dia
+    registro = sessao.get(MontadorGeracaoIa, gid)
+    registro.plano = {"arranjo_estado": "pensando"}
+    sessao.commit()
+    r = client.get(f"{URL}/{gid}/arranjo", headers=h)
+    assert r.status_code == 202 and r.json() == {"estado": "pensando"}
+    app.dependency_overrides[cliente_ia] = lambda: None
+    assert client.post(f"{ARRANJO_URL}/iniciar", json=PEDIDO, headers=h).status_code == 503
+
+
+def test_tv_em_polegadas_vai_para_a_ia_e_e_conferida(client, auth, ia):
+    h = auth("vendas")
+    respostas = {**RESPOSTAS, "preferencias": "TV de 50 polegadas"}
+    pedido = {**PEDIDO, "respostas": respostas}
+    tv = _movel("Painel de TV", "C", 0, 2400, 2600, 150)
+    cliente = ia(plano={"resumo": "", "moveis": [{**tv, "atende": ["Painel de TV"]}]})
+    gid = client.post(ARRANJO_URL, json=pedido, headers=h).json()["geracao_id"]
+    assert '"tv_polegadas": 50' in _texto(cliente)
+    painel = {"tipo": "painel", "orient": "vertical", "x": 0, "y": 0, "z": 0, "L": 2400,
+              "A": 2600, "P": 30}  # fmt: skip
+    cliente.movel = {"elementos": [painel]}
+    corpo = client.post(f"{URL}/{gid}/moveis/0", json=pedido, headers=h).json()
+    assert any("ficou sem a TV" in p for p in corpo["problemas"])
+    aparelho = {"tipo": "aparelho", "ap": "tv", "x": 600, "y": 900, "z": 30, "L": 1450,
+                "A": 830, "P": 60}  # fmt: skip
+    cliente.movel = {"elementos": [painel, aparelho]}
+    corpo = client.post(f"{URL}/{gid}/moveis/0", json=pedido, headers=h).json()
+    assert any("50 polegadas" in p and "L 1107" in p for p in corpo["problemas"])
