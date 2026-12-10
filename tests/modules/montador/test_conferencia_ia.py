@@ -144,3 +144,34 @@ def test_interno_do_guarda_roupa_vira_colunas_e_gaveta_interna_alta_e_descartada
     composicao = ComposicaoIa.model_validate({"elementos": [alta]})
     _, problemas = conferir_movel(movel_alto, composicao, _estilo())
     assert "estatura média" in problemas[0]
+
+
+def test_caixa_com_4_portas_ganha_divisoria_para_cada_par_de_dobradicas():
+    caixa = {"tipo": "caixa", "x": 0, "y": 0, "z": 0, "L": 1200, "A": 2000, "P": 450, "portas": 4}
+    elementos, problemas = _conferir(caixa)
+    assert problemas == []
+    cx = elementos[0]
+    assert cx["D"] == 1 and cx["n"] == 4
+    assert [c["lado"] for c in cx["cfgPortas"]] == ["esquerda", "direita", "esquerda", "direita"]
+
+
+def test_porta_avulsa_com_dobradica_no_meio_do_vao_e_recusada():
+    nicho = NICHO | {"L": 1200}
+    no_ar = {"tipo": "porta", "x": 300, "y": 0, "z": 400, "L": 300, "A": 800, "lado": "esquerda"}
+    na_lateral = {"tipo": "porta", "x": 0, "y": 0, "z": 400, "L": 600, "A": 800, "lado": "esquerda"}
+    _, problemas = _conferir(nicho, no_ar)
+    assert len(problemas) == 1 and "dobradiça" in problemas[0]
+    _, problemas = _conferir(nicho, na_lateral)
+    assert problemas == []
+
+
+def test_porta_acima_do_alcance_e_descartada():
+    baixa = {"tipo": "caixa", "x": 0, "y": 0, "z": 0, "L": 600, "A": 2000, "P": 450, "portas": 2}
+    maleiro = MOVEL.model_copy(update={"altura_do_chao_mm": 2000, "altura_mm": 500})
+    alta = {"tipo": "caixa", "x": 0, "y": 0, "z": 0, "L": 600, "A": 500, "P": 450, "portas": 2}
+    aberta = alta | {"portas": 0}
+    assert _conferir(baixa)[1] == []
+    _, problemas = conferir_movel(
+        maleiro, ComposicaoIa.model_validate({"elementos": [alta, aberta]}), _estilo()
+    )
+    assert len(problemas) == 1 and "2000 mm do chão" in problemas[0]
