@@ -159,18 +159,17 @@ def test_movel_montado_por_elemento_e_conferido(client, auth, ia):
     assert r.status_code == 200, r.text
     corpo = r.json()
     tipos = [e["tipo"] for e in corpo["elementos"]]
-    assert tipos == ["caixa", "gaveteiro", "nicho", "caixa", "painel"]
-    correr, gav, nicho, basculante, testeira = corpo["elementos"]
+    assert tipos == ["caixa", "gaveteiro", "nicho", "painel"]
+    correr, gav, nicho, testeira = corpo["elementos"]
     assert correr["abertura"] == "correr" and correr["n"] == 2 and correr["D"] == 1
     assert correr["puxModelo"] == "perfil-al" and correr["id"] == "e1"
     assert gav["G"] == 3 and nicho["led"] == "prateleiras"
-    assert basculante["cfgPortas"][0]["lado"] == "cima"
-    assert basculante["cfgPortas"][0]["folha"] == "vidro"
     assert testeira["e"] == 18 and testeira["cor"] == "contraste"
     problemas = " | ".join(corpo["problemas"])
+    assert "Elemento 4 (caixa): porta começando a 2200 mm do chão" in problemas
     assert "Elemento 6 (caixa): fica dentro do elemento 1" in problemas
     assert "Elemento 7 (caixa): passa da largura" in problemas
-    assert "Elemento 8 (caixa)" in problemas and "correr" in problemas
+    assert "Elemento 8 (caixa): porta começando a 2200" in problemas
     assert "Elemento 9 (painel)" in problemas
     texto = _texto(cliente, 1)
     assert "Móvel a montar:" in texto and '"nome":"Guarda-roupa"' in texto

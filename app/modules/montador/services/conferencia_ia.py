@@ -1,5 +1,6 @@
 """Conferência do que a IA devolve: arranjo contra a planta e elementos contra o volume do móvel."""
 
+from math import ceil
 from typing import Any
 
 from pydantic import TypeAdapter, ValidationError
@@ -113,13 +114,16 @@ def conferir_movel(
     """Converte e confere cada elemento; devolve os aceitos (formato do projeto) e os problemas."""
     aceitos: list[tuple[Any, dict[str, Any]]] = []
     problemas: list[str] = []
-    for i, el in enumerate(composicao.elementos, start=1):
+    for i, el_ia in enumerate(composicao.elementos, start=1):
+        el = portas_nas_colunas(el_ia) if isinstance(el_ia, CaixaIa) else el_ia
         nome = f"Elemento {i} ({el.tipo})"
         anteriores = [a for a, _ in aceitos]
         motivo = (
             _fora_do_movel(movel, el)
             or _gaveta_alta(movel, el)
+            or _porta_alta(movel, el)
             or _sem_vao(el, anteriores)
+            or _dobradica_no_ar(el, anteriores)
             or _sobreposto(el, anteriores)
         )
         if motivo:
@@ -156,6 +160,25 @@ def _gaveta_alta(movel: MovelArranjo, el: Any) -> str:
     )
 
 
+ALCANCE_DA_PORTA = 1900
+
+
+def _porta_alta(movel: MovelArranjo, el: Any) -> str:
+    """Porta ou basculante começando acima de 1.900 mm do chão (puxador fora do alcance)."""
+    if isinstance(el, CaixaIa) and el.portas:
+        baixo = movel.altura_do_chao_mm + el.y + el.rodape
+    elif isinstance(el, PortaIa):
+        baixo = movel.altura_do_chao_mm + el.y
+    else:
+        return ""
+    if baixo <= ALCANCE_DA_PORTA + FOLGA:
+        return ""
+    return (
+        f"porta começando a {baixo} mm do chão: acima de {ALCANCE_DA_PORTA} mm não se alcança o "
+        "puxador; suba a porta de baixo inteira até o topo, ou use testeira ou nicho aberto."
+    )
+
+
 def _interno_seguro(texto: str) -> list[dict[str, Any]]:
     """Interno lido sem erro (o erro aparece depois, na conversão)."""
     try:
@@ -182,6 +205,36 @@ def _sem_vao(el: Any, aceitos: list[Any]) -> str:
     if isinstance(el, PortaIa) and not any(_na_frente(n, el) for n in _nichos(aceitos)):
         return "porta precisa ficar na frente do vão de um nicho já montado."
     return ""
+
+
+def portas_nas_colunas(el: CaixaIa) -> CaixaIa:
+    """Mais de 2 portas de giro: 1 ou 2 por coluna, cada dobradiça com lateral ou divisória."""
+    if el.abertura != "giro" or el.abre_para_cima or el.portas <= 2:
+        return el
+    colunas = max(el.divisorias + 1, ceil(el.portas / 2))
+    por_coluna = min(2, max(1, round(el.portas / colunas)))
+    return el.model_copy(update={"divisorias": colunas - 1, "portas": por_coluna * colunas})
+
+
+def _dobradica_no_ar(el: Any, aceitos: list[Any]) -> str:
+    """Porta avulsa de giro com a dobradiça no meio do vão, sem lateral nem divisória atrás."""
+    if not isinstance(el, PortaIa) or el.lado == "cima":
+        return ""
+    nichos = [n for n in _nichos(aceitos) if _na_frente(n, el)]
+    x = el.x if el.lado == "esquerda" else el.x + el.L
+    if any(_sobre_montante(n, x) for n in nichos):
+        return ""
+    return (
+        "a dobradiça da porta cai no meio do vão, sem lateral nem divisória atrás; "
+        "alinhe a porta com uma divisória do nicho ou ponha uma divisória ali."
+    )
+
+
+def _sobre_montante(nicho: NichoIa, x: float) -> bool:
+    """Diz se a borda x da porta fica sobre uma lateral ou divisória do nicho."""
+    vao = (nicho.L - 2 * ESPESSURA - nicho.divisorias * ESPESSURA) / (nicho.divisorias + 1)
+    inicios = [nicho.x + k * (vao + ESPESSURA) for k in range(nicho.divisorias + 2)]
+    return any(i - 3 <= x <= i + ESPESSURA + 3 for i in inicios)
 
 
 def _nichos(aceitos: list[Any]) -> list[NichoIa]:
@@ -328,10 +381,15 @@ def _caixa(el: CaixaIa, estilo: Estilo) -> dict[str, Any]:
 
 
 def _porta(i: int, n: int, altura: float, el: CaixaIa) -> dict[str, Any]:
-    """Configuração de uma porta de giro: metade abre para cada lado; basculante abre para cima."""
+    """Porta de giro: 2 por coluna abrem uma para cada lado; basculante abre para cima."""
     if el.abre_para_cima:
         return {"lado": "cima", "dob": 2, "folha": el.folha}
-    lado = "direita" if n == 1 else ("esquerda" if i < n / 2 else "direita")
+    colunas = el.divisorias + 1 if n > 2 else 1
+    por_coluna = max(1, n // colunas)
+    if por_coluna == 2:
+        lado = "esquerda" if i % 2 == 0 else "direita"
+    else:
+        lado = "direita" if n == 1 else ("esquerda" if i < n / 2 else "direita")
     return {"lado": lado, "dob": dob_recomendadas(altura), "folha": el.folha}
 
 

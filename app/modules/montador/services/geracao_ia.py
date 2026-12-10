@@ -176,17 +176,22 @@ Exemplo: {"tipo": "caixa", "x": 0, "y": 100, "z": 0, "L": 800, "A": 2100, "P": 5
 Regras de marcenaria:
 - Elementos não se sobrepõem (exceto cuba, tapete e pendente). Nada passa do volume do móvel.
 - Módulos de porta de giro com até 900 mm de largura (2 portas acima de 600 mm); gaveteiro até
-  900 mm. Prefira gavetas a portas no balcão; nichos e vidro em sequência, num bloco só.
-- Aproveite até o teto: basculantes ou maleiro em cima e testeira em cor de contraste.
+  900 mm. Toda dobradiça precisa de lateral ou divisória atrás: caixa com mais de 2 portas tem
+  uma divisória a cada 1 ou 2 portas; porta avulsa encosta a borda da dobradiça numa lateral ou
+  divisória do nicho. Prefira gavetas a portas no balcão; nichos e vidro em sequência, num bloco só.
+- Aproveite até o teto com portas inteiras: porta ou basculante só com a borda de baixo até
+  1.900 mm do chão (altura_do_chao_mm + y + rodape), para alcançar o puxador; porta mais alta é
+  descartada. Para chegar ao teto, a porta de baixo sobe inteira até o topo; senão, testeira em
+  cor de contraste ou nicho aberto.
 - Materiais, cores e puxador vêm do estilo: não escolha textura.
 - personalidade: marque em poucos elementos (caixa, porta, nicho ou painel) onde entra o ponto de
   personalidade do estilo (vidro nas portas, palhinha, nicho com LED, ripado). O sistema aplica.
 - Guarda-roupa e armário fechado têm portas em todos os módulos (portas=2, ou abertura=correr no
   de correr). Por dentro: cabideiro (barra dentro da caixa, com pelo menos 1.000 mm livres
-  embaixo), prateleiras, gaveteiro de até 900 mm de altura e maleiro em cima; nunca gaveteiro do
-  chão ao teto.
+  embaixo), prateleiras, gaveteiro de até 900 mm de altura e maleiro por dentro, atrás da porta
+  inteira (sem caixa de maleiro com porta própria em cima); nunca gaveteiro do chão ao teto.
 - Estatura média (1,70 m): gavetas só até 1.500 mm do chão (conte altura_do_chao_mm + y + A).
-  Acima disso, portas, basculantes ou maleiro; gaveta no alto é descartada.
+  Acima disso, só porta que começa abaixo de 1.900 mm; gaveta no alto é descartada.
 - Cuba e cooktop vão como opção do tampo de pedra (cuba=simples); não use aparelho cuba nele.
 - Até 40 elementos. "observacao" diz em uma frase o que foi pensado."""
 )
