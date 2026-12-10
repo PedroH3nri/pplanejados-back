@@ -105,6 +105,11 @@ Regras do arranjo:
   paredes (a cama, que avança uns 2.100 mm da parede, é a que mais bloqueia).
 - Com cama e TV no cômodo, a TV fica na parede de frente para os pés da cama (a parede oposta à
   da cabeceira); se não der, a cama vira para a parede da TV.
+- Canto em L: o móvel da parede vizinha começa depois da profundidade do que já ocupa o canto
+  (balcão de 600 no fim da parede A: o da parede B começa em inicio_mm 600 ou mais). O mesmo vale
+  para aéreos acima, com a profundidade do aéreo. A cama conta com uns 2.100 mm de profundidade
+  e os criados-mudos com uns 450: confira os dois cantos da parede da cama antes de pôr móvel
+  nas paredes vizinhas.
 - Cada móvel cabe inteiro num trecho livre da sua parede; móveis da mesma parede não se cruzam
   (um aéreo pode ficar acima de um balcão, com altura_do_chao maior).
 - Móvel alto vai até perto do teto: no máximo 150 mm de folga (que vira testeira).

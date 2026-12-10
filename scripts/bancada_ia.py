@@ -228,7 +228,7 @@ def _medir(cliente: Anthropic, modelo: str, instrucoes: str, texto: str, formato
     try:
         saida, erro = ia._chamar(cliente, instrucoes, texto, formato, reg, tokens, esforco), ""
     except (APIError, ValidationError, ValueError) as falha:
-        saida, erro = None, ia.motivo_da_falha(falha)
+        saida, erro = None, f"{ia.motivo_da_falha(falha)} {str(falha)[:300]}"
     segundos = time.monotonic() - inicio
     custo = _custo(modelo, reg.tokens_entrada, reg.tokens_saida)
     return saida, {
