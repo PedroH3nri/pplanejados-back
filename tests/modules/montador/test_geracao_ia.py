@@ -143,7 +143,7 @@ def test_arranjo_conferido_contra_a_planta(client, auth, ia):
     chamada = cliente.chamadas[0]
     assert chamada["model"] == settings.ia_modelo
     assert chamada["output_format"] is ArranjoIa
-    assert chamada["output_config"] == {"effort": "medium"}
+    assert chamada["output_config"] == {"effort": geracao_ia.ESFORCO_ARRANJO}
     texto = _texto(cliente)
     assert '"prioridade": "guardar o máximo possível"' in texto
     assert "Portas de correr" in texto and "<respostas>" in texto
@@ -363,7 +363,11 @@ def test_pedido_guarda_respostas_e_estado_de_cada_movel(client, auth, ia, sessao
     gid = client.post(ARRANJO_URL, json=PEDIDO, headers=h).json()["geracao_id"]
     registro = sessao.get(MontadorGeracaoIa, gid)
     sessao.refresh(registro)
-    assert registro.plano["respostas"] == {"precisa": RESPOSTAS["precisa"], "prioridade": "guardar"}
+    assert registro.plano["respostas"] == {
+        "precisa": RESPOSTAS["precisa"],
+        "prioridade": "guardar",
+        "nivel": "intermediario",
+    }
     assert [m["estado"] for m in registro.plano["moveis"]] == ["pendente", "pendente"]
     for _ in range(geracao_ia.COMPOSICOES_POR_MOVEL):
         client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h)

@@ -84,6 +84,29 @@ def _cruza(a: tuple[float, float], b: tuple[float, float]) -> bool:
     return min(a[1], b[1]) - max(a[0], b[0]) > FOLGA
 
 
+_SEM_LUXO = {
+    "folha": "chapa",
+    "miolo": "chapa",
+    "led": False,
+    "personalidade": False,
+    "prateleira_de_vidro": False,
+}
+
+
+def ao_nivel(composicao: ComposicaoIa, nivel: str) -> tuple[ComposicaoIa, list[str]]:
+    """No nível econômico tira vidro, espelho, palhinha, LED e metalon; nos outros não muda."""
+    if nivel != "economico":
+        return composicao, []
+    elementos, cortes = [], []
+    for i, el in enumerate(composicao.elementos, start=1):
+        if el.tipo == "metalon":
+            cortes.append(f"Elemento {i} (metalon) descartado: o nível econômico não leva metalon.")
+            continue
+        trocas = {k: v for k, v in _SEM_LUXO.items() if k in type(el).model_fields}
+        elementos.append(el.model_copy(update=trocas))
+    return composicao.model_copy(update={"elementos": elementos}), cortes
+
+
 def conferir_movel(
     movel: MovelArranjo, composicao: ComposicaoIa, estilo: Estilo
 ) -> tuple[list[dict[str, Any]], list[str]]:
