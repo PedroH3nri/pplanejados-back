@@ -67,7 +67,14 @@ Agora decida o ARRANJO: que móveis o cômodo terá, em que parede e com que vol
 os móveis; descreva em "intencao" (uma frase) como cada um será por dentro e por fora.
 
 Regras do arranjo:
-- Atenda o que precisa ter e a prioridade. Use todo o espaço útil sem lotar.
+- Atenda o que precisa ter e a prioridade. Depois, leia os trechos livres que sobraram: aproveite
+  o espaço ao máximo, com armários, estantes ou nichos que façam sentido no cômodo, sem lotar e
+  sem fechar a passagem (com prioridade "circulação", deixe mais paredes livres).
+- Nenhum móvel bloqueia a frente de outro: na frente de armário, guarda-roupa, balcão, gaveteiro
+  e estante ficam 700 mm livres para abrir portas e gavetas, contando os móveis das outras
+  paredes (a cama, que avança uns 2.100 mm da parede, é a que mais bloqueia).
+- Com cama e TV no cômodo, a TV fica na parede de frente para os pés da cama (a parede oposta à
+  da cabeceira); se não der, a cama vira para a parede da TV.
 - Cada móvel cabe inteiro num trecho livre da sua parede; móveis da mesma parede não se cruzam
   (um aéreo pode ficar acima de um balcão, com altura_do_chao maior).
 - Móvel alto vai até perto do teto: no máximo 150 mm de folga (que vira testeira).
