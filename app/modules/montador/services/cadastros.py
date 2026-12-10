@@ -1,6 +1,6 @@
-"""Cadastros do montador no banco: texturas, puxadores, pedras, valores, regras e permissões.
+"""Cadastros do montador no banco: catálogo, valores, regras e permissões.
 
-Gerente e marceneiro editam texturas, puxadores e pedras; mão de obra e margem só o gerente.
+Gerente e marceneiro editam texturas, puxadores, molduras e pedras; valores só o gerente.
 O cálculo de orçamentos novos lê o catálogo daqui; o que já foi salvo fica congelado.
 """
 
@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.montador.dtos.cadastros import (
     LinhaPermissao,
+    MolduraCadastro,
     Pedra,
     PuxadorCadastro,
     Regra,
@@ -19,13 +20,19 @@ from app.modules.montador.dtos.cadastros import (
 )
 from app.modules.montador.dtos.calculo import ParametrosCusto
 from app.modules.montador.dtos.catalogo import ModeloPuxador, Textura
+from app.modules.montador.dtos.moldura import ModeloMoldura
 from app.modules.montador.models.catalogo import (
+    MontadorModeloMoldura,
     MontadorModeloPuxador,
     MontadorPedra,
     MontadorTextura,
     MontadorValor,
 )
-from app.modules.montador.services.catalogo import PUXADORES_PADRAO, TEXTURAS_PADRAO
+from app.modules.montador.services.catalogo import (
+    MOLDURAS_PADRAO,
+    PUXADORES_PADRAO,
+    TEXTURAS_PADRAO,
+)
 from app.modules.montador.services.custo import PEDRAS_PADRAO
 from app.shared.permissoes import MATRIZ, Acao, Perfil, pode
 
@@ -37,6 +44,17 @@ VALORES_PADRAO = Valores(
     margem_padrao=35,
     margem_minima=25,
     desconto_maximo=8,
+)
+_MEDIDAS_MOLDURA = (
+    "larg",
+    "prof",
+    "raio",
+    "vao",
+    "filete",
+    "canal",
+    "passo",
+    "margem",
+    "usinagem",
 )
 _MEDIDAS_PUXADOR = (
     "comprimento",
@@ -61,7 +79,7 @@ REGRAS = (
 PERMISSOES = (
     ("Montar móveis e usar os móveis salvos", Acao.USAR_MONTADOR),
     ("Salvar móvel no orçamento", Acao.SALVAR_ORCAMENTO),
-    ("Editar texturas, puxadores e pedras", Acao.EDITAR_CADASTROS),
+    ("Editar texturas, puxadores, molduras e pedras", Acao.EDITAR_CADASTROS),
     ("Ver custos e margem", Acao.VER_CUSTOS),
     ("Editar valores de mão de obra e margem", Acao.EDITAR_CUSTOS),
     ("Mexer no estoque, fornecedores e pedidos de compra", Acao.EDITAR_INVENTARIO),
@@ -107,6 +125,20 @@ def salvar_puxador(sessao: Session, papel: str, modelo: PuxadorCadastro) -> Puxa
     _checar(papel, Acao.EDITAR_CADASTROS)
     dados = modelo.model_dump(by_alias=False, exclude={"tem_foto"})
     return _puxador(_gravar(sessao, MontadorModeloPuxador, modelo.id, dados))
+
+
+def listar_molduras(sessao: Session, todas: bool = False) -> list[MolduraCadastro]:
+    """Modelos de moldura (só os ativos, ou todos para o cadastro), por nome."""
+    consulta = select(MontadorModeloMoldura).order_by(MontadorModeloMoldura.nome)
+    if not todas:
+        consulta = consulta.where(MontadorModeloMoldura.ativo)
+    return [_moldura(m) for m in sessao.scalars(consulta)]
+
+
+def salvar_moldura(sessao: Session, papel: str, modelo: MolduraCadastro) -> MolduraCadastro:
+    """Cria ou atualiza um modelo de moldura; só gerente e marceneiro."""
+    _checar(papel, Acao.EDITAR_CADASTROS)
+    return _moldura(_gravar(sessao, MontadorModeloMoldura, modelo.id, modelo.model_dump()))
 
 
 def listar_pedras(sessao: Session, todas: bool = False) -> list[Pedra]:
@@ -166,7 +198,7 @@ def precos_atuais(sessao: Session) -> dict:
 
 
 def catalogo(sessao: Session) -> dict:
-    """Puxadores, texturas e pedras ativos no formato que o cálculo usa."""
+    """Puxadores, texturas, pedras e molduras ativos no formato que o cálculo usa."""
     puxadores = {
         p.id: ModeloPuxador(**p.model_dump(exclude={"ativo", "tem_foto"}))
         for p in listar_puxadores(sessao)
@@ -176,10 +208,14 @@ def catalogo(sessao: Session) -> dict:
         for t in listar_texturas(sessao)
     )
     pedras = {p.id: (p.nome, p.preco_m2, p.recorte) for p in listar_pedras(sessao)}
+    molduras = {
+        m.id: ModeloMoldura(**m.model_dump(exclude={"ativo"})) for m in listar_molduras(sessao)
+    }
     return {
         "puxadores": puxadores or None,
         "texturas": texturas or TEXTURAS_PADRAO,
         "pedras": pedras or None,
+        "molduras": molduras or None,
     }
 
 
@@ -217,6 +253,8 @@ def semear(sessao: Session) -> None:
     """Grava o catálogo inicial do protótipo quando as tabelas estão vazias."""
     if sessao.scalar(select(MontadorModeloPuxador.id).limit(1)) is None:
         sessao.add_all(MontadorModeloPuxador(**m.model_dump()) for m in PUXADORES_PADRAO)
+    if sessao.scalar(select(MontadorModeloMoldura.id).limit(1)) is None:
+        sessao.add_all(MontadorModeloMoldura(**m.model_dump()) for m in MOLDURAS_PADRAO)
     if sessao.scalar(select(MontadorTextura.id).limit(1)) is None:
         sessao.add_all(MontadorTextura(**t.model_dump()) for t in TEXTURAS_PADRAO)
     if sessao.scalar(select(MontadorPedra.id).limit(1)) is None:
@@ -285,6 +323,14 @@ def _puxador(m: MontadorModeloPuxador) -> PuxadorCadastro:
         dados[campo] = float(dados[campo])
     dados["tem_foto"] = bool(m.foto)
     return PuxadorCadastro.model_validate(dados)
+
+
+def _moldura(m: MontadorModeloMoldura) -> MolduraCadastro:
+    """Linha de moldura como DTO do cadastro, com as medidas em float."""
+    dados = _dados(m, MolduraCadastro.model_fields)
+    for campo in _MEDIDAS_MOLDURA:
+        dados[campo] = float(dados[campo])
+    return MolduraCadastro.model_validate(dados)
 
 
 def _pedra(p: MontadorPedra) -> Pedra:

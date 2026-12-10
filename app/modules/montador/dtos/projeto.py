@@ -5,6 +5,7 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, model_validator
 
 from app.modules.montador.dtos.base import Contrato, Identificador
+from app.modules.montador.dtos.moldura import ModeloMoldura
 from app.modules.montador.dtos.planta import Planta
 
 VERSAO_ESQUEMA = 1
@@ -30,6 +31,8 @@ class ElementoBase(Contrato):
     y: Altura = 0
     z: Posicao = 0
     rot: Literal[0, 90, 180, 270] = 0
+    componente: Identificador | None = Field(None, alias="comp")
+    bloco: Identificador | None = None
 
 
 class Painel(ElementoBase):
@@ -39,7 +42,10 @@ class Painel(ElementoBase):
     orient: Literal["lateral", "horizontal", "vertical"]
     espessura: Espessura = Field(alias="e")
     mat: Literal["mdf", "mdp", "compensado", "hdf", "pedra"] = "mdf"
-    papel: Literal["divisoria", "prateleira", "fundo", "porta"] | None = None
+    papel: (
+        Literal["divisoria", "prateleira", "fundo", "porta", "lateral", "base", "tampo", "rodape"]
+        | None
+    ) = None
     raio: Raio = 0
     cantos: Literal["todos", "frente", "cima"] = "todos"
     ripado: bool = False
@@ -109,9 +115,11 @@ Trilho = Literal["telescopico", "oculto"]
 
 
 class Acabamento(Contrato):
-    """Frente lisa ou com moldura shaker (fresada ou de 4 réguas com miolo) e o puxador."""
+    """Frente lisa ou com moldura (modelo do cadastro ou shaker antigo) e o puxador."""
 
     frente: Literal["lisa", "shaker"] = "lisa"
+    moldura_modelo: Identificador | None = Field(None, alias="molModelo")
+    modelo_moldura: ModeloMoldura | None = Field(None, alias="modeloMoldura")
     moldura_largura: Literal[50, 65, 80] = Field(65, alias="molLarg")
     moldura_rebaixo: Literal[3, 4, 6] = Field(4, alias="molProf")
     moldura_perfil: Literal["reto", "chanfrado", "boleado"] = Field("reto", alias="molPerfil")
