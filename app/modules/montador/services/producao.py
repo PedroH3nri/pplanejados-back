@@ -6,6 +6,7 @@ código P01.. da etiqueta é o mesmo no plano, no PDF e na montagem.
 
 from app.modules.montador.dtos.calculo import Calculo, PecaCorte
 from app.modules.montador.dtos.catalogo import ModeloPuxador, Textura
+from app.modules.montador.dtos.moldura import ModeloMoldura
 from app.modules.montador.dtos.producao import (
     EtapaProducao,
     Etiqueta,
@@ -29,7 +30,7 @@ from app.modules.montador.dtos.projeto import (
     Projeto,
 )
 from app.modules.montador.services.aparelhos import arred
-from app.modules.montador.services.catalogo import TEXTURAS_PADRAO
+from app.modules.montador.services.catalogo import TEXTURAS_PADRAO, modelo_moldura
 from app.modules.montador.services.corte import nome_elemento, numero_js
 from app.modules.montador.services.custo import NOME_MATERIAL, PEDRAS_PADRAO
 from app.modules.montador.services.geometria import (
@@ -164,14 +165,31 @@ def usinagem(el: Elemento, p: Peca) -> str:
     return _usinagem_simples(el, p)
 
 
+def descrever_moldura(m: ModeloMoldura) -> str:
+    """Moldura do cadastro em texto para a etiqueta: nome, medidas que a CNC precisa e se pinta."""
+    n = numero_js
+    if m.desenho == "canais":
+        sentido = "horizontais" if m.sentido == "horizontal" else "verticais"
+        margem = f", margem {n(m.margem)} mm" if m.margem else ""
+        desenho = f"canais de {n(m.canal)} mm a cada {n(m.passo)} mm ({sentido}){margem}"
+    else:
+        filete = f" + filete {n(m.filete)} mm a {n(m.vao)} mm" if m.desenho == "duplo" else ""
+        cantos = {"arco": ", arco no topo", "redondos": f", cantos raio {n(m.raio)} mm"}
+        desenho = f"quadro {n(m.larg)} mm{filete}{cantos.get(m.cantos, '')}, perfil {m.perfil}"
+    pintar = " · pintar" if m.pintar else ""
+    return f"{m.nome}: {desenho}, rebaixo {n(m.prof)} mm{pintar}"
+
+
 def _shaker(el: Elemento, p: Peca) -> str:
-    """Texto da moldura shaker fresada, quando a frente ou a porta de chapa leva."""
+    """Texto da moldura fresada, quando a frente ou a porta de chapa leva."""
     if not isinstance(el, Caixa | Porta | Gaveteiro | Gavetas) or not p.moldura:
         return ""
-    return (
-        f"moldura shaker {el.moldura_largura} mm, rebaixo {el.moldura_rebaixo} mm "
-        f"{el.moldura_perfil} · pintar"
-    )
+    if el.moldura_modelo is None:
+        return (
+            f"moldura shaker {el.moldura_largura} mm, rebaixo {el.moldura_rebaixo} mm "
+            f"{el.moldura_perfil} · pintar"
+        )
+    return f"moldura {descrever_moldura(modelo_moldura(el))}"
 
 
 def _usinagem_simples(el: Elemento, p: Peca) -> str:

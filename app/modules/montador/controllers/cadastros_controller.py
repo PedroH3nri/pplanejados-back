@@ -1,4 +1,4 @@
-"""Rotas dos Cadastros do montador: texturas, puxadores, pedras, mão de obra e margem."""
+"""Rotas dos Cadastros do montador: texturas, puxadores, molduras, pedras, mão de obra e margem."""
 
 from typing import Annotated, Literal
 
@@ -9,6 +9,7 @@ from app.modules.auditoria.services.auditoria_service import registrar
 from app.modules.montador.dtos.cadastros import (
     EntradaFoto,
     LinhaPermissao,
+    MolduraCadastro,
     Pedra,
     PuxadorCadastro,
     Regra,
@@ -60,6 +61,23 @@ def salvar_puxador(
     _mesmo_id(item_id, dados.id)
     salvo = servico.salvar_puxador(sessao, usuario.perfil, dados)
     _auditar(sessao, usuario, "puxador", dados.model_dump(mode="json"), request)
+    return salvo
+
+
+@router.get("/molduras")
+def molduras(usuario: Leitor, sessao: SessaoBanco) -> list[MolduraCadastro]:
+    """Todos os modelos de moldura, inclusive os fora de linha."""
+    return servico.listar_molduras(sessao, todas=True)
+
+
+@router.put("/molduras/{item_id}")
+def salvar_moldura(
+    item_id: str, dados: MolduraCadastro, usuario: Editor, sessao: SessaoBanco, request: Request
+) -> MolduraCadastro:
+    """Cria ou atualiza o modelo de moldura; o 3D e o custo saem das medidas."""
+    _mesmo_id(item_id, dados.id)
+    salvo = servico.salvar_moldura(sessao, usuario.perfil, dados)
+    _auditar(sessao, usuario, "moldura", dados.model_dump(mode="json"), request)
     return salvo
 
 

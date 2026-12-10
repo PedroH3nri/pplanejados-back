@@ -1,6 +1,8 @@
 """Catálogo inicial do montador (o mesmo do protótipo). No sistema vem dos cadastros no banco."""
 
 from app.modules.montador.dtos.catalogo import ModeloPuxador, Textura
+from app.modules.montador.dtos.moldura import ModeloMoldura
+from app.modules.montador.dtos.projeto import Acabamento, Projeto
 
 
 def _modelo(id_: str, nome: str, forma: str, **medidas: object) -> ModeloPuxador:
@@ -156,3 +158,106 @@ TEXTURAS_PADRAO = tuple(
 def puxadores_por_id(modelos: tuple[ModeloPuxador, ...] = PUXADORES_PADRAO) -> dict:
     """Indexa os modelos de puxador pelo id."""
     return {m.id: m for m in modelos}
+
+
+def _moldura(id_: str, nome: str, desenho: str, **medidas: object) -> ModeloMoldura:
+    """Cria um modelo de moldura com os padrões do protótipo."""
+    return ModeloMoldura.model_validate({"id": id_, "nome": nome, "desenho": desenho, **medidas})
+
+
+MOLDURAS_PADRAO = (
+    _moldura("shaker-65", "Shaker 65", "quadro", miolo=True, codigo="MD-SH65"),
+    _moldura(
+        "shaker-fino",
+        "Shaker fino 35",
+        "quadro",
+        larg=35,
+        perfil="chanfrado",
+        miolo=True,
+        codigo="MD-SH35",
+    ),
+    _moldura(
+        "quadro-duplo",
+        "Quadro duplo com filete",
+        "duplo",
+        larg=55,
+        vao=25,
+        filete=10,
+        usinagem=52,
+        codigo="MD-QD",
+    ),
+    _moldura(
+        "cantos-redondos",
+        "Quadro de cantos redondos",
+        "quadro",
+        larg=60,
+        cantos="redondos",
+        raio=60,
+        usinagem=48,
+        codigo="MD-CR",
+    ),
+    _moldura(
+        "arco", "Moldura em arco", "quadro", larg=60, cantos="arco", usinagem=65, codigo="MD-ARC"
+    ),
+    _moldura(
+        "ripado-vertical",
+        "Ripado vertical",
+        "canais",
+        canal=8,
+        passo=30,
+        usinagem=70,
+        codigo="MD-RPV",
+    ),
+    _moldura(
+        "frisos-horizontais",
+        "Frisos horizontais",
+        "canais",
+        sentido="horizontal",
+        canal=6,
+        passo=120,
+        prof=3,
+        usinagem=45,
+        codigo="MD-FRH",
+    ),
+)
+
+
+def molduras_por_id(modelos: tuple[ModeloMoldura, ...] = MOLDURAS_PADRAO) -> dict:
+    """Indexa os modelos de moldura pelo id."""
+    return {m.id: m for m in modelos}
+
+
+def modelo_moldura(el: Acabamento) -> ModeloMoldura:
+    """Moldura da frente: a cópia guardada, o modelo do catálogo ou o shaker antigo do móvel."""
+    if el.modelo_moldura is not None:
+        return el.modelo_moldura
+    escolhido = molduras_por_id().get(el.moldura_modelo or "")
+    return escolhido or ModeloMoldura(
+        id="shaker",
+        nome="Shaker",
+        desenho="quadro",
+        larg=el.moldura_largura,
+        prof=el.moldura_rebaixo,
+        perfil=el.moldura_perfil,
+        miolo=True,
+    )
+
+
+def tem_miolo(el: Acabamento) -> bool:
+    """A frente leva miolo numa moldura de réguas? Só se o modelo de moldura aceita."""
+    return el.frente == "shaker" and el.miolo != "chapa" and modelo_moldura(el).miolo
+
+
+def com_molduras(projeto: Projeto, molduras: dict[str, ModeloMoldura] | None) -> Projeto:
+    """Copia para cada frente o modelo de moldura do cadastro, para o cálculo e para congelar.
+
+    Sem o cadastro (None), só completa as frentes sem cópia, com o catálogo inicial.
+    """
+    catalogo = molduras if molduras is not None else molduras_por_id()
+    elementos = []
+    for el in projeto.elementos:
+        modelo = None
+        if isinstance(el, Acabamento) and (molduras is not None or el.modelo_moldura is None):
+            modelo = catalogo.get(el.moldura_modelo or "")
+        elementos.append(el.model_copy(update={"modelo_moldura": modelo}) if modelo else el)
+    return projeto.model_copy(update={"elementos": elementos})

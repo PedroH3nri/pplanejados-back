@@ -1,4 +1,4 @@
-"""Cadastros do montador no banco: texturas, puxadores, pedras e valores de custo."""
+"""Cadastros do montador no banco: texturas, puxadores, molduras, pedras e valores de custo."""
 
 from datetime import datetime
 
@@ -50,6 +50,35 @@ class MontadorModeloPuxador(Base):
     unidade: Mapped[str] = mapped_column(String(2), default="un")
     codigo: Mapped[str] = mapped_column(String(40), default="")
     foto: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class MontadorModeloMoldura(Base):
+    """Modelo de moldura das frentes; o 3D, a usinagem e o custo saem destas medidas."""
+
+    __tablename__ = "montador_modelo_moldura"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    nome: Mapped[str] = mapped_column(String(80))
+    desenho: Mapped[str] = mapped_column(String(10))
+    larg: Mapped[float] = mapped_column(Numeric(8, 2), default=65)
+    prof: Mapped[float] = mapped_column(Numeric(8, 2), default=4)
+    perfil: Mapped[str] = mapped_column(String(10), default="reto")
+    cantos: Mapped[str] = mapped_column(String(10), default="retos")
+    raio: Mapped[float] = mapped_column(Numeric(8, 2), default=0)
+    vao: Mapped[float] = mapped_column(Numeric(8, 2), default=20)
+    filete: Mapped[float] = mapped_column(Numeric(8, 2), default=10)
+    sentido: Mapped[str] = mapped_column(String(10), default="vertical")
+    canal: Mapped[float] = mapped_column(Numeric(8, 2), default=8)
+    passo: Mapped[float] = mapped_column(Numeric(8, 2), default=30)
+    margem: Mapped[float] = mapped_column(Numeric(8, 2), default=0)
+    miolo: Mapped[bool] = mapped_column(Boolean, default=False)
+    usinagem: Mapped[float] = mapped_column(Numeric(12, 2), default=38)
+    pintar: Mapped[bool] = mapped_column(Boolean, default=True)
+    codigo: Mapped[str] = mapped_column(String(40), default="")
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)
     atualizado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
