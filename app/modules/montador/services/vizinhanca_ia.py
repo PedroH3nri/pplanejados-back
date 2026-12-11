@@ -24,9 +24,11 @@ from app.modules.montador.dtos.geracao_ia import (
 FRENTE_LIVRE = 700
 FUNDO_MINIMO_DA_FRENTE = 300
 FUNDO_DA_LINHA = 700
-SOBRA_MINIMA = 450
-PROF_SOBRA = 350
 PASSAGEM = 600
+ALTURA_DA_PORTA = 2100
+CHAO_DO_AEREO = 1200
+TOPO_DA_BANCADA = 1100
+COBRE_A_BANCADA = 0.8
 DESVIO_DA_TV = 300
 JUNTO = 50
 DEGRAU_PEQUENO = 100
@@ -34,6 +36,8 @@ FOLGA = 2
 
 CAMA = re.compile(r"\bcama|cabeceira")
 TV = re.compile(r"\btv\b|televis|home theater")
+AEREO = re.compile(r"aereo|espelheira")
+SOBRE_APARELHO = re.compile(r"maquina|lavadora|geladeira|refrigerador|coifa|cooktop|fogao")
 LINHA = re.compile(
     r"balcao|bancada|\bpia|cozinha|aereo|cooktop|torre|forno|geladeira|despens|lavanderia"
     r"|tanque|gabinete"
@@ -157,14 +161,67 @@ def _bate_no_canto(a: Posto, b: Posto) -> bool:
 
 
 def conflitos_do_arranjo(planta: ResumoPlanta, arranjo: ArranjoIa) -> tuple[list[str], list[str]]:
-    """Bloqueantes (canto, frente bloqueada, TV e cama, sobras) e avisos (alinhamento)."""
+    """Bloqueantes (canto, giro da porta, frentes, aéreo, TV e cama) e avisos (alinhamento)."""
     if not tem_geometria(planta):
         return [], []
     bons, bloqueantes = postos(planta, arranjo)
+    bloqueantes += no_giro_da_porta(planta, bons)
     bloqueantes += _frentes_bloqueadas(bons)
+    bloqueantes += aereos_sem_bancada(bons)
     bloqueantes += tv_de_frente_para_cama(planta, bons)
-    bloqueantes += [_aviso_da_sobra(*s) for s in sobras(planta, bons)]
     return bloqueantes, desalinhados(bons)
+
+
+def zonas_das_portas(planta: ResumoPlanta) -> list[tuple[str, Ret]]:
+    """Área que a porta do cômodo precisa livre: o giro da folha (ou a passagem, no correr)."""
+    zonas = []
+    for p in planta.paredes:
+        for abertura in p.aberturas:
+            if abertura.tipo == "janela":
+                continue
+            fundo = abertura.largura if abertura.tipo == "porta" else PASSAGEM
+            fundo = max(fundo, PASSAGEM)
+            fim = abertura.inicio + abertura.largura
+            nome = f"porta da parede {p.letra} ({abertura.inicio} a {fim} mm)"
+            zonas.append((nome, caixa(p, abertura.inicio, fim, 0, fundo)))
+    return zonas
+
+
+def no_giro_da_porta(planta: ResumoPlanta, bons: list[Posto]) -> list[str]:
+    """Móvel (de qualquer parede, cama e mesa inclusive) dentro do giro ou da passagem da porta."""
+    avisos = []
+    for nome, zona in zonas_das_portas(planta):
+        for o in bons:
+            if o.faixa[0] < ALTURA_DA_PORTA and cruza_planta(o.ocupa, zona):
+                avisos.append(
+                    f"{o.movel.nome} (parede {o.movel.parede}) fica no giro da {nome}: a folha "
+                    "precisa abrir inteira e a passagem fica livre. Afaste o móvel, diminua a "
+                    "largura ou mude de parede."
+                )
+    return avisos
+
+
+def aereos_sem_bancada(bons: list[Posto]) -> list[str]:
+    """Aéreo solto na parede: precisa de balcão ou bancada embaixo (salvo sobre aparelho)."""
+    avisos = []
+    for a in bons:
+        texto = _sem_acento(f"{a.movel.nome} {a.movel.intencao}")
+        if not AEREO.search(_sem_acento(a.movel.nome)) or a.faixa[0] < CHAO_DO_AEREO:
+            continue
+        if SOBRE_APARELHO.search(texto):
+            continue
+        ini, fim = a.movel.inicio_mm, a.movel.inicio_mm + a.movel.largura_mm
+        coberto = sum(
+            max(0, min(fim, b.movel.inicio_mm + b.movel.largura_mm) - max(ini, b.movel.inicio_mm))
+            for b in bons
+            if b is not a and b.movel.parede == a.movel.parede and b.faixa[1] <= TOPO_DA_BANCADA
+        )
+        if coberto < COBRE_A_BANCADA * (fim - ini):
+            avisos.append(
+                f"{a.movel.nome} (parede {a.movel.parede}) é aéreo sem balcão ou bancada "
+                "embaixo: aéreo só vai sobre bancada (ou sobre a máquina, a geladeira ou a coifa)."
+            )
+    return avisos
 
 
 def _frentes_bloqueadas(bons: list[Posto]) -> list[str]:
@@ -241,57 +298,6 @@ def _fora_do_eixo(cama: Posto, tv: Posto) -> list[str]:
         f"{cama.movel.nome}: alinhe o centro da TV com o centro da cama (até "
         f"{DESVIO_DA_TV} mm de diferença)."
     ]
-
-
-def sobras(planta: ResumoPlanta, bons: list[Posto]) -> list[tuple[str, int, int, bool]]:
-    """Trechos livres de parede, com 450 mm ou mais, que nenhum móvel baixo aproveitou."""
-    baixos = [o for o in bons if o.faixa[0] < 1200]
-    achadas = []
-    for p in planta.paredes:
-        if p.diagonal:
-            continue
-        blocos = [
-            b
-            for o in baixos
-            for r in (o.ocupa, None if eh_cama(o.movel) else _frente(o.parede, o.movel))
-            if r and (b := _sombra(p, r, PROF_SOBRA + PASSAGEM))
-        ]
-        for a, b in _subtrair([tuple(f) for f in p.livre_baixo], blocos):
-            if b - a < SOBRA_MINIMA:
-                continue
-            alto = any(x <= a + 1 and y >= b - 1 for x, y in p.livre_alto)
-            achadas.append((p.letra, round(a), round(b), alto))
-    return achadas
-
-
-def _sombra(p: ParedeResumo, r: Ret, alcance: float) -> tuple[float, float] | None:
-    """Trecho da parede que o retângulo ocupa, se ele estiver a até 'alcance' mm dela."""
-    cantos = [local(p, x, z) for x in (r[0], r[1]) for z in (r[2], r[3])]
-    if min(c[1] for c in cantos) > alcance:
-        return None
-    return min(c[0] for c in cantos), max(c[0] for c in cantos)
-
-
-def _subtrair(livres: list[tuple[float, float]], blocos: list) -> list[tuple[float, float]]:
-    """Tira dos trechos livres os pedaços ocupados."""
-    for b0, b1 in blocos:
-        resto = []
-        for a0, a1 in livres:
-            if b1 <= a0 or b0 >= a1:
-                resto.append((a0, a1))
-                continue
-            resto += [t for t in ((a0, b0), (b1, a1)) if t[1] - t[0] > 1]
-        livres = resto
-    return livres
-
-
-def _aviso_da_sobra(parede: str, inicio: int, fim: int, alto: bool) -> str:
-    """O trecho sem móvel no formato que volta para a IA."""
-    tipo = "estante ou armário até o teto" if alto else "balcão baixo sob a janela"
-    return (
-        f"Parede {parede}: {inicio} a {fim} mm sem móvel. Estenda o vizinho ou ponha um de até "
-        f"{PROF_SOBRA} mm de fundo ({tipo})."
-    )
 
 
 def desalinhados(bons: list[Posto]) -> list[str]:

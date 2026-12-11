@@ -29,6 +29,7 @@ from app.modules.montador.dtos.geracao_ia import (
     PedidoComposicao,
     RespostaArranjo,
     RespostaComposicao,
+    ResumoPlanta,
 )
 from app.modules.montador.models.geracao_ia import MontadorGeracaoIa
 from app.modules.montador.services import ambientes, caderno_ia
@@ -45,6 +46,7 @@ from app.modules.montador.services.conferencia_ia import (
     ao_nivel,
     conferir_arranjo,
     conferir_folhas,
+    conferir_geladeira,
     conferir_movel,
     conferir_riqueza,
     conferir_tv,
@@ -117,8 +119,10 @@ um item pedido para caber outro: diminua os outros. tv_polegadas, quando vem, é
 
 Projete com olhar de designer, não de catálogo. Cada móvel tem uma ideia própria: um ponto de
 destaque (vidro com LED, nicho de fundo escuro, ripado, metalon, palhinha, cor de contraste), um
-ritmo (módulos fechados alternando com abertos, assimetria pensada ou simetria marcada) e uso de
-todo o espaço até o teto. Os móveis conversam entre si: a mesma linha de altura (topo do rack na
+ritmo (módulos fechados alternando com abertos, assimetria pensada ou simetria marcada) e
+proporção. Menos é mais: o cômodo precisa respirar, e parede vazia, chão livre e circulação boa
+fazem parte do projeto. Usar o espaço com inteligência não é pôr armário onde couber. Os móveis
+conversam entre si: a mesma linha de altura (topo do rack na
 altura dos criados), o mesmo destaque repetido em dois pontos, o LED da mesma cor. Evite o
 genérico: caixa única do tamanho do móvel, todas as portas iguais, painel liso só com a TV,
 estante só de prateleiras."""
@@ -131,9 +135,14 @@ Agora decida o ARRANJO: que móveis o cômodo terá, em que parede e com que vol
 os móveis; descreva em "intencao" (uma frase) como cada um será por dentro e por fora.
 
 Regras do arranjo:
-- Atenda o que precisa ter e a prioridade. Depois, leia os trechos livres que sobraram: aproveite
-  o espaço ao máximo, com armários, estantes ou nichos que façam sentido no cômodo, sem lotar e
-  sem fechar a passagem (com prioridade "circulação", deixe mais paredes livres).
+- Atenda o que precisa ter, a prioridade e o "Programa do cômodo". Móvel a mais só entra se
+  resolver uma necessidade real do cômodo; parede sem móvel não é defeito (com prioridade
+  "guardar", pode guardar mais; com "circulação", menos ainda).
+- A porta do cômodo abre inteira: na frente dela, a largura da folha (no mínimo 600 mm) fica
+  livre de qualquer móvel, cama, mesa e cadeira inclusive, e o caminho da porta até cada móvel
+  fica livre. Mesa ou escrivaninha nunca no vão de passagem.
+- Aéreo só sobre balcão ou bancada (ou sobre a máquina, a geladeira ou a coifa): nunca solto na
+  parede. Geladeira fica à mostra, num vão aberto na frente, nunca atrás de porta de armário.
 - Nenhum móvel bloqueia a frente de outro: na frente de armário, guarda-roupa, balcão, gaveteiro
   e estante ficam 700 mm livres para abrir portas e gavetas, contando os móveis das outras
   paredes (a cama, que avança uns 2.100 mm da parede, é a que mais bloqueia). Isso vale também
@@ -157,7 +166,7 @@ Regras do arranjo:
 - "atende" lista os itens de precisa_ter que o móvel resolve, com o texto exato (ex.: ["Painel de
   TV"]). Todo item de precisa_ter aparece no atende de algum móvel; um móvel pode atender mais de
   um. Painel de TV e rack são um móvel só (atende ["Painel de TV", "Rack"]); cama, cabeceira e
-  criados-mudos também. Móvel que só aproveita sobra fica com atende vazio.
+  criados-mudos também. Móvel que não atende nenhum item precisa de um bom motivo na intencao.
 - Com tv_polegadas, o painel da TV tem pelo menos a largura da TV mais 600 mm (TV de 50 pol tem
   1.110 mm de largura).
 - "intencao" descreve o desenho em 2 ou 3 decisões concretas: onde fica o destaque, como os
@@ -216,7 +225,8 @@ Tipos e opções (padrão entre parênteses):
 - aparelho: eletrodoméstico ou objeto, só volume de referência. ap (OBRIGATÓRIA): geladeira,
   fogao, forno, micro, coifa, lavalouca, coifailha, banqueta, pendente, vinhos, barra, tv, sofa,
   parede, tapete, cama, cuba, cubadupla. Forno, micro, adega e geladeira embutidos ficam dentro do
-  vão de um nicho montado antes, com 25 mm de folga dos lados e 30 a 50 mm em cima.
+  vão de um nicho montado antes, com 25 mm de folga dos lados e 30 a 50 mm em cima. A geladeira
+  fica num nicho ABERTO na frente: nunca porta, gaveta ou basculante na frente dela.
 
 Exemplo: {"tipo": "caixa", "x": 0, "y": 100, "z": 0, "L": 800, "A": 2100, "P": 580,
 "opcoes": "portas=2; prateleiras=3; rodape=100"}
@@ -441,6 +451,7 @@ def pensar_arranjo(
         registro.plano = {
             "arranjo": arranjo.model_dump(mode="json"),
             "respostas": pedido.respostas.model_dump(include={"precisa", "prioridade", "nivel"}),
+            "planta": pedido.planta.model_dump(mode="json"),
             "moveis": [{"estado": "pendente", "composicoes": 0} for _ in arranjo.moveis],
             "descartados": descartados,
             "avisos": avisos,
@@ -731,6 +742,7 @@ def _conferir_composicao(
     problemas += conferir_riqueza(movel, composicao, pedido.respostas.nivel)
     problemas += conferir_folhas(composicao)
     problemas += conferir_umidade(movel, composicao, pedido.tipo)
+    problemas += conferir_geladeira(composicao)
     problemas += aberturas_que_batem(pedido.planta, arranjo, indice, composicao)
     return RespostaComposicao(
         elementos=elementos,
@@ -780,14 +792,18 @@ def _guardar_movel(
     if not 0 <= indice < len(estados):
         return
     estados[indice] = {"composicoes": estados[indice].get("composicoes", 0) + gastos[2], **novo}
-    registro.plano = {**registro.plano, "moveis": estados, **_rubrica(registro.plano, estados)}
+    registro.plano = {
+        **registro.plano,
+        "moveis": estados,
+        **_rubrica(registro.plano, estados, registro.tipo),
+    }
     registro.tokens_entrada += gastos[0]
     registro.tokens_saida += gastos[1]
     registro.composicoes += gastos[2]
     sessao.commit()
 
 
-def _rubrica(plano: dict, estados: list[dict]) -> dict:
+def _rubrica(plano: dict, estados: list[dict], tipo: str) -> dict:
     """Nota de design do cômodo quando todos os móveis terminaram (vazio antes disso)."""
     if any(e.get("estado") in {"pendente", "pensando"} for e in estados):
         return {}
@@ -796,9 +812,9 @@ def _rubrica(plano: dict, estados: list[dict]) -> dict:
         for e in estados
         if (e.get("resposta") or {}).get("composicao")
     ]
-    nivel = (plano.get("respostas") or {}).get("nivel", "intermediario")
     arranjo = ArranjoIa.model_validate(plano["arranjo"])
-    return {"rubrica": avaliar(arranjo, composicoes, nivel)}
+    planta = ResumoPlanta.model_validate(plano["planta"]) if plano.get("planta") else None
+    return {"rubrica": avaliar(arranjo, composicoes, tipo, planta)}
 
 
 def _polegadas(pedido: Contexto) -> int | None:
@@ -920,6 +936,28 @@ def _limpo(texto: str | None) -> str:
     return sem.strip()[:MAX_PEDIDO_CLIENTE]
 
 
+PROGRAMA = {
+    "cozinha": "bancada contínua de trabalho (cuba, cooktop e 600 mm livres entre eles), aéreos só"
+    " sobre a bancada, geladeira à mostra em vão aberto, torre de forno e micro se pedida.",
+    "area_gourmet": "bancada com churrasqueira ou cooktop e cuba, espaço para a mesa e as"
+    " cadeiras; poucos armários, mais bancada e nichos.",
+    "banheiro": "só o necessário: gabinete sob a cuba bem resolvido (gavetas, cuba, bancada) e,"
+    " se couber, um armário pequeno, de preferência aéreo (espelheira). Nada mais.",
+    "lavanderia": "espaço da máquina (aparelho à mostra, aéreo por cima), tanque, bancada de"
+    " trabalho para dobrar roupa e lugar para varal; não lotar até o teto.",
+    "quarto_casal": "cama com criados, guarda-roupa e TV (se pedida); o resto livre para circular.",
+    "quarto_solteiro": "cama, guarda-roupa e escrivaninha (se pedida); chão livre.",
+    "quarto_infantil": "cama, guarda-roupa baixo ou médio e aéreos; chão livre para brincar, nada"
+    " no meio do quarto.",
+    "sala": "acolhedora e elegante: painel ou estante da TV e, se couber, um aparador; sofá e"
+    " circulação livres. Sala não tem armário de guardar em toda parede.",
+    "home_office": "mesa de trabalho bem iluminada, cadeira com 900 mm livres atrás e um armário"
+    " ou estante para arquivo.",
+    "closet": "guarda-roupa com cabideiros, gavetas e sapateira nas paredes, corredor de 900 mm"
+    " ou mais no meio.",
+}
+
+
 def _base(pedido: Contexto, contexto_estilo: str, contexto_ambiente: str) -> list[str]:
     """Partes comuns da mensagem: tipo, estilo, planta, contextos e respostas."""
     estilo = pedido.estilo.model_dump(include={"nome", "descricao", "base", "personalidade"})
@@ -936,6 +974,7 @@ def _base(pedido: Contexto, contexto_estilo: str, contexto_ambiente: str) -> lis
         respostas["tv_polegadas"] = polegadas
     return [
         f"Tipo do cômodo: {pedido.tipo}",
+        f"Programa do cômodo: {PROGRAMA[pedido.tipo]}",
         f"Estilo: {json.dumps(estilo, ensure_ascii=False)}",
         f"Planta: {pedido.planta.model_dump_json(exclude=SO_PARA_O_SISTEMA)}",
         f"Acabamentos: {acabamentos(pedido.estilo, r.nivel)}",
