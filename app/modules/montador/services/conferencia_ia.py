@@ -640,3 +640,19 @@ def _tem_frente(nicho: NichoIa, composicao: ComposicaoIa) -> bool:
         and min(el.y + el.A, nicho.y + nicho.A) - max(el.y, nicho.y) > FOLGA
         for el in composicao.elementos
     )
+
+
+def conferir_geladeira(composicao: ComposicaoIa) -> list[str]:
+    """Geladeira fica à mostra: nenhuma porta, gaveta ou caixa fechada na frente dela."""
+    geladeiras = [
+        el for el in composicao.elementos if isinstance(el, AparelhoIa) and el.ap == "geladeira"
+    ]
+    return [
+        f"Elemento {n} ({el.tipo}): fecha a frente da geladeira. A geladeira fica à mostra num "
+        "nicho aberto; tire a porta da frente dela."
+        for g in geladeiras
+        for n, el in enumerate(composicao.elementos, start=1)
+        if isinstance(el, PortaIa | GavetasIa | CaixaIa)
+        and min(el.x + el.L, g.x + g.L) - max(el.x, g.x) > g.L / 2
+        and min(el.y + el.A, g.y + g.A) - max(el.y, g.y) > g.A / 2
+    ]
