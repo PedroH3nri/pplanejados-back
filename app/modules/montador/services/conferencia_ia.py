@@ -31,6 +31,7 @@ from app.modules.montador.services.programa_ia import posicionar_cuba_e_cooktop
 FOLGA = 2
 ALTURA_BAIXA = 1100
 ESPESSURA = 18
+SOFA_DE_FRENTE = 180  # o desenho do sofá tem o encosto na frente: virado, olha para o cômodo
 SOBREPOE = {"cuba", "cubadupla", "tapete", "pendente"}
 _elemento = TypeAdapter(Elemento)
 
@@ -502,8 +503,10 @@ def _pes(_: PesIa, __: Estilo) -> dict[str, Any]:
 
 def _aparelho(el: AparelhoIa, _: Estilo) -> dict[str, Any]:
     """Aparelho ou objeto, só volume de referência."""
-    chaise = {"chaise": el.chaise} if el.ap == "sofa" and el.chaise != "nenhuma" else {}
-    return {"tipo": "aparelho", "ap": el.ap} | chaise
+    if el.ap != "sofa":
+        return {"tipo": "aparelho", "ap": el.ap}
+    chaise = {"chaise": el.chaise} if el.chaise != "nenhuma" else {}
+    return {"tipo": "aparelho", "ap": el.ap, "rot": SOFA_DE_FRENTE} | chaise
 
 
 _CONVERSORES = {

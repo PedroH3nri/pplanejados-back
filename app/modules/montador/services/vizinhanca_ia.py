@@ -31,6 +31,8 @@ TOPO_DA_BANCADA = 1100
 COBRE_A_BANCADA = 0.8
 DESVIO_DA_TV = 150
 BATENTE = 200
+ENTRADA = 1500
+MOVEL_ALTO = 1100
 SOFA_PERTO, SOFA_LONGE, FUNDO_DO_SOFA = 1500, 2500, 800
 JUNTO = 50
 DEGRAU_PEQUENO = 100
@@ -168,7 +170,7 @@ def conflitos_do_arranjo(planta: ResumoPlanta, arranjo: ArranjoIa) -> tuple[list
     if not tem_geometria(planta):
         return [], []
     bons, bloqueantes = postos(planta, arranjo)
-    bloqueantes += no_giro_da_porta(planta, bons)
+    bloqueantes += no_giro_da_porta(planta, bons) + na_frente_de_quem_entra(planta, bons)
     bloqueantes += _frentes_bloqueadas(bons)
     bloqueantes += aereos_sem_bancada(bons)
     bloqueantes += tv_de_frente_para_cama(planta, bons) + sofa_de_frente_para_tv(bons)
@@ -203,6 +205,25 @@ def no_giro_da_porta(planta: ResumoPlanta, bons: list[Posto]) -> list[str]:
                     "mude de parede."
                 )
     return avisos
+
+
+def na_frente_de_quem_entra(planta: ResumoPlanta, bons: list[Posto]) -> list[str]:
+    """Móvel alto no caminho de quem entra (até 1.500 mm da porta): ninguém entra dando de cara."""
+    problemas = []
+    for p in planta.paredes:
+        for a in p.aberturas:
+            if a.tipo == "janela":
+                continue
+            frente = caixa(p, a.inicio, a.inicio + a.largura, 0, ENTRADA)
+            for o in bons:
+                alto = o.faixa[1] > MOVEL_ALTO and o.faixa[0] < ALTURA_DA_PORTA
+                if alto and o.movel.parede != p.letra and cruza_planta(o.ocupa, frente):
+                    problemas.append(
+                        f"{o.movel.nome} (parede {o.movel.parede}) fica na frente de quem entra "
+                        f"pela porta da parede {p.letra}: até {ENTRADA} mm da porta, nada alto no "
+                        "caminho. Mude de parede ou de lugar."
+                    )
+    return problemas
 
 
 def aereos_sem_bancada(bons: list[Posto]) -> list[str]:
@@ -313,29 +334,36 @@ def sofa_de_frente_para_tv(bons: list[Posto]) -> list[str]:
     entre = abs((o_s[0] - o_t[0]) * n[0] + (o_s[1] - o_t[1]) * n[1])
     distancia = round(entre - sofa.movel.profundidade_mm - tv.movel.profundidade_mm)
     alvo = round(entre - tv.movel.profundidade_mm - (SOFA_PERTO + SOFA_LONGE) / 2)
+    eixo = _fora_do_eixo(sofa, tv, sofa=True)
     if SOFA_PERTO <= distancia <= SOFA_LONGE or alvo < FUNDO_DO_SOFA:
-        return []
-    return [
+        return eixo
+    return eixo + [
         f"A frente de {sofa.movel.nome} fica a {distancia} mm da TV: precisa ficar entre "
         f"{SOFA_PERTO} e {SOFA_LONGE} mm. Use profundidade_mm = {alvo} no móvel do sofá (o sofá "
         "vai na frente dele, afastado da parede, com aparador ou prateleira baixa atrás)."
     ]
 
 
-def _fora_do_eixo(cama: Posto, tv: Posto) -> list[str]:
-    """Aviso quando o centro da TV fica mais de 300 mm fora do centro da cama."""
+def _fora_do_eixo(base: Posto, tv: Posto, sofa: bool = False) -> list[str]:
+    """Aviso quando o centro da TV fica mais de 150 mm fora do centro da cama (ou do sofá)."""
 
     def centro(o: Posto) -> tuple[float, float]:
         return mundo(o.parede, o.movel.inicio_mm + o.movel.largura_mm / 2, 0)
 
-    c, t = centro(cama), centro(tv)
-    u = cama.parede.direcao
+    c, t = centro(base), centro(tv)
+    u = base.parede.direcao
     desvio = round(abs((t[0] - c[0]) * u[0] + (t[1] - c[1]) * u[1]))
     if desvio <= DESVIO_DA_TV:
         return []
+    if sofa:
+        alvo = round(local(base.parede, *t)[0] - base.movel.largura_mm / 2)
+        return [
+            f"{base.movel.nome} está {desvio} mm fora do eixo de {tv.movel.nome}: o sofá fica de "
+            f"frente para a TV, centralizado nela (inicio_mm = {alvo} no móvel do sofá)."
+        ]
     return [
         f"{tv.movel.nome} (parede {tv.movel.parede}) está {desvio} mm fora do eixo de "
-        f"{cama.movel.nome}: alinhe o centro da TV com o centro da cama (até "
+        f"{base.movel.nome}: alinhe o centro da TV com o centro da cama (até "
         f"{DESVIO_DA_TV} mm de diferença)."
     ]
 

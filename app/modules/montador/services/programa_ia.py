@@ -45,6 +45,7 @@ ESSENCIAIS = {
     ],
     "closet": [("espelho de corpo inteiro", r"espelh")],
     "area_gourmet": [("churrasqueira", r"churrasq")],
+    "cozinha": [("geladeira", r"geladeira|refrigerador")],
 }
 MESA_MINIMA = 1000
 GUARDA_ROUPA_DE_CASAL = 2000
@@ -54,6 +55,8 @@ TIPOS_COM_AEREO = {"cozinha", "area_gourmet"}
 BANCADA = re.compile(r"balcao|bancada|\bpia|cooktop")
 AEREO = re.compile(r"aereo|coifa|prateleira|suspens|nicho|espelheira")
 TOPO_DA_BANCADA = 1100
+EIXO_DO_VASO = 400
+VASO = re.compile(r"\bvaso|sanitario")
 QUENTE = re.compile(r"forno|fogao|cooktop|torre quente|churrasq")
 FRIO = re.compile(r"geladeira|refrigerador|adega|vinho")
 MESA = re.compile(r"escrivaninha|\bmesa\b|home office|estacao de trabalho")
@@ -315,3 +318,29 @@ def _menos(a: list[tuple[int, int]], b: list[tuple[int, int]]) -> list[tuple[int
     for y0, y1 in b:
         a = [t for x0, x1 in a for t in ((x0, min(x1, y0)), (max(x0, y1), x1)) if t[0] < t[1]]
     return a
+
+
+def vaso_com_espaco(tipo: str, planta: ResumoPlanta, arranjo: ArranjoIa) -> list[str]:
+    """Centro do vaso a 400 mm ou mais do box, dos móveis vizinhos e do fim da parede."""
+    if tipo != "banheiro":
+        return []
+    paredes = {p.letra: p for p in planta.paredes}
+    problemas = []
+    for v in arranjo.moveis:
+        p = paredes.get(v.parede)
+        if p is None or not VASO.search(_sem_acento(v.nome)):
+            continue
+        c = _centro(v)
+        bordas = [0, p.comprimento] + [
+            b
+            for m in arranjo.moveis
+            if m is not v and m.parede == v.parede
+            for b in (m.inicio_mm, m.inicio_mm + m.largura_mm)
+        ]
+        perto = min(abs(c - b) for b in bordas)
+        if perto < EIXO_DO_VASO:
+            problemas.append(
+                f"O centro de {v.nome} fica a {round(perto)} mm do vizinho ou da parede: precisa "
+                f"de {EIXO_DO_VASO} mm ou mais de cada lado (afaste do box e dos móveis)."
+            )
+    return problemas

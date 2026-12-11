@@ -150,3 +150,13 @@ def test_aereo_acompanha_a_bancada_inteira():
     inteiro = aereo | {"largura_mm": 2900}
     assert prog.aereo_acompanha_a_bancada("cozinha", _planta(), _arranjo(balcao, inteiro)) == []
     assert prog.aereo_acompanha_a_bancada("sala", _planta(), _arranjo(balcao, aereo)) == []
+
+
+def test_vaso_longe_do_box_e_cozinha_com_geladeira():
+    vaso = _movel("Vaso", "A", 900, 400, 650, 800)
+    colado = _arranjo(vaso, _movel("Box", "A", 0, 900, 900, 2000))
+    assert "a 200 mm" in prog.vaso_com_espaco("banheiro", _planta(), colado)[0]
+    longe = _arranjo(vaso | {"inicio_mm": 1300}, _movel("Box", "A", 0, 900, 900, 2000))
+    assert prog.vaso_com_espaco("banheiro", _planta(), longe) == []
+    balcao = _arranjo(_movel("Balcão da pia", "A", 0, 2000, 600, 900))
+    assert prog.essenciais_faltando("cozinha", balcao)[0].startswith("Falta geladeira")
