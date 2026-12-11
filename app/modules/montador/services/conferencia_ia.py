@@ -589,3 +589,54 @@ def conferir_riqueza(movel: MovelArranjo, composicao: ComposicaoIa, nivel: str) 
         f"monte a intenção com pelo menos {minimo} elementos, misturando módulos fechados, "
         "nichos abertos e o destaque."
     ]
+
+
+FOLHA_DA_PORTA = (250, 600)
+AREAS_UMIDAS = {"cozinha", "banheiro", "lavanderia", "area_gourmet"}
+NICHO_NA_AREA_UMIDA = 300
+
+
+def conferir_folhas(composicao: ComposicaoIa) -> list[str]:
+    """Folha de porta de abrir entre 250 e 600 mm (fora disso, divida ou junte as portas)."""
+    problemas = []
+    for n, el in enumerate(composicao.elementos, start=1):
+        folha = _folha(el)
+        if folha and not FOLHA_DA_PORTA[0] <= folha <= FOLHA_DA_PORTA[1]:
+            problemas.append(
+                f"Elemento {n} ({el.tipo}): folha de porta com {folha} mm; use de "
+                f"{FOLHA_DA_PORTA[0]} a {FOLHA_DA_PORTA[1]} mm (mude o número de portas)."
+            )
+    return problemas
+
+
+def _folha(el: Any) -> int:
+    """Largura de cada folha de porta de abrir do elemento (0 se não tem)."""
+    if isinstance(el, PortaIa):
+        return 0 if el.lado == "cima" else round(el.L)
+    if isinstance(el, CaixaIa) and el.portas and el.abertura == "giro" and not el.abre_para_cima:
+        return round(el.L / el.portas)
+    return 0
+
+
+def conferir_umidade(movel: MovelArranjo, composicao: ComposicaoIa, tipo: str) -> list[str]:
+    """Em área úmida (cozinha, banheiro, lavanderia, gourmet), nicho aberto a 300 mm ou mais."""
+    if tipo not in AREAS_UMIDAS:
+        return []
+    return [
+        f"Elemento {n} (nicho): nicho aberto a {movel.altura_do_chao_mm + round(el.y)} mm do chão "
+        f"em área úmida; suba para {NICHO_NA_AREA_UMIDA} mm ou mais, ou feche com porta."
+        for n, el in enumerate(composicao.elementos, start=1)
+        if isinstance(el, NichoIa)
+        and movel.altura_do_chao_mm + el.y < NICHO_NA_AREA_UMIDA
+        and not _tem_frente(el, composicao)
+    ]
+
+
+def _tem_frente(nicho: NichoIa, composicao: ComposicaoIa) -> bool:
+    """Alguma porta ou gaveta avulsa cobre o nicho (então ele não fica aberto)."""
+    return any(
+        isinstance(el, PortaIa | GavetasIa)
+        and min(el.x + el.L, nicho.x + nicho.L) - max(el.x, nicho.x) > FOLGA
+        and min(el.y + el.A, nicho.y + nicho.A) - max(el.y, nicho.y) > FOLGA
+        for el in composicao.elementos
+    )

@@ -16,9 +16,11 @@ from sqlalchemy.orm import Session
 from app.modules.empresa.services import ia_service as ia_config
 from app.modules.montador.dtos.ambientes import Estilo
 from app.modules.montador.dtos.geracao_ia import (
+    GEOMETRIA_DA_PAREDE,
     ArranjoIa,
     ComposicaoCompactaIa,
     Contexto,
+    MovelArranjo,
     PedidoArranjo,
     PedidoComposicao,
     RespostaArranjo,
@@ -30,12 +32,15 @@ from app.modules.montador.services.compacto_ia import compactar, expandir
 from app.modules.montador.services.conferencia_ia import (
     ao_nivel,
     conferir_arranjo,
+    conferir_folhas,
     conferir_movel,
     conferir_riqueza,
     conferir_tv,
+    conferir_umidade,
     itens_faltando,
     polegadas_da_tv,
 )
+from app.modules.montador.services.vizinhanca_ia import aberturas_que_batem, conflitos_do_arranjo
 from app.modules.orcamentos.models import Comodo
 from app.modules.orcamentos.services import orcamento_service
 from app.modules.usuarios.models import Usuario
@@ -45,6 +50,7 @@ FUSO = ZoneInfo("America/Sao_Paulo")
 TOKENS_ARRANJO = 16000
 TOKENS_MOVEL = 16000
 TENTATIVAS_ARRANJO = 3
+SO_PARA_O_SISTEMA = {"paredes": {"__all__": GEOMETRIA_DA_PAREDE}}
 COMPOSICOES_POR_MOVEL = 3
 MAX_PEDIDO_CLIENTE = 2000
 ESFORCO_ARRANJO = "low"
@@ -241,7 +247,14 @@ Repertório do designer (siga a intenção do arranjo e escolha o que combina co
 - Balcão, aéreo e escrivaninha: gavetas embaixo, nicho de respiro com LED entre os aéreos, vidro
   em sequência num bloco só.
 Quantidade de elementos: econômico 4 a 10, intermediário 8 a 20, alto padrão 12 a 30 (cama e
-painel também). Até 40. "observacao" diz em uma frase a ideia do móvel."""
+painel também). Até 40. "observacao" diz em uma frase a ideia do móvel.
+
+Vizinhos: a mensagem traz onde cada outro móvel está. Perto de um canto com móvel na parede ao
+lado, não ponha porta ou gaveta que bata nele ao abrir (use tampão, nicho aberto ou porta abrindo
+para o outro lado). Na mesma parede, alinhe base e topo com o vizinho quando fizer sentido.
+
+Portas de abrir: cada folha com 250 a 600 mm de largura (mais larga, divida em duas). Em cozinha,
+banheiro, lavanderia e área gourmet, nicho aberto começa a 300 mm do chão ou mais."""
 )
 
 
@@ -255,6 +268,10 @@ class IaIndisponivel(Exception):
 
 class ArranjoPensando(Exception):
     """A IA ainda está pensando o arranjo pedido em segundo plano."""
+
+
+class MovelPensando(Exception):
+    """A IA ainda está montando o móvel pedido em segundo plano."""
 
 
 class GeracaoNaoEncontrada(Exception):
@@ -345,6 +362,7 @@ def resultado_do_arranjo(sessao: Session, usuario: Usuario, geracao_id: int) -> 
         geracao_id=registro.id,
         arranjo=ArranjoIa.model_validate(plano["arranjo"]),
         descartados=plano.get("descartados", []),
+        avisos=plano.get("avisos", []),
         modelo=registro.modelo,
         restantes_hoje=restantes(sessao, usuario.id),
     )
@@ -355,19 +373,36 @@ def pensar_arranjo(
     pedido: PedidoArranjo,
 ) -> RespostaArranjo:  # fmt: skip
     """Chama a IA, confere o arranjo contra a planta e o pedido e guarda no registro."""
-    texto = mensagem_arranjo(pedido, *_contextos(sessao, usuario, pedido))
+    contextos = _contextos(sessao, usuario, pedido)
     try:
-        arranjo = _chamar(
-            cliente, INSTRUCOES_ARRANJO, texto, ArranjoIa, registro, TOKENS_ARRANJO, ESFORCO_ARRANJO
-        )
+        bruto = _chamar(
+            cliente, INSTRUCOES_ARRANJO, mensagem_arranjo(pedido, *contextos), ArranjoIa,
+            registro, TOKENS_ARRANJO, ESFORCO_ARRANJO,
+        )  # fmt: skip
     except (APIError, ValidationError, ValueError) as erro:
         registro.resultado = registro.resultado or "sem_resposta"
         sessao.commit()
         motivo = motivo_da_falha(erro)
         log.warning("Arranjo da IA falhou (pedido %s): %s", registro.id, motivo)
         raise IaIndisponivel(f"A IA não respondeu um arranjo válido: {motivo}") from erro
-    arranjo, descartados = conferir_arranjo(pedido.planta, arranjo)
-    descartados += itens_faltando(pedido.respostas.precisa, arranjo)
+    arranjo, descartados, avisos = _conferir_arranjo(pedido, bruto)
+    while descartados and registro.tentativas < TENTATIVAS_ARRANJO:
+        registro.tentativas += 1
+        corrigir = [d[:200] for d in descartados[:20]]
+        pedido = pedido.model_copy(update={"anterior": bruto, "avisos": corrigir})
+        try:
+            bruto = _chamar(
+                cliente, INSTRUCOES_ARRANJO, mensagem_arranjo(pedido, *contextos), ArranjoIa,
+                registro, TOKENS_ARRANJO, ESFORCO_ARRANJO,
+            )  # fmt: skip
+        except (APIError, ValidationError, ValueError) as erro:
+            log.warning(
+                "Correção do arranjo falhou (pedido %s): %s", registro.id, motivo_da_falha(erro)
+            )
+            break
+        novo, novos_descartados, novos_avisos = _conferir_arranjo(pedido, bruto)
+        if (len(novos_descartados), -len(novo.moveis)) <= (len(descartados), -len(arranjo.moveis)):
+            arranjo, descartados, avisos = novo, novos_descartados, novos_avisos
     if arranjo.moveis:
         registro.resultado, registro.composicoes = "ok", 0
         registro.plano = {
@@ -375,6 +410,7 @@ def pensar_arranjo(
             "respostas": pedido.respostas.model_dump(include={"precisa", "prioridade", "nivel"}),
             "moveis": [{"estado": "pendente", "composicoes": 0} for _ in arranjo.moveis],
             "descartados": descartados,
+            "avisos": avisos,
             "arranjo_estado": "pronto",
         }
     elif registro.resultado != "ok":
@@ -386,9 +422,20 @@ def pensar_arranjo(
         geracao_id=registro.id,
         arranjo=arranjo,
         descartados=descartados,
+        avisos=avisos,
         modelo=registro.modelo,
         restantes_hoje=restantes(sessao, usuario.id),
     )
+
+
+def _conferir_arranjo(
+    pedido: PedidoArranjo, bruto: ArranjoIa
+) -> tuple[ArranjoIa, list[str], list[str]]:
+    """Confere o arranjo: planta, itens pedidos e vizinhança; devolve bloqueantes e avisos."""
+    arranjo, descartados = conferir_arranjo(pedido.planta, bruto)
+    descartados += itens_faltando(pedido.respostas.precisa, arranjo)
+    bloqueantes, avisos = conflitos_do_arranjo(pedido.planta, arranjo)
+    return arranjo, descartados + bloqueantes, avisos
 
 
 def _registro_do_arranjo(
@@ -417,52 +464,177 @@ def compor_movel(
     sessao: Session, cliente: Any, usuario: Usuario, geracao_id: int, indice: int,
     pedido: PedidoComposicao,
 ) -> RespostaComposicao:  # fmt: skip
-    """Monta um móvel do arranjo guardado, elemento por elemento, e confere cada elemento."""
+    """Monta um móvel do arranjo na própria requisição (rota antiga, sujeita ao proxy)."""
+    iniciar_movel(sessao, cliente, usuario, geracao_id, indice)
+    return montar_movel(sessao, cliente, usuario, geracao_id, indice, pedido)
+
+
+def iniciar_movel(
+    sessao: Session, cliente: Any, usuario: Usuario, geracao_id: int, indice: int
+) -> None:
+    """Confere o pedido e o limite do móvel e marca que a IA está montando."""
     if cliente is None:
         raise IaIndisponivel("A geração com IA não está configurada.")
-    registro = _registro(sessao, usuario, geracao_id)
-    if registro.resultado != "ok" or not (registro.plano or {}).get("arranjo"):
-        raise GeracaoNaoEncontrada
-    arranjo = ArranjoIa.model_validate(registro.plano["arranjo"])
+    registro = _registro(sessao, usuario, geracao_id, travar=True)
+    arranjo = _arranjo_guardado(registro)
     if not 0 <= indice < len(arranjo.moveis):
         raise GeracaoNaoEncontrada
-    estados = [dict(e) for e in registro.plano.get("moveis") or []]
-    if len(estados) != len(arranjo.moveis):
-        estados = [{"estado": "pendente", "composicoes": 0} for _ in arranjo.moveis]
+    estados = _estados(registro, arranjo)
     if estados[indice]["composicoes"] >= COMPOSICOES_POR_MOVEL:
         raise LimiteDiario("Este móvel já usou todas as tentativas de montagem.")
-    registro.composicoes += 1
-    estados[indice]["composicoes"] += 1
-    movel = arranjo.moveis[indice]
-    texto = mensagem_movel(pedido, arranjo, indice, *_contextos(sessao, usuario, pedido))
+    estados[indice] = {"estado": "pensando", "composicoes": estados[indice]["composicoes"]}
+    registro.plano = {**registro.plano, "moveis": estados}
+    sessao.commit()
+
+
+def movel_em_segundo_plano(
+    sessao: Session, cliente: Any, usuario_id: Any, geracao_id: int, indice: int,
+    pedido: PedidoComposicao,
+) -> None:  # fmt: skip
+    """Monta o móvel fora da requisição (sem o limite de tempo do proxy) e guarda a resposta."""
+    usuario = sessao.get(Usuario, usuario_id)
+    if usuario is None:
+        return
     try:
-        compacta = _chamar(
-            cliente, INSTRUCOES_MOVEL, texto, ComposicaoCompactaIa, registro, TOKENS_MOVEL,
-            ESFORCO_MOVEL,
-        )  # fmt: skip
-    except (APIError, ValidationError, ValueError) as erro:
-        _guardar_estado(sessao, registro, estados, indice, "falhou")
-        motivo = motivo_da_falha(erro)
-        log.warning(
-            "Montagem do móvel %s da IA falhou (pedido %s): %s", indice, registro.id, motivo
-        )
-        raise IaIndisponivel(f"A IA não respondeu a montagem de {movel.nome}: {motivo}") from erro
+        montar_movel(sessao, cliente, usuario, geracao_id, indice, pedido)
+    except IaIndisponivel:
+        return
+    except Exception:
+        log.exception("Móvel %s da IA em segundo plano quebrou (pedido %s)", indice, geracao_id)
+        _guardar_movel(sessao, geracao_id, indice, (0, 0, 0), {
+            "estado": "falhou", "motivo": "A montagem parou com um erro do servidor.",
+        })  # fmt: skip
+
+
+def resultado_do_movel(
+    sessao: Session, usuario: Usuario, geracao_id: int, indice: int
+) -> RespostaComposicao:
+    """Montagem pronta do móvel; MovelPensando enquanto a IA não termina."""
+    registro = _registro(sessao, usuario, geracao_id)
+    estados = (registro.plano or {}).get("moveis") or []
+    if not 0 <= indice < len(estados):
+        raise GeracaoNaoEncontrada
+    estado = estados[indice]
+    if estado.get("estado") == "pensando":
+        raise MovelPensando
+    if estado.get("estado") == "falhou":
+        raise IaIndisponivel(estado.get("motivo") or "A IA não respondeu a montagem do móvel.")
+    if not estado.get("resposta"):
+        raise GeracaoNaoEncontrada
+    return RespostaComposicao.model_validate(estado["resposta"])
+
+
+def montar_movel(
+    sessao: Session, cliente: Any, usuario: Usuario, geracao_id: int, indice: int,
+    pedido: PedidoComposicao,
+) -> RespostaComposicao:  # fmt: skip
+    """Monta o móvel e corrige com os avisos da conferência até acabarem as tentativas."""
+    registro = _registro(sessao, usuario, geracao_id)
+    arranjo = _arranjo_guardado(registro)
+    movel = arranjo.moveis[indice]
+    contextos = _contextos(sessao, usuario, pedido)
     estilo = ambientes.estilo_cadastrado(sessao, pedido.estilo.id) or pedido.estilo
+    feitas = _estados(registro, arranjo)[indice]["composicoes"]
+    antes = (registro.tokens_entrada, registro.tokens_saida)
+    melhor, rodadas, motivo = None, 0, ""
+    for _ in range(COMPOSICOES_POR_MOVEL - feitas):
+        texto = mensagem_movel(pedido, arranjo, indice, *contextos)
+        rodadas += 1
+        try:
+            compacta = _chamar(
+                cliente, INSTRUCOES_MOVEL, texto, ComposicaoCompactaIa, registro, TOKENS_MOVEL,
+                ESFORCO_MOVEL,
+            )  # fmt: skip
+        except (APIError, ValidationError, ValueError) as erro:
+            motivo = motivo_da_falha(erro)
+            log.warning("Móvel %s da IA falhou (pedido %s): %s", indice, registro.id, motivo)
+            break
+        resposta = _conferir_composicao(arranjo, indice, compacta, estilo, pedido)
+        if melhor is None or _melhor(resposta, melhor):
+            melhor = resposta
+        if not resposta.problemas:
+            break
+        avisos = [p[:200] for p in resposta.problemas[:20]]
+        pedido = pedido.model_copy(update={"anterior": resposta.composicao, "avisos": avisos})
+    gastos = (*_gastos(registro, antes), rodadas)
+    if melhor is None:
+        motivo = f"A IA não respondeu a montagem de {movel.nome}: {motivo}"
+        _guardar_movel(sessao, geracao_id, indice, gastos, {"estado": "falhou", "motivo": motivo})
+        raise IaIndisponivel(motivo)
+    _guardar_movel(sessao, geracao_id, indice, gastos, {
+        "estado": "conferido" if not melhor.problemas else "com_descartes",
+        "resposta": melhor.model_dump(mode="json"),
+    })  # fmt: skip
+    return melhor
+
+
+def _conferir_composicao(
+    arranjo: ArranjoIa, indice: int, compacta: ComposicaoCompactaIa, estilo: Estilo,
+    pedido: PedidoComposicao,
+) -> RespostaComposicao:  # fmt: skip
+    """Expande a resposta compacta, aplica o nível e confere volume, pedido e vizinhos."""
+    movel = arranjo.moveis[indice]
     composicao, descartados = expandir(compacta)
     composicao, cortes = ao_nivel(composicao, pedido.respostas.nivel)
     elementos, problemas = conferir_movel(movel, composicao, estilo)
     problemas += conferir_tv(movel, composicao, _polegadas(pedido))
     problemas += conferir_riqueza(movel, composicao, pedido.respostas.nivel)
-    problemas = descartados + cortes + problemas
-    ultima = estados[indice]["composicoes"] >= COMPOSICOES_POR_MOVEL
-    estado = "conferido" if not problemas else ("com_descartes" if ultima else "corrigindo")
-    _guardar_estado(sessao, registro, estados, indice, estado)
+    problemas += conferir_folhas(composicao)
+    problemas += conferir_umidade(movel, composicao, pedido.tipo)
+    problemas += aberturas_que_batem(pedido.planta, arranjo, indice, composicao)
     return RespostaComposicao(
         elementos=elementos,
-        problemas=problemas,
+        problemas=descartados + cortes + problemas,
         observacao=composicao.observacao,
         composicao=composicao,
     )
+
+
+def _melhor(nova: RespostaComposicao, atual: RespostaComposicao) -> bool:
+    """A nova montagem é melhor: menos problemas ou, empatada, mais elementos."""
+    return (len(nova.problemas), -len(nova.elementos)) < (
+        len(atual.problemas),
+        -len(atual.elementos),
+    )
+
+
+def _arranjo_guardado(registro: MontadorGeracaoIa) -> ArranjoIa:
+    """Arranjo pronto do pedido; GeracaoNaoEncontrada se ainda não há."""
+    if registro.resultado != "ok" or not (registro.plano or {}).get("arranjo"):
+        raise GeracaoNaoEncontrada
+    return ArranjoIa.model_validate(registro.plano["arranjo"])
+
+
+def _estados(registro: MontadorGeracaoIa, arranjo: ArranjoIa) -> list[dict]:
+    """Cópia do estado de cada móvel, recriada se não bater com o arranjo."""
+    estados = [dict(e) for e in registro.plano.get("moveis") or []]
+    if len(estados) != len(arranjo.moveis):
+        estados = [{"estado": "pendente", "composicoes": 0} for _ in arranjo.moveis]
+    return estados
+
+
+def _gastos(registro: MontadorGeracaoIa, antes: tuple[int, int]) -> tuple[int, int]:
+    """Tokens de entrada e saída gastos desde a marca, para somar com o registro travado."""
+    return registro.tokens_entrada - antes[0], registro.tokens_saida - antes[1]
+
+
+def _guardar_movel(
+    sessao: Session, geracao_id: int, indice: int, gastos: tuple[int, int, int], novo: dict
+) -> None:
+    """Grava estado, tokens e rodadas do móvel com o registro travado (móveis em paralelo)."""
+    sessao.rollback()
+    registro = sessao.get(
+        MontadorGeracaoIa, geracao_id, with_for_update=True, populate_existing=True
+    )
+    estados = [dict(e) for e in (registro.plano or {}).get("moveis") or []]
+    if not 0 <= indice < len(estados):
+        return
+    estados[indice] = {"composicoes": estados[indice].get("composicoes", 0) + gastos[2], **novo}
+    registro.plano = {**registro.plano, "moveis": estados}
+    registro.tokens_entrada += gastos[0]
+    registro.tokens_saida += gastos[1]
+    registro.composicoes += gastos[2]
+    sessao.commit()
 
 
 def _polegadas(pedido: Contexto) -> int | None:
@@ -470,18 +642,13 @@ def _polegadas(pedido: Contexto) -> int | None:
     return polegadas_da_tv(f"{pedido.respostas.preferencias} {pedido.respostas.precisa_outros}")
 
 
-def _guardar_estado(
-    sessao: Session, registro: MontadorGeracaoIa, estados: list[dict], indice: int, estado: str
-) -> None:
-    """Grava o estado do móvel no pedido (o JSON é trocado inteiro para o SQLAlchemy notar)."""
-    estados[indice]["estado"] = estado
-    registro.plano = {**registro.plano, "moveis": estados}
-    sessao.commit()
-
-
-def _registro(sessao: Session, usuario: Usuario, geracao_id: int) -> MontadorGeracaoIa:
-    """Registro de hoje e do próprio usuário."""
-    registro = sessao.get(MontadorGeracaoIa, geracao_id)
+def _registro(
+    sessao: Session, usuario: Usuario, geracao_id: int, travar: bool = False
+) -> MontadorGeracaoIa:
+    """Registro de hoje e do próprio usuário (travado quando vai ser alterado)."""
+    registro = sessao.get(
+        MontadorGeracaoIa, geracao_id, with_for_update=travar, populate_existing=travar
+    )
     if registro is None or registro.usuario_id != usuario.id or registro.dia != hoje():
         raise GeracaoNaoEncontrada
     return registro
@@ -498,17 +665,19 @@ def _chamar[Saida: BaseModel](
         model=registro.modelo,
         max_tokens=tokens,
         system=instrucoes,
-        messages=[{"role": "user", "content": texto}],
+        messages=[{"role": "user", "content": em_blocos(texto)}],
         output_format=formato,
         **({"output_config": extra} if extra else {}),
     )
     uso = getattr(resposta, "usage", None)
-    registro.tokens_entrada += getattr(uso, "input_tokens", 0) or 0
+    lidos = getattr(uso, "cache_read_input_tokens", 0) or 0
+    gravados = getattr(uso, "cache_creation_input_tokens", 0) or 0
+    registro.tokens_entrada += (getattr(uso, "input_tokens", 0) or 0) + lidos + gravados
     registro.tokens_saida += getattr(uso, "output_tokens", 0) or 0
     log.info(
-        "Chamada da IA (%s, %s): %.1f s, saída de %s, parada %s",
+        "Chamada da IA (%s, %s): %.1f s, saída de %s, cache lido %s/gravado %s, parada %s",
         formato.__name__, registro.modelo, time.monotonic() - inicio,
-        getattr(uso, "output_tokens", "?"), resposta.stop_reason,
+        getattr(uso, "output_tokens", "?"), lidos, gravados, resposta.stop_reason,
     )  # fmt: skip
     if registro.resultado != "ok":
         registro.resultado = "invalido"
@@ -517,6 +686,25 @@ def _chamar[Saida: BaseModel](
     if resposta.stop_reason == "refusal" or resposta.parsed_output is None:
         raise ValueError("A IA recusou ou não devolveu a resposta.")
     return formato.model_validate(resposta.parsed_output.model_dump())
+
+
+# O que muda entre a primeira chamada e as correções começa num destes trechos; o que vem antes
+# (instruções, planta, estilo, respostas, móvel) é igual e fica no cache da API.
+INICIO_DA_CORRECAO = (
+    "\n\nArranjo anterior:",
+    "\n\nMontagem anterior:",
+    "\n\nA conferência do sistema",
+    "\n\n<ajuste>",
+)
+
+
+def em_blocos(texto: str) -> list[dict]:
+    """Mensagem em blocos: a parte fixa marcada para o cache e o que muda na correção."""
+    corte = min((i for m in INICIO_DA_CORRECAO if (i := texto.find(m)) >= 0), default=len(texto))
+    blocos = [{"type": "text", "text": texto[:corte], "cache_control": {"type": "ephemeral"}}]
+    if texto[corte:]:
+        blocos.append({"type": "text", "text": texto[corte:]})
+    return blocos
 
 
 def motivo_da_falha(erro: Exception) -> str:
@@ -579,7 +767,7 @@ def _base(pedido: Contexto, contexto_estilo: str, contexto_ambiente: str) -> lis
     return [
         f"Tipo do cômodo: {pedido.tipo}",
         f"Estilo: {json.dumps(estilo, ensure_ascii=False)}",
-        f"Planta: {pedido.planta.model_dump_json()}",
+        f"Planta: {pedido.planta.model_dump_json(exclude=SO_PARA_O_SISTEMA)}",
         f"Acabamentos: {acabamentos(pedido.estilo, r.nivel)}",
         f"<contexto_do_estilo>{contexto_estilo or 'Sem contexto.'}</contexto_do_estilo>",
         f"<contexto_do_ambiente>{contexto_ambiente or 'Sem pedido do cliente.'}"
@@ -611,16 +799,31 @@ def mensagem_arranjo(pedido: PedidoArranjo, contexto_estilo: str, contexto_ambie
     return "\n\n".join(partes)
 
 
+def _vizinho(movel: MovelArranjo) -> str:
+    """Um vizinho com parede, trecho ocupado, faixa de altura e profundidade."""
+    fim = movel.inicio_mm + movel.largura_mm
+    topo = movel.altura_do_chao_mm + movel.altura_mm
+    return (
+        f"{movel.nome}: parede {movel.parede}, de {movel.inicio_mm} a {fim} mm, "
+        f"do chão {movel.altura_do_chao_mm} a {topo} mm, profundidade {movel.profundidade_mm} mm"
+    )
+
+
 def mensagem_movel(
     pedido: PedidoComposicao, arranjo: ArranjoIa, indice: int,
     contexto_estilo: str, contexto_ambiente: str,
 ) -> str:  # fmt: skip
     """Texto da montagem de um móvel: o móvel, os vizinhos e a tentativa anterior com avisos."""
     movel = arranjo.moveis[indice]
-    outros = [f"{m.nome} (parede {m.parede})" for i, m in enumerate(arranjo.moveis) if i != indice]
+    outros = [_vizinho(m) for i, m in enumerate(arranjo.moveis) if i != indice]
     partes = _base(pedido, contexto_estilo, contexto_ambiente)
     partes.append(f"Resumo do arranjo: {arranjo.resumo or 'Sem resumo.'}")
-    partes.append(f"Outros móveis do cômodo: {', '.join(outros) or 'nenhum'}")
+    lista = "\n- ".join(outros)
+    partes.append(
+        f"Outros móveis do cômodo (posição na parede, a partir do início dela):\n- {lista}"
+        if outros
+        else "Outros móveis do cômodo: nenhum"
+    )
     partes.append(f"Móvel a montar: {movel.model_dump_json()}")
     if pedido.anterior is not None:
         partes.append(f"Montagem anterior: {compactar(pedido.anterior).model_dump_json()}")
