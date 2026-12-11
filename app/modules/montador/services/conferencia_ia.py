@@ -577,7 +577,7 @@ def conferir_tv(movel: MovelArranjo, composicao: ComposicaoIa, polegadas: int | 
         return ["O móvel da TV ficou sem a TV: inclua um aparelho ap=tv na frente do painel."]
     tv = tvs[0]
     if polegadas is None:
-        if tv.L >= medidas_da_tv(TV_MINIMA)[0]:
+        if medidas_da_tv(TV_MINIMA)[0] <= tv.L:
             return []
         largura, altura = medidas_da_tv(TV_SEM_PEDIDO)
         return [
