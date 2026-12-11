@@ -272,6 +272,17 @@ banheiro, lavanderia e área gourmet, nicho aberto começa a 300 mm do chão ou 
     + REGRAS_DO_CONCEITO_NO_MOVEL
 )
 INSTRUCOES_DO_CONCEITO = COMUM + INSTRUCOES_CONCEITO
+REGRAS_FIXAS = INSTRUCOES_MOVEL[
+    INSTRUCOES_MOVEL.index("Regras de marcenaria:") : INSTRUCOES_MOVEL.index(
+        "Repertório do designer"
+    )
+]
+INSTRUCOES_DA_CRITICA = (
+    caderno_ia.INSTRUCOES_CRITICA
+    + "\n\nRegras fixas do sistema: já valem para toda geração. Nunca proponha lição que repita ou "
+    + "contradiga uma delas.\n\n"
+    + REGRAS_FIXAS.strip()
+)
 
 
 class LimiteDiario(Exception):
@@ -648,7 +659,7 @@ def criticar_se_terminou(
         registro.plano = {**plano, "critica": {"estado": "pensando"}}
         sessao.commit()
         critica = _chamar(
-            cliente, caderno_ia.INSTRUCOES_CRITICA, mensagem_critica(sessao, plano, estilo, pedido),
+            cliente, INSTRUCOES_DA_CRITICA, mensagem_critica(sessao, plano, estilo, pedido),
             CriticaIa, registro, caderno_ia.TOKENS_CRITICA, caderno_ia.ESFORCO_CRITICA,
             modelo=settings.ia_modelo_critica,
         )  # fmt: skip
