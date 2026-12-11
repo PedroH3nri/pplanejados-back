@@ -6,12 +6,19 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from anthropic import APITimeoutError, BadRequestError
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.main import app
 from app.modules.empresa.services import ia_service
 from app.modules.montador.controllers.geracao_ia_controller import cliente_ia
-from app.modules.montador.dtos.geracao_ia import ArranjoIa, ComposicaoCompactaIa, ComposicaoIa
+from app.modules.montador.dtos.geracao_ia import (
+    ArranjoIa,
+    ComposicaoCompactaIa,
+    ComposicaoIa,
+    ConceitoIa,
+    CriticaIa,
+)
 from app.modules.montador.dtos.projeto import Projeto
 from app.modules.montador.models.geracao_ia import MontadorGeracaoIa
 from app.modules.montador.services import geracao_ia
@@ -89,13 +96,30 @@ COMPOSICAO = {
     ],
 }  # fmt: skip
 
+CONCEITO = {
+    "ideia": "Carvalho claro calmo e um painel ripado grafite com LED no foco.",
+    "material_base": "carvalho claro",
+    "material_destaque": "grafite ripado",
+    "material_apoio": "",
+    "linha_base_mm": 100,
+    "linha_meio_mm": 550,
+    "linha_topo_mm": 2600,
+    "modulo_mm": 600,
+    "ponto_focal": "Cabeceira",
+    "assinaturas": [{"recurso": "led", "como": "rasgo de LED quente de 40 mm sob os nichos"}],
+    "evitar": ["vidro fora do foco"],
+}
+LICAO = "Painel de TV ripado 600 mm mais largo que a TV, com LED quente no rasgo de cima."
+
 
 class ClienteFalso:
     """Faz o papel do cliente do Claude: devolve o arranjo ou a composição, ou levanta o erro."""
 
-    def __init__(self, plano=None, movel=None, erro=None, parar="end_turn"):
-        """Guarda as respostas combinadas e as chamadas recebidas."""
+    def __init__(self, plano=None, movel=None, erro=None, parar="end_turn", conceito=CONCEITO):
+        """Guarda as respostas combinadas e as chamadas recebidas (conceito à parte)."""
         self.plano, self.movel, self.erro, self.parar = plano, movel or COMPOSICAO, erro, parar
+        self.conceito, self.conceitos, self.criticas = conceito, [], []
+        self.critica = {"resumo": "Foco claro.", "reforca": [], "novas": [LICAO]}
         self.chamadas = []
         self.messages = self
         self.opcoes = {}
@@ -107,11 +131,16 @@ class ClienteFalso:
 
     def parse(self, **kw):
         """Imita messages.parse com saída estruturada."""
-        self.chamadas.append(kw)
+        formato = kw["output_format"]
+        lado = {ConceitoIa: self.conceitos, CriticaIa: self.criticas}
+        lado.get(formato, self.chamadas).append(kw)
         if self.erro:
             raise self.erro
-        formato = kw["output_format"]
-        if formato is ArranjoIa:
+        if formato is CriticaIa:
+            saida = formato.model_validate(self.critica)
+        elif formato is ConceitoIa:
+            saida = formato.model_validate(self.conceito) if self.conceito else None
+        elif formato is ArranjoIa:
             saida = formato.model_validate(self.plano) if self.plano else None
         else:
             saida = compactar(ComposicaoIa.model_validate(self.movel)) if self.movel else None
@@ -420,7 +449,7 @@ def test_esquema_da_ia_cabe_nos_limites_da_saida_estruturada():
                 opcionais, unioes = opcionais + o, unioes + u
         return opcionais, unioes
 
-    for modelo in (ArranjoIa, ComposicaoCompactaIa):
+    for modelo in (ArranjoIa, ComposicaoCompactaIa, ConceitoIa):
         esquema = transform_schema(modelo)
         opcionais, unioes = contar(esquema)
         assert opcionais <= 24 and unioes <= 16, modelo.__name__
@@ -591,3 +620,107 @@ def test_parte_fixa_da_mensagem_vai_para_o_cache(client, auth, ia):
     fixo, muda = correcao
     assert fixo["text"] == primeira[0]["text"] and fixo["cache_control"]
     assert muda["text"].startswith("\n\nArranjo anterior:") and "cache_control" not in muda
+
+
+def test_conceito_vai_antes_e_costura_arranjo_e_moveis(client, auth, ia, sessao, monkeypatch):
+    monkeypatch.setattr(settings, "ia_modelo_conceito", "claude-opus-5-5")
+    cliente = ia(plano=PLANO)
+    h = auth("vendas")
+    corpo = client.post(ARRANJO_URL, json=PEDIDO, headers=h).json()
+    assert corpo["conceito"]["ponto_focal"] == "Cabeceira"
+    assert len(cliente.conceitos) == 1 and cliente.conceitos[0]["model"] == "claude-opus-5-5"
+    assert "CONCEITO" in cliente.conceitos[0]["system"]
+    assert all(c["model"] == settings.ia_modelo for c in cliente.chamadas)
+    assert "Conceito do projeto:" in _texto(cliente) and "linha_meio_mm" in _texto(cliente)
+    client.post(f"{URL}/{corpo['geracao_id']}/moveis/0", json=PEDIDO, headers=h)
+    assert "Conceito do projeto:" in _textos_do_movel(cliente)[0]
+    assert len(cliente.conceitos) == 1
+    registro = sessao.get(MontadorGeracaoIa, corpo["geracao_id"])
+    sessao.refresh(registro)
+    assert registro.plano["conceito_gasto"]["tokens"] == [1200, 300]
+
+
+def test_sem_conceito_a_geracao_segue(client, auth, ia):
+    cliente = ia(plano=PLANO, conceito=None)
+    corpo = client.post(ARRANJO_URL, json=PEDIDO, headers=auth("vendas")).json()
+    assert corpo["conceito"] is None and corpo["arranjo"]["moveis"]
+    assert "Conceito do projeto:" not in _texto(cliente)
+
+
+def test_rubrica_gravada_quando_todos_os_moveis_terminam(client, auth, ia, sessao):
+    ia(plano=PLANO)
+    h = auth("vendas")
+    gid = client.post(ARRANJO_URL, json=PEDIDO, headers=h).json()["geracao_id"]
+    registro = sessao.get(MontadorGeracaoIa, gid)
+    client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h)
+    sessao.refresh(registro)
+    assert "rubrica" not in registro.plano
+    client.post(f"{URL}/{gid}/moveis/1", json=PEDIDO, headers=h)
+    sessao.refresh(registro)
+    rubrica = registro.plano["rubrica"]
+    assert 0 <= rubrica["nota"] <= 100 and set(rubrica["criterios"]) >= {"foco", "linhas"}
+
+
+def _gerar_tudo(client, h, pedido=PEDIDO):
+    """Arranjo e todos os móveis de um pedido."""
+    corpo = client.post(ARRANJO_URL, json=pedido, headers=h).json()
+    for i in range(len(corpo["arranjo"]["moveis"])):
+        client.post(f"{URL}/{corpo['geracao_id']}/moveis/{i}", json=pedido, headers=h)
+    return corpo["geracao_id"]
+
+
+def test_marceneiro_le_a_geracao_e_licao_repetida_entra_nas_proximas(client, auth, ia, sessao):
+    from app.modules.montador.models.geracao_ia import MontadorLicaoEstilo
+
+    cliente = ia(plano=PLANO)
+    h = auth("vendas")
+    gid = _gerar_tudo(client, h)
+    assert len(cliente.criticas) == 1
+    critica = cliente.criticas[0]
+    assert critica["model"] == settings.ia_modelo_critica
+    texto = "".join(b["text"] for b in critica["messages"][0]["content"])
+    assert "<geracao>" in texto and RESPOSTAS["preferencias"] not in texto
+    assert "Regras fixas do sistema" in critica["system"] and "1.900" in critica["system"]
+    assert "econômico: nada de vidro" in critica["system"]
+    licao = sessao.scalars(select(MontadorLicaoEstilo)).one()
+    assert (licao.estado, licao.vezes, licao.geracoes) == ("candidata", 1, [gid])
+    assert "Caderno do marceneiro" not in _texto(cliente)
+
+    cliente.critica = {"resumo": "De novo.", "reforca": [licao.id], "novas": [LICAO]}
+    gid2 = _gerar_tudo(client, h)
+    sessao.refresh(licao)
+    assert (licao.estado, licao.vezes, licao.geracoes) == ("ativa", 2, [gid, gid2])
+    assert sessao.scalars(select(MontadorLicaoEstilo)).all() == [licao]
+    antes = len(cliente.chamadas)
+    client.post(ARRANJO_URL, json=PEDIDO, headers=h)
+    assert LICAO in _texto(cliente, antes) and "Caderno do marceneiro" in _texto(cliente, antes)
+    assert LICAO in "".join(b["text"] for b in cliente.conceitos[-1]["messages"][0]["content"])
+
+
+def test_falha_da_critica_nao_atrapalha_os_moveis(client, auth, ia, sessao):
+    cliente = ia(plano=PLANO)
+    cliente.critica = {"resumo": "x", "reforca": [], "novas": ["curta"]}
+    h = auth("vendas")
+    gid = _gerar_tudo(client, h)
+    registro = sessao.get(MontadorGeracaoIa, gid)
+    sessao.refresh(registro)
+    assert registro.plano["critica"] == {"estado": "falhou"}
+    assert all(m["estado"] != "falhou" for m in registro.plano["moveis"])
+
+
+def test_so_o_gerente_decide_o_caderno(client, auth, ia, sessao):
+    from app.modules.montador.models.geracao_ia import MontadorLicaoEstilo
+
+    ia(plano=PLANO)
+    _gerar_tudo(client, auth("vendas"))
+    licao = sessao.scalars(select(MontadorLicaoEstilo)).one()
+    caderno = "/montador/ia/caderno"
+    for perfil in ("vendas", "marceneiro"):
+        assert client.get(f"{caderno}/claro", headers=auth(perfil)).status_code == 403
+    g = auth("gerente")
+    assert [li["texto"] for li in client.get(f"{caderno}/claro", headers=g).json()] == [LICAO]
+    r = client.post(f"{caderno}/licoes/{licao.id}/aprovar", headers=g)
+    assert r.json()["estado"] == "ativa"
+    assert client.post(f"{caderno}/licoes/{licao.id}/apagar", headers=g).status_code == 422
+    assert client.post(f"{caderno}/licoes/999/recusar", headers=g).status_code == 404
+    assert client.get(f"{caderno}/../x", headers=g).status_code in (404, 422)

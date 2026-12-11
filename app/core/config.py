@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     ia_modelo: str = "claude-sonnet-5-5"
     ia_limite_dia: int = 30
     ia_timeout: int = 300
+    ia_modelo_conceito: str = "claude-opus-5-5"
+    ia_modelo_critica: str = "claude-opus-5-5"
 
     cifra_chave: SecretStr | None = None
     cifra_chave_arquivo: str | None = None

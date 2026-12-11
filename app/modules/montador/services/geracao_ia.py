@@ -13,13 +13,17 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.modules.empresa.services import ia_service as ia_config
 from app.modules.montador.dtos.ambientes import Estilo
 from app.modules.montador.dtos.geracao_ia import (
     GEOMETRIA_DA_PAREDE,
     ArranjoIa,
     ComposicaoCompactaIa,
+    ComposicaoIa,
+    ConceitoIa,
     Contexto,
+    CriticaIa,
     MovelArranjo,
     PedidoArranjo,
     PedidoComposicao,
@@ -27,8 +31,16 @@ from app.modules.montador.dtos.geracao_ia import (
     RespostaComposicao,
 )
 from app.modules.montador.models.geracao_ia import MontadorGeracaoIa
-from app.modules.montador.services import ambientes
+from app.modules.montador.services import ambientes, caderno_ia
 from app.modules.montador.services.compacto_ia import compactar, expandir
+from app.modules.montador.services.conceito_ia import (
+    ESFORCO_CONCEITO,
+    INSTRUCOES_CONCEITO,
+    REGRAS_DO_CONCEITO_NO_ARRANJO,
+    REGRAS_DO_CONCEITO_NO_MOVEL,
+    TOKENS_CONCEITO,
+    texto_do_conceito,
+)
 from app.modules.montador.services.conferencia_ia import (
     ao_nivel,
     conferir_arranjo,
@@ -40,6 +52,7 @@ from app.modules.montador.services.conferencia_ia import (
     itens_faltando,
     polegadas_da_tv,
 )
+from app.modules.montador.services.rubrica_ia import avaliar
 from app.modules.montador.services.vizinhanca_ia import aberturas_que_batem, conflitos_do_arranjo
 from app.modules.orcamentos.models import Comodo
 from app.modules.orcamentos.services import orcamento_service
@@ -152,6 +165,7 @@ Regras do arranjo:
   canelado e LED âmbar, as laterais lisas até o teto; nicho aberto de 300 na ponta com fundo
   escuro". Nada de "guarda-roupa com portas e prateleiras".
 - "porque" diz em uma frase curta por que o móvel ficou ali."""
+    + REGRAS_DO_CONCEITO_NO_ARRANJO
 )
 
 INSTRUCOES_MOVEL = (
@@ -255,6 +269,22 @@ para o outro lado). Na mesma parede, alinhe base e topo com o vizinho quando fiz
 
 Portas de abrir: cada folha com 250 a 600 mm de largura (mais larga, divida em duas). Em cozinha,
 banheiro, lavanderia e área gourmet, nicho aberto começa a 300 mm do chão ou mais."""
+    + REGRAS_DO_CONCEITO_NO_MOVEL
+)
+INSTRUCOES_DO_CONCEITO = COMUM + INSTRUCOES_CONCEITO
+REGRAS_FIXAS = INSTRUCOES_MOVEL[
+    INSTRUCOES_MOVEL.index("Regras de marcenaria:") : INSTRUCOES_MOVEL.index(
+        "Repertório do designer"
+    )
+]
+INSTRUCOES_DA_CRITICA = (
+    caderno_ia.INSTRUCOES_CRITICA
+    + "\n\nRegras fixas do sistema: já valem para toda geração. Nunca proponha lição que repita ou "
+    + "contradiga uma delas.\n\n"
+    + REGRAS_FIXAS.strip()
+    + "\n- Níveis de orçamento (o nível manda sobre o estilo e sobre o caderno): "
+    + "; ".join(NIVEIS.values())
+    + "."
 )
 
 
@@ -365,6 +395,7 @@ def resultado_do_arranjo(sessao: Session, usuario: Usuario, geracao_id: int) -> 
         avisos=plano.get("avisos", []),
         modelo=registro.modelo,
         restantes_hoje=restantes(sessao, usuario.id),
+        conceito=conceito_do_registro(registro),
     )
 
 
@@ -374,6 +405,8 @@ def pensar_arranjo(
 ) -> RespostaArranjo:  # fmt: skip
     """Chama a IA, confere o arranjo contra a planta e o pedido e guarda no registro."""
     contextos = _contextos(sessao, usuario, pedido)
+    conceito = _conceito_do_pedido(cliente, registro, pedido, contextos)
+    contextos = (*contextos, conceito)
     try:
         bruto = _chamar(
             cliente, INSTRUCOES_ARRANJO, mensagem_arranjo(pedido, *contextos), ArranjoIa,
@@ -412,6 +445,7 @@ def pensar_arranjo(
             "descartados": descartados,
             "avisos": avisos,
             "arranjo_estado": "pronto",
+            **_conceito_guardado(registro.plano),
         }
     elif registro.resultado != "ok":
         registro.resultado = "vazio"
@@ -425,7 +459,50 @@ def pensar_arranjo(
         avisos=avisos,
         modelo=registro.modelo,
         restantes_hoje=restantes(sessao, usuario.id),
+        conceito=conceito,
     )
+
+
+def _conceito_do_pedido(
+    cliente: Any, registro: MontadorGeracaoIa, pedido: PedidoArranjo, contextos: tuple[str, str]
+) -> ConceitoIa | None:
+    """Conceito guardado no pedido ou um novo (com ajuste); falha segue sem conceito."""
+    plano = registro.plano or {}
+    if plano.get("conceito") and not pedido.ajuste:
+        return ConceitoIa.model_validate(plano["conceito"])
+    modelo = settings.ia_modelo_conceito or registro.modelo
+    antes = (registro.tokens_entrada, registro.tokens_saida)
+    inicio = time.monotonic()
+    try:
+        conceito = _chamar(
+            cliente, INSTRUCOES_DO_CONCEITO, mensagem_conceito(pedido, *contextos), ConceitoIa,
+            registro, TOKENS_CONCEITO, ESFORCO_CONCEITO, modelo=modelo,
+        )  # fmt: skip
+    except (APIError, ValidationError, ValueError) as erro:
+        log.warning("Conceito da IA falhou (pedido %s): %s", registro.id, motivo_da_falha(erro))
+        return None
+    registro.plano = {
+        **plano,
+        "conceito": conceito.model_dump(mode="json"),
+        "conceito_gasto": {
+            "modelo": modelo,
+            "tokens": list(_gastos(registro, antes)),
+            "segundos": round(time.monotonic() - inicio, 1),
+        },
+    }
+    return conceito
+
+
+def _conceito_guardado(plano: dict | None) -> dict:
+    """Conceito e gasto dele, para manter quando o plano do arranjo é refeito."""
+    plano = plano or {}
+    return {k: plano[k] for k in ("conceito", "conceito_gasto") if k in plano}
+
+
+def conceito_do_registro(registro: MontadorGeracaoIa) -> ConceitoIa | None:
+    """Conceito guardado no pedido, se a etapa respondeu."""
+    bruto = (registro.plano or {}).get("conceito")
+    return ConceitoIa.model_validate(bruto) if bruto else None
 
 
 def _conferir_arranjo(
@@ -532,7 +609,7 @@ def montar_movel(
     registro = _registro(sessao, usuario, geracao_id)
     arranjo = _arranjo_guardado(registro)
     movel = arranjo.moveis[indice]
-    contextos = _contextos(sessao, usuario, pedido)
+    contextos = (*_contextos(sessao, usuario, pedido), conceito_do_registro(registro))
     estilo = ambientes.estilo_cadastrado(sessao, pedido.estilo.id) or pedido.estilo
     feitas = _estados(registro, arranjo)[indice]["composicoes"]
     antes = (registro.tokens_entrada, registro.tokens_saida)
@@ -560,12 +637,85 @@ def montar_movel(
     if melhor is None:
         motivo = f"A IA não respondeu a montagem de {movel.nome}: {motivo}"
         _guardar_movel(sessao, geracao_id, indice, gastos, {"estado": "falhou", "motivo": motivo})
+        criticar_se_terminou(sessao, cliente, geracao_id, estilo, pedido)
         raise IaIndisponivel(motivo)
     _guardar_movel(sessao, geracao_id, indice, gastos, {
         "estado": "conferido" if not melhor.problemas else "com_descartes",
         "resposta": melhor.model_dump(mode="json"),
     })  # fmt: skip
+    criticar_se_terminou(sessao, cliente, geracao_id, estilo, pedido)
     return melhor
+
+
+def criticar_se_terminou(
+    sessao: Session, cliente: Any, geracao_id: int, estilo: Estilo, pedido: Contexto
+) -> None:
+    """Com todos os móveis prontos, o marceneiro do estilo lê a geração e anota no caderno."""
+    try:
+        registro = sessao.get(
+            MontadorGeracaoIa, geracao_id, with_for_update=True, populate_existing=True
+        )
+        plano = registro.plano or {}
+        if "rubrica" not in plano or "critica" in plano:
+            sessao.commit()
+            return
+        registro.plano = {**plano, "critica": {"estado": "pensando"}}
+        sessao.commit()
+        critica = _chamar(
+            cliente, INSTRUCOES_DA_CRITICA, mensagem_critica(sessao, plano, estilo, pedido),
+            CriticaIa, registro, caderno_ia.TOKENS_CRITICA, caderno_ia.ESFORCO_CRITICA,
+            modelo=settings.ia_modelo_critica,
+        )  # fmt: skip
+        caderno_ia.registrar(sessao, estilo.id, geracao_id, critica)
+        registro.plano = {**registro.plano, "critica": critica.model_dump(mode="json")}
+        sessao.commit()
+    except (APIError, ValidationError, ValueError) as erro:
+        log.warning("Crítica da IA falhou (pedido %s): %s", geracao_id, motivo_da_falha(erro))
+        _critica_falhou(sessao, geracao_id)
+    except Exception:
+        log.exception("Crítica da IA quebrou (pedido %s)", geracao_id)
+        _critica_falhou(sessao, geracao_id)
+
+
+def _critica_falhou(sessao: Session, geracao_id: int) -> None:
+    """Marca a crítica como falha, sem mexer no resultado dos móveis."""
+    sessao.rollback()
+    registro = sessao.get(MontadorGeracaoIa, geracao_id)
+    if registro is not None:
+        registro.plano = {**(registro.plano or {}), "critica": {"estado": "falhou"}}
+        sessao.commit()
+
+
+def mensagem_critica(sessao: Session, plano: dict, estilo: Estilo, pedido: Contexto) -> str:
+    """Geração inteira para a crítica, sem o texto livre do vendedor nem do cliente."""
+    candidatas = [{"id": c.id, "texto": c.texto} for c in caderno_ia.candidatas(sessao, estilo.id)]
+    r = pedido.respostas
+    montagens = []
+    for movel, estado in zip(plano["arranjo"]["moveis"], plano.get("moveis") or [], strict=False):
+        resposta = estado.get("resposta") or {}
+        composicao = resposta.get("composicao")
+        montagens.append({
+            "movel": {k: movel.get(k) for k in (
+                "nome", "papel", "parede", "largura_mm", "altura_mm", "profundidade_mm",
+                "altura_do_chao_mm", "intencao",
+            )},
+            "montagem": compactar(ComposicaoIa.model_validate(composicao)).model_dump(mode="json")
+            if composicao else None,
+            "problemas": resposta.get("problemas", [])[:10],
+        })  # fmt: skip
+    dados = {
+        "estilo": estilo.model_dump(include={"nome", "descricao", "base", "personalidade"}),
+        "tipo": pedido.tipo,
+        "respostas": {"precisa": r.precisa, "prioridade": r.prioridade, "nivel": r.nivel},
+        "conceito": plano.get("conceito"),
+        "montagens": montagens,
+        "rubrica": plano.get("rubrica"),
+    }
+    caderno = {"ativas": caderno_ia.ativas(sessao, estilo.id), "candidatas": candidatas}
+    return (
+        f"Caderno atual: {json.dumps(caderno, ensure_ascii=False)}\n\n"
+        f"<geracao>{json.dumps(dados, ensure_ascii=False)}</geracao>"
+    )
 
 
 def _conferir_composicao(
@@ -630,11 +780,25 @@ def _guardar_movel(
     if not 0 <= indice < len(estados):
         return
     estados[indice] = {"composicoes": estados[indice].get("composicoes", 0) + gastos[2], **novo}
-    registro.plano = {**registro.plano, "moveis": estados}
+    registro.plano = {**registro.plano, "moveis": estados, **_rubrica(registro.plano, estados)}
     registro.tokens_entrada += gastos[0]
     registro.tokens_saida += gastos[1]
     registro.composicoes += gastos[2]
     sessao.commit()
+
+
+def _rubrica(plano: dict, estados: list[dict]) -> dict:
+    """Nota de design do cômodo quando todos os móveis terminaram (vazio antes disso)."""
+    if any(e.get("estado") in {"pendente", "pensando"} for e in estados):
+        return {}
+    composicoes = [
+        ComposicaoIa.model_validate(e["resposta"]["composicao"])
+        for e in estados
+        if (e.get("resposta") or {}).get("composicao")
+    ]
+    nivel = (plano.get("respostas") or {}).get("nivel", "intermediario")
+    arranjo = ArranjoIa.model_validate(plano["arranjo"])
+    return {"rubrica": avaliar(arranjo, composicoes, nivel)}
 
 
 def _polegadas(pedido: Contexto) -> int | None:
@@ -656,13 +820,14 @@ def _registro(
 
 def _chamar[Saida: BaseModel](
     cliente: Any, instrucoes: str, texto: str, formato: type[Saida],
-    registro: MontadorGeracaoIa, tokens: int, esforco: str,
+    registro: MontadorGeracaoIa, tokens: int, esforco: str, modelo: str | None = None,
 ) -> Saida:  # fmt: skip
     """Chamada com saída estruturada; soma os tokens no registro e devolve a saída validada."""
-    extra = {} if MODELO_SEM_ESFORCO.match(registro.modelo) else {"effort": esforco}
+    modelo = modelo or registro.modelo
+    extra = {} if MODELO_SEM_ESFORCO.match(modelo) else {"effort": esforco}
     inicio = time.monotonic()
     resposta = cliente.messages.parse(
-        model=registro.modelo,
+        model=modelo,
         max_tokens=tokens,
         system=instrucoes,
         messages=[{"role": "user", "content": em_blocos(texto)}],
@@ -676,7 +841,7 @@ def _chamar[Saida: BaseModel](
     registro.tokens_saida += getattr(uso, "output_tokens", 0) or 0
     log.info(
         "Chamada da IA (%s, %s): %.1f s, saída de %s, cache lido %s/gravado %s, parada %s",
-        formato.__name__, registro.modelo, time.monotonic() - inicio,
+        formato.__name__, modelo, time.monotonic() - inicio,
         getattr(uso, "output_tokens", "?"), lidos, gravados, resposta.stop_reason,
     )  # fmt: skip
     if registro.resultado != "ok":
@@ -725,7 +890,12 @@ def motivo_da_falha(erro: Exception) -> str:
 def _contextos(sessao: Session, usuario: Usuario, pedido: Contexto) -> tuple[str, str]:
     """Contexto do estilo (do cadastro) e do ambiente (do orçamento), nunca do navegador."""
     estilo = ambientes.estilo_cadastrado(sessao, pedido.estilo.id)
-    return (estilo.contexto if estilo else ""), contexto_do_ambiente(sessao, usuario, pedido)
+    partes = [
+        estilo.contexto if estilo else "",
+        caderno_ia.texto_do_caderno(sessao, pedido.estilo.id),
+    ]
+    contexto_estilo = "\n\n".join(p for p in partes if p)
+    return contexto_estilo, contexto_do_ambiente(sessao, usuario, pedido)
 
 
 def contexto_do_ambiente(sessao: Session, usuario: Usuario, pedido: Contexto) -> str:
@@ -786,9 +956,22 @@ def acabamentos(estilo: Estilo, nivel: str) -> str:
     return f"{'; '.join(partes)}. Nível {NIVEIS[nivel]}."
 
 
-def mensagem_arranjo(pedido: PedidoArranjo, contexto_estilo: str, contexto_ambiente: str) -> str:
-    """Texto do arranjo: contexto comum, o arranjo anterior, avisos da conferência e o ajuste."""
+def mensagem_conceito(pedido: PedidoArranjo, contexto_estilo: str, contexto_ambiente: str) -> str:
+    """Texto do conceito: o contexto comum e o ajuste pedido, se houver."""
     partes = _base(pedido, contexto_estilo, contexto_ambiente)
+    if pedido.ajuste:
+        partes.append(f"<ajuste>{pedido.ajuste}</ajuste>")
+    return "\n\n".join(partes)
+
+
+def mensagem_arranjo(
+    pedido: PedidoArranjo, contexto_estilo: str, contexto_ambiente: str,
+    conceito: ConceitoIa | None = None,
+) -> str:  # fmt: skip
+    """Texto do arranjo: contexto, conceito, o arranjo anterior, avisos e o ajuste."""
+    partes = _base(pedido, contexto_estilo, contexto_ambiente)
+    if conceito is not None:
+        partes.append(texto_do_conceito(conceito))
     if pedido.anterior is not None:
         partes.append(f"Arranjo anterior: {pedido.anterior.model_dump_json()}")
     if pedido.avisos:
@@ -811,12 +994,14 @@ def _vizinho(movel: MovelArranjo) -> str:
 
 def mensagem_movel(
     pedido: PedidoComposicao, arranjo: ArranjoIa, indice: int,
-    contexto_estilo: str, contexto_ambiente: str,
+    contexto_estilo: str, contexto_ambiente: str, conceito: ConceitoIa | None = None,
 ) -> str:  # fmt: skip
     """Texto da montagem de um móvel: o móvel, os vizinhos e a tentativa anterior com avisos."""
     movel = arranjo.moveis[indice]
     outros = [_vizinho(m) for i, m in enumerate(arranjo.moveis) if i != indice]
     partes = _base(pedido, contexto_estilo, contexto_ambiente)
+    if conceito is not None:
+        partes.append(texto_do_conceito(conceito))
     partes.append(f"Resumo do arranjo: {arranjo.resumo or 'Sem resumo.'}")
     lista = "\n- ".join(outros)
     partes.append(
