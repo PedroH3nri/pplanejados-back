@@ -108,6 +108,23 @@ def test_movel_no_giro_da_porta_do_comodo():
     assert viz.conflitos_do_arranjo(planta, aereo)[0] == []
 
 
+def test_porta_que_abre_para_fora_so_pede_passagem():
+    porta = {"tipo": "porta", "inicio": 2000, "largura": 900, "abre": "fora", "lado": "dir"}
+    planta = _planta(aberturas={"C": [porta]})
+    perto = _arranjo(_movel("Cômoda", "D", 700, 1000, 800, 900))
+    assert viz.conflitos_do_arranjo(planta, perto)[0] == []
+    dentro = _planta(aberturas={"C": [porta | {"abre": "dentro"}]})
+    assert viz.conflitos_do_arranjo(dentro, perto)[0]
+
+
+def test_torre_nao_ocupa_a_ponta_do_balcao_no_canto():
+    balcao = _movel("Balcão da pia", "A", 0, 3600, 600, 900)
+    torre = _arranjo(balcao, _movel("Torre quente", "B", 1000, 700, 600, 2400))
+    bloqueantes, _ = viz.conflitos_do_arranjo(_planta(), torre)
+    esperado = "Torre quente (parede B) bloqueia a frente de Balcão da pia"
+    assert any(esperado in b for b in bloqueantes)
+
+
 def test_aereo_so_sobre_bancada():
     solto = _arranjo(_movel("Aéreo", "A", 0, 1200, 350, 700, 1500))
     bloqueantes, _ = viz.conflitos_do_arranjo(_planta(), solto)

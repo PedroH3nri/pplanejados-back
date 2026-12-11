@@ -618,7 +618,8 @@ def test_programa_do_comodo_e_menos_e_mais(client, auth, ia):
     assert "Programa do cômodo:" in _texto(cliente)
     sistema = cliente.chamadas[0]["system"]
     sistema = sistema if isinstance(sistema, str) else " ".join(b["text"] for b in sistema)
-    assert "Menos é mais" in sistema and "parede sem móvel não é defeito" in sistema
+    assert "menos é mais" in sistema and "parede sem móvel não é defeito" in sistema
+    assert "essencial do cômodo sempre entra" in sistema
     assert "aproveite" not in sistema and "porta do cômodo abre inteira" in sistema
 
 

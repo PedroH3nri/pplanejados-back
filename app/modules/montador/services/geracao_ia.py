@@ -54,6 +54,14 @@ from app.modules.montador.services.conferencia_ia import (
     itens_faltando,
     polegadas_da_tv,
 )
+from app.modules.montador.services.programa_ia import (
+    calor_perto_do_frio,
+    cama_no_centro,
+    conferir_zonas,
+    essenciais_faltando,
+    mesa_contra_a_janela,
+    tv_no_eixo,
+)
 from app.modules.montador.services.rubrica_ia import avaliar
 from app.modules.montador.services.vizinhanca_ia import aberturas_que_batem, conflitos_do_arranjo
 from app.modules.orcamentos.models import Comodo
@@ -120,8 +128,10 @@ um item pedido para caber outro: diminua os outros. tv_polegadas, quando vem, é
 Projete com olhar de designer, não de catálogo. Cada móvel tem uma ideia própria: um ponto de
 destaque (vidro com LED, nicho de fundo escuro, ripado, metalon, palhinha, cor de contraste), um
 ritmo (módulos fechados alternando com abertos, assimetria pensada ou simetria marcada) e
-proporção. Menos é mais: o cômodo precisa respirar, e parede vazia, chão livre e circulação boa
-fazem parte do projeto. Usar o espaço com inteligência não é pôr armário onde couber. Os móveis
+proporção. O essencial do cômodo sempre entra (o "Programa do cômodo" diz qual é) e é desenhado
+com cara de móvel planejado, nunca uma caixa simples. Para o resto, menos é mais: parede vazia,
+chão livre e circulação boa fazem parte do projeto; usar o espaço com inteligência não é pôr
+armário onde couber. Os móveis
 conversam entre si: a mesma linha de altura (topo do rack na
 altura dos criados), o mesmo destaque repetido em dois pontos, o LED da mesma cor. Evite o
 genérico: caixa única do tamanho do móvel, todas as portas iguais, painel liso só com a TV,
@@ -135,12 +145,15 @@ Agora decida o ARRANJO: que móveis o cômodo terá, em que parede e com que vol
 os móveis; descreva em "intencao" (uma frase) como cada um será por dentro e por fora.
 
 Regras do arranjo:
-- Atenda o que precisa ter, a prioridade e o "Programa do cômodo". Móvel a mais só entra se
-  resolver uma necessidade real do cômodo; parede sem móvel não é defeito (com prioridade
-  "guardar", pode guardar mais; com "circulação", menos ainda).
+- Atenda o que precisa ter, a prioridade e o "Programa do cômodo": o ESSENCIAL dele sempre
+  entra. Móvel a mais só entra se resolver uma necessidade real; parede sem móvel não é defeito
+  (com prioridade "guardar", pode guardar mais; com "circulação", menos ainda).
 - A porta do cômodo abre inteira: na frente dela, a largura da folha (no mínimo 600 mm) fica
   livre de qualquer móvel, cama, mesa e cadeira inclusive, e o caminho da porta até cada móvel
-  fica livre. Mesa ou escrivaninha nunca no vão de passagem.
+  fica livre. Mesa ou escrivaninha nunca no vão de passagem. Nas aberturas, "lado" diz onde
+  fica a dobradiça (esq: no início, dir: no fim) e "abre" se a folha abre para dentro ou para
+  fora; quem entra vê primeiro a parede de frente para a porta: ponha ali o móvel que valoriza o
+  cômodo, não o fundo de um armário.
 - Aéreo só sobre balcão ou bancada (ou sobre a máquina, a geladeira ou a coifa): nunca solto na
   parede. Geladeira fica à mostra, num vão aberto na frente, nunca atrás de porta de armário.
 - Nenhum móvel bloqueia a frente de outro: na frente de armário, guarda-roupa, balcão, gaveteiro
@@ -217,16 +230,18 @@ Tipos e opções (padrão entre parênteses):
   em P. cor frente|interno|contraste (interno), ripado (só vertical com P de 23 mm ou mais),
   pedra (tampo deitado de pedra), cuba nenhum|simples|dupla e cooktop 0|4|5 (só no de pedra),
   personalidade.
-- metalon: estrutura de tubo com prateleiras. prateleiras 1 a 10 (3), prateleira_de_vidro,
-  suspenso, portas 0 a 4.
+- metalon: estrutura pronta de tubo com prateleiras. prateleiras 1 a 10 (3),
+  prateleira_de_vidro, suspenso, portas 0 a 4. Use só para prateleira suspensa simples; móvel de
+  metalon se monta com barras (veja o repertório).
 - barra: tubo de metalon solto; a caixa é o tubo (o maior lado é o comprimento, os outros dois a
   seção). tubo 20|25|30|40 (30). Para cabideiro, mão-francesa ou estrutura aparente.
 - pes: quatro pés palito embaixo de um módulo (A = 150). Sem opções.
 - aparelho: eletrodoméstico ou objeto, só volume de referência. ap (OBRIGATÓRIA): geladeira,
-  fogao, forno, micro, coifa, lavalouca, coifailha, banqueta, pendente, vinhos, barra, tv, sofa,
-  parede, tapete, cama, cuba, cubadupla. Forno, micro, adega e geladeira embutidos ficam dentro do
-  vão de um nicho montado antes, com 25 mm de folga dos lados e 30 a 50 mm em cima. A geladeira
-  fica num nicho ABERTO na frente: nunca porta, gaveta ou basculante na frente dela.
+  fogao, forno, micro, coifa, lavalouca, lavadora (máquina de lavar roupa), coifailha, banqueta,
+  pendente, vinhos, barra, tv, sofa, parede, tapete, cama, cuba, cubadupla. Forno, micro, adega
+  e geladeira embutidos ficam dentro do vão de um nicho montado antes, com 25 mm de folga dos
+  lados e 30 a 50 mm em cima. A geladeira fica num nicho ABERTO na frente: nunca porta, gaveta
+  ou basculante na frente dela.
 
 Exemplo: {"tipo": "caixa", "x": 0, "y": 100, "z": 0, "L": 800, "A": 2100, "P": 580,
 "opcoes": "portas=2; prateleiras=3; rodape=100"}
@@ -267,7 +282,17 @@ Repertório do designer (siga a intenção do arranjo e escolha o que combina co
   com LED e prateleiras para exibir, no meio ou numa ponta) e, quando couber, um nicho aberto na
   ponta; testeira em contraste se não chegar ao teto.
 - Estante: mistura de nichos abertos, caixas fechadas (porta, basculante ou gaveta) e prateleiras
-  desencontradas; com metalon, a estrutura metalon com caixas de madeira em xadrez; LED nos nichos.
+  desencontradas; LED nos nichos.
+- Metalon (estilo com metalon): o metalon é a ESTRUTURA do móvel, montado peça por peça como as
+  chapas. Montantes (barras verticais de tubo 30, do chão ou dos pés até o topo) nos cantos e a
+  cada 600 a 900 mm; travessas (barras horizontais na profundidade, entre os montantes) sob cada
+  prateleira; a madeira por cima: painéis horizontais (cor interno) como prateleiras e tampo,
+  entre as faces dos montantes, e caixas, gavetas ou portas de madeira encaixadas nos vãos.
+  Modelos reais: estante de tubo preto com prateleiras de madeira e caixas de madeira em xadrez;
+  balcão de madeira com portas apoiado num quadro de tubo com pés; aparador em degraus; mesa com
+  tampo de madeira e pés em quadro ou trenó de tubo; prateleiras suspensas em quadros de tubo. Os
+  tubos saem pretos e a madeira, cor de madeira (o sistema pinta).
+- Banheiro: cuba no meio do gabinete; espelho ou espelheira centralizada sobre a cuba.
 - Balcão, aéreo e escrivaninha: gavetas embaixo, nicho de respiro com LED entre os aéreos, vidro
   em sequência num bloco só.
 Quantidade de elementos: econômico 4 a 10, intermediário 8 a 20, alto padrão 12 a 30 (cama e
@@ -522,6 +547,8 @@ def _conferir_arranjo(
     """Confere o arranjo: planta, itens pedidos e vizinhança; devolve bloqueantes e avisos."""
     arranjo, descartados = conferir_arranjo(pedido.planta, bruto)
     descartados += itens_faltando(pedido.respostas.precisa, arranjo)
+    descartados += essenciais_faltando(pedido.tipo, arranjo) + calor_perto_do_frio(arranjo)
+    descartados += mesa_contra_a_janela(pedido.tipo, pedido.planta, arranjo)
     bloqueantes, avisos = conflitos_do_arranjo(pedido.planta, arranjo)
     return arranjo, descartados + bloqueantes, avisos
 
@@ -742,7 +769,9 @@ def _conferir_composicao(
     problemas += conferir_riqueza(movel, composicao, pedido.respostas.nivel)
     problemas += conferir_folhas(composicao)
     problemas += conferir_umidade(movel, composicao, pedido.tipo)
-    problemas += conferir_geladeira(composicao)
+    problemas += conferir_geladeira(composicao) + conferir_zonas(composicao)
+    problemas += cama_no_centro(movel, composicao)
+    problemas += tv_no_eixo(pedido.planta, arranjo, indice, composicao)
     problemas += aberturas_que_batem(pedido.planta, arranjo, indice, composicao)
     return RespostaComposicao(
         elementos=elementos,
@@ -937,24 +966,37 @@ def _limpo(texto: str | None) -> str:
 
 
 PROGRAMA = {
-    "cozinha": "bancada contínua de trabalho (cuba, cooktop e 600 mm livres entre eles), aéreos só"
-    " sobre a bancada, geladeira à mostra em vão aberto, torre de forno e micro se pedida.",
-    "area_gourmet": "bancada com churrasqueira ou cooktop e cuba, espaço para a mesa e as"
-    " cadeiras; poucos armários, mais bancada e nichos.",
-    "banheiro": "só o necessário: gabinete sob a cuba bem resolvido (gavetas, cuba, bancada) e,"
-    " se couber, um armário pequeno, de preferência aéreo (espelheira). Nada mais.",
-    "lavanderia": "espaço da máquina (aparelho à mostra, aéreo por cima), tanque, bancada de"
-    " trabalho para dobrar roupa e lugar para varal; não lotar até o teto.",
-    "quarto_casal": "cama com criados, guarda-roupa e TV (se pedida); o resto livre para circular.",
-    "quarto_solteiro": "cama, guarda-roupa e escrivaninha (se pedida); chão livre.",
-    "quarto_infantil": "cama, guarda-roupa baixo ou médio e aéreos; chão livre para brincar, nada"
-    " no meio do quarto.",
-    "sala": "acolhedora e elegante: painel ou estante da TV e, se couber, um aparador; sofá e"
-    " circulação livres. Sala não tem armário de guardar em toda parede.",
-    "home_office": "mesa de trabalho bem iluminada, cadeira com 900 mm livres atrás e um armário"
-    " ou estante para arquivo.",
+    "cozinha": "zonas bem separadas: molhada (cuba e lava-louças), seca de preparo, quente"
+    " (cooktop, forno, micro) e fria (geladeira, adega); cuba e cooktop com 600 mm ou mais de"
+    " bancada entre eles; forno e cooktop longe da geladeira e da adega (despenseiro, gaveteiro"
+    " ou 150 mm entre); aéreos só sobre a bancada; geladeira à mostra em vão aberto; balcão da"
+    " pia com gavetas e portas, não só prateleiras.",
+    "area_gourmet": "zonas separadas como na cozinha (churrasqueira ou cooktop longe da cuba e do"
+    " frio, 600 mm de bancada entre cuba e calor), espaço para a mesa e as cadeiras; mais bancada"
+    " e nichos que armário.",
+    "banheiro": "gabinete com a cuba NO MEIO dele, espelho (espelheira com portas de espelho ou"
+    " espelho) centralizado sobre a cuba e, se couber, um nicho ou prateleira com LED. Aéreo"
+    " pequeno, sem tirar o lugar do espelho. Nada mais.",
+    "lavanderia": "máquina de lavar (aparelho lavadora, 600 × 850 × 600) à mostra num vão aberto,"
+    " tanque, bancada de trabalho para dobrar roupa, aéreo sobre a máquina e o tanque e lugar"
+    " para varal; não lotar até o teto, nada de canto vazio sem uso.",
+    "quarto_casal": "ESSENCIAL: cama com criados e guarda-roupa bem desenhado (colunas com"
+    " interno, destaque, frentes trabalhadas); TV na parede dos pés da cama, se pedida. O resto"
+    " livre para circular.",
+    "quarto_solteiro": "ESSENCIAL: cama e guarda-roupa bem desenhado; escrivaninha se pedida,"
+    " com a janela de lado. Chão livre.",
+    "quarto_infantil": "ESSENCIAL: cama e guarda-roupa baixo ou médio; aéreos e nichos para"
+    " brinquedos; chão livre para brincar, nada no meio do quarto.",
+    "sala": "acolhedora e elegante: painel ou estante da TV, o sofá (um móvel 'Sofá' com o"
+    " aparelho sofa, encostado na parede de frente para a TV) e algo na parede atrás do sofá"
+    " (prateleira, nicho com LED ou aparador baixo). Sala não tem armário de guardar em toda"
+    " parede.",
+    "home_office": "mesa de trabalho com a janela DE LADO (nunca de frente nem de costas para o"
+    " monitor), cadeira com 900 mm livres atrás e UM móvel de arquivo bem resolvido (uma estante"
+    " com vãos configurados no lugar de três armários).",
     "closet": "guarda-roupa com cabideiros, gavetas e sapateira nas paredes, corredor de 900 mm"
-    " ou mais no meio.",
+    " ou mais no meio e um espelho de corpo inteiro (porta com folha espelho) centralizado no"
+    " corredor.",
 }
 
 

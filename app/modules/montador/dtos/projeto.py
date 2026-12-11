@@ -273,6 +273,7 @@ ModeloAparelho = Literal[
     "micro",
     "coifa",
     "lavalouca",
+    "lavadora",
     "coifailha",
     "banqueta",
     "pendente",

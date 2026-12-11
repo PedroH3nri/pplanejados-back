@@ -179,8 +179,8 @@ def zonas_das_portas(planta: ResumoPlanta) -> list[tuple[str, Ret]]:
         for abertura in p.aberturas:
             if abertura.tipo == "janela":
                 continue
-            fundo = abertura.largura if abertura.tipo == "porta" else PASSAGEM
-            fundo = max(fundo, PASSAGEM)
+            gira = abertura.tipo == "porta" and abertura.abre == "dentro"
+            fundo = max(abertura.largura if gira else PASSAGEM, PASSAGEM)
             fim = abertura.inicio + abertura.largura
             nome = f"porta da parede {p.letra} ({abertura.inicio} a {fim} mm)"
             zonas.append((nome, caixa(p, abertura.inicio, fim, 0, fundo)))
@@ -244,11 +244,17 @@ def _frentes_bloqueadas(bons: list[Posto]) -> list[str]:
     return avisos
 
 
+def _mesmo_nivel(a: Posto, o: Posto) -> bool:
+    """Dois balcões ou dois aéreos: torre e armário alto nunca entram na ponta do canto."""
+    baixos = a.faixa[1] <= TOPO_DA_BANCADA and o.faixa[1] <= TOPO_DA_BANCADA
+    return baixos or (a.faixa[0] >= CHAO_DO_AEREO and o.faixa[0] >= CHAO_DO_AEREO)
+
+
 def so_no_canto(a: Posto, o: Posto, frente: Ret) -> bool:
     """Canto em L da cozinha: o balcão da outra parede pode ocupar a ponta morta deste."""
     if o.movel.parede == a.movel.parede or o.movel.profundidade_mm > FUNDO_DA_LINHA:
         return False
-    if not (_linha(a.movel) and _linha(o.movel)):
+    if not (_linha(a.movel) and _linha(o.movel)) or not _mesmo_nivel(a, o):
         return False
     x0, x1 = max(o.ocupa[0], frente[0]), min(o.ocupa[1], frente[1])
     z0, z1 = max(o.ocupa[2], frente[2]), min(o.ocupa[3], frente[3])
