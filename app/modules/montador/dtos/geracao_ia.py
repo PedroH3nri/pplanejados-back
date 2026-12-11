@@ -42,6 +42,10 @@ class _SaidaIa(Contrato):
     model_config = ConfigDict(json_schema_extra=_tudo_obrigatorio)
 
 
+Coordenada = Annotated[float, Field(ge=-1_000_000, le=1_000_000)]
+Unitario = Annotated[float, Field(ge=-1, le=1)]
+
+
 class AberturaResumo(Contrato):
     """Porta, janela ou vão na parede, medido do canto esquerdo olhando de dentro."""
 
@@ -67,6 +71,12 @@ class ParedeResumo(Contrato):
     ] = []
     livre_baixo: Annotated[list[Faixa], Field(max_length=20)] = []
     livre_alto: Annotated[list[Faixa], Field(max_length=20)] = []
+    origem: tuple[Coordenada, Coordenada] | None = None
+    direcao: tuple[Unitario, Unitario] | None = None
+    para_dentro: tuple[Unitario, Unitario] | None = None
+
+
+GEOMETRIA_DA_PAREDE = {"origem", "direcao", "para_dentro"}
 
 
 class ResumoPlanta(Contrato):
@@ -135,6 +145,7 @@ class RespostaArranjo(Contrato):
     descartados: list[str]
     modelo: str
     restantes_hoje: int
+    avisos: list[str] = []
 
 
 ESPESSURA_PORTA = 18
@@ -362,3 +373,4 @@ class RespostaComposicao(Contrato):
     problemas: list[str]
     observacao: str
     composicao: ComposicaoIa
+    avisos: list[str] = []

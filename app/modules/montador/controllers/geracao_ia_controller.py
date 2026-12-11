@@ -1,13 +1,14 @@
 """Rotas da geração com IA: arranjo do cômodo e montagem de cada móvel (sem chave: regras)."""
 
-from collections.abc import Iterator
+import asyncio
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.modules.empresa.services import ia_service as ia_config
 from app.modules.montador.dtos.geracao_ia import (
     PedidoArranjo,
@@ -30,6 +31,15 @@ def cliente_ia(sessao: SessaoBanco) -> Any:
 
 
 ClienteIa = Annotated[Any, Depends(cliente_ia)]
+
+# Chamadas da IA podem levar minutos: rodam num grupo próprio de threads, para não ocupar as
+# threads que atendem as outras rotas do sistema.
+TAREFAS_IA = ThreadPoolExecutor(max_workers=16, thread_name_prefix="ia")
+
+
+async def _na_fila_da_ia(funcao: Callable[..., None], *args: Any) -> None:
+    """Roda a tarefa da IA no grupo próprio de threads, depois de responder ao navegador."""
+    await asyncio.get_running_loop().run_in_executor(TAREFAS_IA, funcao, *args)
 
 
 @router.get("")
@@ -58,8 +68,9 @@ def iniciar_arranjo(
     """Começa o arranjo em segundo plano (sem o limite de 60 s do proxy); o front acompanha."""
     with _erros():
         geracao_id = servico.iniciar_arranjo(sessao, cliente, usuario, dados)
-    demorado = cliente.with_options(timeout=float(settings.ia_timeout_arranjo))
-    tarefas.add_task(_pensar, sessao.get_bind(), demorado, usuario.id, geracao_id, dados)
+    tarefas.add_task(
+        _na_fila_da_ia, _pensar, sessao.get_bind(), cliente, usuario.id, geracao_id, dados
+    )
     return {"geracao_id": geracao_id}
 
 
@@ -92,6 +103,40 @@ def movel(
     """Monta um móvel do arranjo elemento por elemento; 404 para pedido de outro ou de outro dia."""
     with _erros():
         return servico.compor_movel(sessao, cliente, usuario, geracao_id, indice, dados)
+
+
+@router.post("/{geracao_id}/moveis/{indice}/iniciar", status_code=status.HTTP_202_ACCEPTED)
+def iniciar_movel(
+    geracao_id: int, indice: int, dados: PedidoComposicao, usuario: Montador,
+    sessao: SessaoBanco, cliente: ClienteIa, tarefas: BackgroundTasks,
+) -> dict[str, str]:  # fmt: skip
+    """Começa a montagem do móvel em segundo plano; o front acompanha pela rota GET."""
+    with _erros():
+        servico.iniciar_movel(sessao, cliente, usuario, geracao_id, indice)
+    tarefas.add_task(_montar, sessao.get_bind(), cliente, usuario.id, geracao_id, indice, dados)
+    return {"estado": "pensando"}
+
+
+def _montar(
+    motor: Any, cliente: Any, usuario_id: Any, geracao_id: int, indice: int,
+    dados: PedidoComposicao,
+) -> None:  # fmt: skip
+    """Tarefa de segundo plano do móvel, com sessão própria do banco."""
+    with Session(motor, expire_on_commit=False) as sessao:
+        servico.movel_em_segundo_plano(sessao, cliente, usuario_id, geracao_id, indice, dados)
+
+
+@router.get("/{geracao_id}/moveis/{indice}")
+def acompanhar_movel(
+    geracao_id: int, indice: int, usuario: Montador, sessao: SessaoBanco, resposta: Response
+) -> RespostaComposicao | dict[str, str]:
+    """Móvel montado (200), ainda pensando (202) ou falhou (503 com o motivo)."""
+    with _erros():
+        try:
+            return servico.resultado_do_movel(sessao, usuario, geracao_id, indice)
+        except servico.MovelPensando:
+            resposta.status_code = status.HTTP_202_ACCEPTED
+            return {"estado": "pensando"}
 
 
 @contextmanager

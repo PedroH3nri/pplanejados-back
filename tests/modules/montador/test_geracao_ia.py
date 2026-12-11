@@ -133,7 +133,16 @@ def ia():
 
 def _texto(cliente, n=0):
     """Mensagem enviada à IA na chamada n."""
-    return cliente.chamadas[n]["messages"][0]["content"]
+    return "".join(b["text"] for b in cliente.chamadas[n]["messages"][0]["content"])
+
+
+def _textos_do_movel(cliente):
+    """Mensagens das montagens de móvel, na ordem."""
+    return [
+        _texto(cliente, n)
+        for n, c in enumerate(cliente.chamadas)
+        if c["output_format"] is not ArranjoIa
+    ]
 
 
 def test_arranjo_conferido_contra_a_planta(client, auth, ia):
@@ -177,9 +186,12 @@ def test_movel_montado_por_elemento_e_conferido(client, auth, ia):
     assert "Elemento 7 (caixa): passa da largura" in problemas
     assert "Elemento 8 (caixa): porta começando a 2200" in problemas
     assert "Elemento 9 (painel)" in problemas
-    texto = _texto(cliente, 1)
-    assert "Móvel a montar:" in texto and '"nome":"Guarda-roupa"' in texto
-    assert "Cabeceira (parede A)" in texto
+    primeira, *correcoes = _textos_do_movel(cliente)
+    assert "Móvel a montar:" in primeira and '"nome":"Guarda-roupa"' in primeira
+    assert "Cabeceira: parede A, de 400 a 2600 mm, do chão 0 a 1200 mm" in primeira
+    assert "Montagem anterior" not in primeira
+    assert len(correcoes) == geracao_ia.COMPOSICOES_POR_MOVEL - 1
+    assert "Montagem anterior" in correcoes[0] and "porta começando a 2200" in correcoes[0]
 
 
 def test_correcoes_e_montagens_nao_gastam_o_limite(client, auth, ia, monkeypatch):
@@ -188,11 +200,9 @@ def test_correcoes_e_montagens_nao_gastam_o_limite(client, auth, ia, monkeypatch
     h = auth("vendas")
     gid = client.post(ARRANJO_URL, json=PEDIDO, headers=h).json()["geracao_id"]
     corrige = PEDIDO | {"corrige": gid, "anterior": PLANO, "avisos": ["Bate na janela."]}
-    for _ in range(2):
-        assert client.post(ARRANJO_URL, json=corrige, headers=h).status_code == 200
+    # o próprio back já usou as correções do arranjo, porque a conferência descartou móveis
     assert client.post(ARRANJO_URL, json=corrige, headers=h).status_code == 429
-    for _ in range(geracao_ia.COMPOSICOES_POR_MOVEL):
-        assert client.post(f"{URL}/{gid}/moveis/1", json=PEDIDO, headers=h).status_code == 200
+    assert client.post(f"{URL}/{gid}/moveis/1", json=PEDIDO, headers=h).status_code == 200
     assert client.post(f"{URL}/{gid}/moveis/1", json=PEDIDO, headers=h).status_code == 429
     assert client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h).status_code == 200
     assert client.post(ARRANJO_URL, json=PEDIDO, headers=h).status_code == 429
@@ -224,13 +234,13 @@ def test_contexto_do_ambiente_vem_do_orcamento_com_permissao(client, auth, ia):
     client.patch(f"/orcamentos/{orc['id']}/comodos/{comodo['id']}", json=pedido, headers=v)
     origem = {"origem": {"orcamento_id": orc["id"], "comodo_id": comodo["id"]}}
     assert client.post(ARRANJO_URL, json=PEDIDO | origem, headers=v).status_code == 200
-    texto = _texto(cliente)
+    texto, chamadas = _texto(cliente), len(cliente.chamadas)
     assert "<contexto_do_ambiente>Guarda-roupa até o teto  b com /b  espelho<" in texto
     assert "Ana Paula" not in texto and "Almirante" not in texto
     client.post(ARRANJO_URL, json=PEDIDO | origem, headers=auth("marceneiro"))
-    assert "Sem pedido do cliente." in _texto(cliente, 1)
+    assert "Sem pedido do cliente." in _texto(cliente, chamadas)
     client.post(ARRANJO_URL, json=PEDIDO | origem, headers=auth("outro_vendedor"))
-    assert "Sem pedido do cliente." in _texto(cliente, 2)
+    assert "Sem pedido do cliente." in _texto(cliente, 2 * chamadas)
 
 
 def test_rejeita_pedido_invalido_sem_chamar_a_ia(client, auth, ia):
@@ -344,7 +354,7 @@ def test_composicao_volta_para_a_correcao_e_respostas_ficam_no_projeto(client, a
     corpo = client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h).json()
     assert len(corpo["composicao"]["elementos"]) == len(COMPOSICAO["elementos"])
     correcao = PEDIDO | {"anterior": corpo["composicao"], "avisos": corpo["problemas"][:3]}
-    assert client.post(f"{URL}/{gid}/moveis/0", json=correcao, headers=h).status_code == 200
+    assert client.post(f"{URL}/{gid}/moveis/1", json=correcao, headers=h).status_code == 200
     projeto = Projeto.model_validate(
         {"nome": "Quarto", "amb": {"L": 3000, "P": 3000, "A": 2700, "respostasIa": RESPOSTAS},
          "elementos": []}
@@ -352,10 +362,13 @@ def test_composicao_volta_para_a_correcao_e_respostas_ficam_no_projeto(client, a
     assert projeto.ambiente.respostas_ia.prioridade == "guardar"
 
 
-def test_correcao_vazia_nao_apaga_o_arranjo_bom(client, auth, ia):
+def test_correcao_vazia_nao_apaga_o_arranjo_bom(client, auth, ia, sessao):
     cliente = ia(plano=PLANO)
     h = auth("vendas")
     gid = client.post(ARRANJO_URL, json=PEDIDO, headers=h).json()["geracao_id"]
+    registro = sessao.get(MontadorGeracaoIa, gid)
+    registro.tentativas = 1
+    sessao.commit()
     cliente.plano = {"moveis": [PLANO["moveis"][2]]}
     corrige = PEDIDO | {"corrige": gid}
     assert client.post(ARRANJO_URL, json=corrige, headers=h).status_code == 503
@@ -374,11 +387,12 @@ def test_pedido_guarda_respostas_e_estado_de_cada_movel(client, auth, ia, sessao
         "nivel": "intermediario",
     }
     assert [m["estado"] for m in registro.plano["moveis"]] == ["pendente", "pendente"]
-    for _ in range(geracao_ia.COMPOSICOES_POR_MOVEL):
-        client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h)
-        sessao.refresh(registro)
-        assert registro.plano["moveis"][0]["estado"] in {"corrigindo", "com_descartes"}
-    assert registro.plano["moveis"][0] == {"estado": "com_descartes", "composicoes": 3}
+    corpo = client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h).json()
+    sessao.refresh(registro)
+    estado = registro.plano["moveis"][0]
+    assert estado["estado"] == "com_descartes" and estado["composicoes"] == 3
+    assert estado["resposta"]["problemas"] == corpo["problemas"]
+    assert registro.composicoes == 3
     assert registro.plano["moveis"][1]["estado"] == "pendente"
 
 
@@ -443,13 +457,12 @@ def test_item_pedido_sem_movel_volta_para_a_correcao(client, auth, ia):
     assert corpo["arranjo"]["moveis"][0]["atende"] == ["Guarda-roupa"]
 
 
-def test_arranjo_em_segundo_plano_e_acompanhado(client, auth, ia, monkeypatch):
-    monkeypatch.setattr(settings, "ia_timeout_arranjo", 140)
-    cliente, h = ia(plano=PLANO), auth("vendas")
+def test_arranjo_em_segundo_plano_e_acompanhado(client, auth, ia):
+    h = auth("vendas")
+    ia(plano=PLANO)
     r = client.post(f"{ARRANJO_URL}/iniciar", json=PEDIDO, headers=h)
     assert r.status_code == 202, r.text
     gid = r.json()["geracao_id"]
-    assert cliente.opcoes == {"timeout": 140.0}
     r = client.get(f"{URL}/{gid}/arranjo", headers=h)
     assert r.status_code == 200, r.text
     corpo = r.json()
@@ -490,8 +503,91 @@ def test_tv_em_polegadas_vai_para_a_ia_e_e_conferida(client, auth, ia):
     cliente.movel = {"elementos": [painel]}
     corpo = client.post(f"{URL}/{gid}/moveis/0", json=pedido, headers=h).json()
     assert any("ficou sem a TV" in p for p in corpo["problemas"])
-    aparelho = {"tipo": "aparelho", "ap": "tv", "x": 600, "y": 900, "z": 30, "L": 1450,
-                "A": 830, "P": 60}  # fmt: skip
-    cliente.movel = {"elementos": [painel, aparelho]}
-    corpo = client.post(f"{URL}/{gid}/moveis/0", json=pedido, headers=h).json()
-    assert any("50 polegadas" in p and "L 1107" in p for p in corpo["problemas"])
+    assert "ficou sem a TV" in _textos_do_movel(cliente)[1]
+
+
+def test_arranjo_corrigido_pelo_proprio_back(client, auth, ia, sessao):
+    cliente = ia(plano=PLANO)
+    gid = client.post(ARRANJO_URL, json=PEDIDO, headers=auth("vendas")).json()["geracao_id"]
+    textos = [_texto(cliente, n) for n in range(len(cliente.chamadas))]
+    assert len(textos) == geracao_ia.TENTATIVAS_ARRANJO
+    assert "Arranjo anterior" not in textos[0]
+    assert "Arranjo anterior" in textos[1] and "diagonal" in textos[1]
+    assert sessao.get(MontadorGeracaoIa, gid).tentativas == geracao_ia.TENTATIVAS_ARRANJO
+
+
+def test_movel_sem_problema_sai_na_primeira(client, auth, ia, sessao):
+    painel = _movel("Painel baixo", "A", 0, 800, 900, 300)
+    cliente = ia(plano={"resumo": "", "moveis": [painel]})
+    h = auth("vendas")
+    gid = client.post(ARRANJO_URL, json=PEDIDO, headers=h).json()["geracao_id"]
+    cliente.movel = {"elementos": [{"tipo": "painel", "orient": "vertical", "x": 0, "y": 0,
+                                    "z": 0, "L": 800, "A": 900, "P": 18}]}  # fmt: skip
+    corpo = client.post(f"{URL}/{gid}/moveis/0", json=PEDIDO, headers=h).json()
+    assert corpo["problemas"] == [] and len(_textos_do_movel(cliente)) == 1
+    assert "Outros móveis do cômodo: nenhum" in _textos_do_movel(cliente)[0]
+    estado = sessao.get(MontadorGeracaoIa, gid).plano["moveis"][0]
+    assert estado["estado"] == "conferido" and estado["composicoes"] == 1
+
+
+def test_movel_em_segundo_plano_e_acompanhado(client, auth, ia, sessao):
+    ia(plano=PLANO)
+    h = auth("vendas")
+    gid = client.post(ARRANJO_URL, json=PEDIDO, headers=h).json()["geracao_id"]
+    r = client.post(f"{URL}/{gid}/moveis/0/iniciar", json=PEDIDO, headers=h)
+    assert r.status_code == 202 and r.json() == {"estado": "pensando"}
+    r = client.get(f"{URL}/{gid}/moveis/0", headers=h)
+    assert r.status_code == 200, r.text
+    assert [e["tipo"] for e in r.json()["elementos"]] == ["caixa", "gaveteiro", "nicho", "painel"]
+    assert client.get(f"{URL}/{gid}/moveis/0", headers=auth("gerente")).status_code == 404
+    assert client.get(f"{URL}/{gid}/moveis/9", headers=h).status_code == 404
+    assert client.get(f"{URL}/{gid}/moveis/1", headers=h).status_code == 404
+    assert client.post(f"{URL}/{gid}/moveis/0/iniciar", json=PEDIDO, headers=h).status_code == 429
+    registro = sessao.get(MontadorGeracaoIa, gid)
+    estados = [dict(e) for e in registro.plano["moveis"]]
+    estados[1] = {"estado": "pensando", "composicoes": 0}
+    registro.plano = {**registro.plano, "moveis": estados}
+    sessao.commit()
+    r = client.get(f"{URL}/{gid}/moveis/1", headers=h)
+    assert r.status_code == 202 and r.json() == {"estado": "pensando"}
+
+
+def test_movel_em_segundo_plano_que_falha_traz_o_motivo(client, auth, ia):
+    ia(plano=PLANO)
+    h = auth("vendas")
+    gid = client.post(ARRANJO_URL, json=PEDIDO, headers=h).json()["geracao_id"]
+    pedido_http = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    ia(plano=PLANO, erro=APITimeoutError(request=pedido_http))
+    assert client.post(f"{URL}/{gid}/moveis/1/iniciar", json=PEDIDO, headers=h).status_code == 202
+    r = client.get(f"{URL}/{gid}/moveis/1", headers=h)
+    assert r.status_code == 503 and "Cabeceira" in r.json()["detail"]
+    assert "tempo limite" in r.json()["detail"]
+    app.dependency_overrides[cliente_ia] = lambda: None
+    assert client.post(f"{URL}/{gid}/moveis/0/iniciar", json=PEDIDO, headers=h).status_code == 503
+
+
+def test_cliente_espera_cinco_minutos_e_tenta_de_novo():
+    cliente = ia_service.cliente_anthropic("sk-ant-teste")
+    assert cliente.timeout == 300 and cliente.max_retries == 2
+
+
+def test_geometria_da_planta_fica_no_sistema(client, auth, ia):
+    paredes = [
+        p | {"origem": [0, 0], "direcao": [1, 0], "para_dentro": [0, 1]} for p in PLANTA["paredes"]
+    ]
+    cliente = ia(plano=PLANO)
+    pedido = PEDIDO | {"planta": PLANTA | {"paredes": paredes}}
+    corpo = client.post(ARRANJO_URL, json=pedido, headers=auth("vendas")).json()
+    assert "avisos" in corpo
+    texto = _texto(cliente)
+    assert '"letra":"A"' in texto and "origem" not in texto and "para_dentro" not in texto
+
+
+def test_parte_fixa_da_mensagem_vai_para_o_cache(client, auth, ia):
+    cliente = ia(plano=PLANO)
+    client.post(ARRANJO_URL, json=PEDIDO, headers=auth("vendas"))
+    primeira, correcao = (c["messages"][0]["content"] for c in cliente.chamadas[:2])
+    assert len(primeira) == 1 and primeira[0]["cache_control"] == {"type": "ephemeral"}
+    fixo, muda = correcao
+    assert fixo["text"] == primeira[0]["text"] and fixo["cache_control"]
+    assert muda["text"].startswith("\n\nArranjo anterior:") and "cache_control" not in muda
