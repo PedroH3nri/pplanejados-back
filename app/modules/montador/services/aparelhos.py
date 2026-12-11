@@ -24,6 +24,7 @@ MEDIDAS_PADRAO: dict[str, dict[str, float]] = {
     "micro": {"L": 480, "A": 290, "P": 360},
     "coifa": {"L": 600, "A": 100, "P": 480},
     "lavalouca": {"L": 596, "A": 815, "P": 540},
+    "lavadora": {"L": 600, "A": 850, "P": 600},
     "coifailha": {"L": 900, "A": 1100, "P": 600},
     "banqueta": {"L": 420, "A": 650, "P": 420},
     "pendente": {"L": 220, "A": 1000, "P": 220},
@@ -248,6 +249,20 @@ def _lavalouca(el: Aparelho, b: Desenho) -> None:
     b("ap-inox", lg / 2 - 40, lg / 2 + 40, 140, 150, p, p + 1)
 
 
+def _lavadora(el: Aparelho, b: Desenho) -> None:
+    """Máquina de lavar de abrir na frente: corpo, painel com botões, aro e visor redondo."""
+    lg, a, p = el.largura, el.altura, el.profundidade
+    cx, cy, zf = lg / 2, (a - 120) / 2 + 40, p - 20
+    b("ap-corpo", 0, lg, 0, a, 0, zf)
+    b("ap-escuro", 0, lg, a - 120, a, zf, p)
+    b("ap-inox", 20, 180, a - 100, a - 30, p, p + 4)
+    for k in range(3):
+        _botao(b, lg - 160 + k * 50, a - 60, p, 12)
+    for meio, peca, fundo in ((210, "ap-inox", 6), (180, "ap-escuro", 8), (150, "ap-visor", 10)):
+        b(peca, cx - meio, cx + meio, cy - meio, cy + meio, zf, p + fundo)
+    b("ap-escuro", 40, lg - 40, 10, 40, zf, p)
+
+
 def _coifa_ilha(el: Aparelho, b: Desenho) -> None:
     """Coifa de ilha: corpo inox, filtro, luzes, botões e duto até a laje."""
     lg, a, p = el.largura, el.altura, el.profundidade
@@ -431,6 +446,7 @@ _DESENHOS: dict[str, Callable[[Aparelho, Desenho], None]] = {
     "vinhos": _vinhos,
     "barra": _barra_utensilios,
     "lavalouca": _lavalouca,
+    "lavadora": _lavadora,
     "coifailha": _coifa_ilha,
     "banqueta": _banqueta,
     "tv": _tv,
