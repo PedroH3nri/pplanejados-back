@@ -109,6 +109,36 @@ class MovelArranjo(_SaidaIa):
     atende: Annotated[
         list[Annotated[Texto, Field(max_length=60)]], Field(max_length=MAX_ITENS_ATENDIDOS)
     ] = []
+    papel: Literal["focal", "apoio"] = "apoio"
+
+
+Recurso = Literal[
+    "ripado", "led", "metalon", "vidro", "palhinha", "shaker", "contraste", "nicho_escuro",
+    "pedra", "espelho",
+]  # fmt: skip
+
+
+class AssinaturaIa(_SaidaIa):
+    """Detalhe que se repete nos móveis do cômodo e dá a cara do projeto."""
+
+    recurso: Recurso
+    como: Annotated[Texto, Field(min_length=1, max_length=400)]
+
+
+class ConceitoIa(_SaidaIa):
+    """Linguagem do cômodo, antes dos móveis: materiais, linhas, módulo, foco e assinaturas."""
+
+    ideia: Annotated[Texto, Field(min_length=1, max_length=800)]
+    material_base: Annotated[Texto, Field(max_length=200)]
+    material_destaque: Annotated[Texto, Field(max_length=200)]
+    material_apoio: Annotated[Texto, Field(max_length=200)] = ""
+    linha_base_mm: Annotated[int, Field(ge=0, le=400)]
+    linha_meio_mm: Annotated[int, Field(ge=300, le=1600)]
+    linha_topo_mm: Annotated[int, Field(ge=1000, le=10_000)]
+    modulo_mm: Annotated[int, Field(ge=300, le=1000)]
+    ponto_focal: Annotated[Texto, Field(min_length=1, max_length=200)]
+    assinaturas: Annotated[list[AssinaturaIa], Field(min_length=1, max_length=3)]
+    evitar: Annotated[list[Annotated[Texto, Field(max_length=300)]], Field(max_length=4)] = []
 
 
 class ArranjoIa(_SaidaIa):
@@ -146,6 +176,7 @@ class RespostaArranjo(Contrato):
     modelo: str
     restantes_hoje: int
     avisos: list[str] = []
+    conceito: ConceitoIa | None = None
 
 
 ESPESSURA_PORTA = 18
@@ -374,3 +405,23 @@ class RespostaComposicao(Contrato):
     observacao: str
     composicao: ComposicaoIa
     avisos: list[str] = []
+
+
+class CriticaIa(_SaidaIa):
+    """Leitura do marceneiro do estilo sobre uma geração: o que reforça e o que é novo."""
+
+    resumo: Annotated[Texto, Field(max_length=2000)]
+    reforca: Annotated[list[Annotated[int, Field(ge=1)]], Field(max_length=3)]
+    novas: Annotated[
+        list[Annotated[Texto, Field(min_length=10, max_length=600)]], Field(max_length=3)
+    ]
+
+
+class LicaoEstilo(Contrato):
+    """Lição do caderno do marceneiro, como a tela mostra."""
+
+    id: int
+    estilo_id: str
+    texto: str
+    estado: Literal["candidata", "ativa", "recusada", "arquivada"]
+    vezes: int
