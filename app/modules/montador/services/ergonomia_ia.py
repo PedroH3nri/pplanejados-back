@@ -21,6 +21,7 @@ from app.modules.montador.dtos.geracao_ia import (
     PainelIa,
     PortaIa,
 )
+from app.modules.montador.services.aparelhos import FAIXAS
 from app.modules.montador.services.vizinhanca_ia import eh_cama
 
 CABECA_LIVRE = 1000
@@ -29,6 +30,20 @@ PERTO_DA_TV = 300
 NA_FRENTE = 600
 FOLGA = 2
 ESPELHO = re.compile(r"espelh")
+SUSPENSO = 900
+VIZINHO = re.compile(r"atras|ao lado|acima|perto|para |de apoio|aereo")
+APARELHO_DO_NOME = [
+    (r"maquina|lavadora|lava e seca", "lavadora"),
+    (r"secadora", "secadora"),
+    (r"churrasq", "churrasqueira"),
+    (r"\bsofa", "sofa"),
+    (r"vaso|sanitario", "vaso"),
+    (r"\bbox\b|chuveiro", "box"),
+    (r"geladeira|refrigerador", "geladeira"),
+    (r"frigobar", "frigobar"),
+    (r"adega climatizada", "adega"),
+    (r"mesa de jantar", "mesa"),
+]
 
 
 def _sem_acento(texto: str) -> str:
@@ -150,3 +165,39 @@ def tem_espelho(movel: MovelArranjo, composicao: ComposicaoIa) -> list[str]:
         "O móvel do espelho não tem espelho: use folha=espelho nas portas (espelheira) ou uma "
         "porta avulsa com folha=espelho na frente de um nicho raso, centralizada."
     ]
+
+
+def aparelhos_do_movel(movel: MovelArranjo, composicao: ComposicaoIa) -> list[str]:
+    """O móvel que diz ter um aparelho (máquina, churrasqueira, sofá...) tem ele de verdade."""
+    nome = _sem_acento(movel.nome)
+    tem = {e.ap for e in composicao.elementos if isinstance(e, AparelhoIa)}
+    if movel.altura_do_chao_mm >= SUSPENSO:
+        return []
+    faltam = []
+    for padrao, ap in APARELHO_DO_NOME:
+        achado = re.search(padrao, nome)
+        if achado and ap not in tem and not VIZINHO.search(nome[: achado.start()]):
+            faltam.append(
+                f"{movel.nome} precisa do aparelho ap={ap} dentro dele (o vão sozinho não mostra "
+                "o que é): ponha o aparelho no lugar dele, com o tamanho típico."
+            )
+    return faltam
+
+
+def aparelhos_no_tamanho(composicao: ComposicaoIa) -> list[str]:
+    """Cada aparelho dentro da faixa de tamanho típica dele (largura, altura e profundidade)."""
+    problemas = []
+    for n, el in enumerate(composicao.elementos, start=1):
+        faixa = FAIXAS.get(el.ap) if isinstance(el, AparelhoIa) else None
+        if faixa is None:
+            continue
+        fora = [
+            f"{k} entre {faixa[k][0]} e {faixa[k][1]}"
+            for k in ("L", "A", "P")
+            if not faixa[k][0] <= getattr(el, k) <= faixa[k][1]
+        ]
+        if fora:
+            problemas.append(
+                f"Elemento {n} (aparelho {el.ap}) fora do tamanho real: use {', '.join(fora)}."
+            )
+    return problemas

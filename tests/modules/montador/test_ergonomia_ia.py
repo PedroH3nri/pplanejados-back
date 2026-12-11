@@ -64,3 +64,22 @@ def test_movel_do_espelho_precisa_de_folha_espelho():
     assert "não tem espelho" in erg.tem_espelho(_movel("Espelho", 600, 120), sem)[0]
     porta = {"tipo": "porta", "x": 0, "y": 0, "z": 100, "L": 600, "A": 800, "folha": "espelho"}
     assert erg.tem_espelho(_movel("Espelho", 600, 120), _comp(nicho, porta)) == []
+
+
+def test_movel_que_diz_ter_aparelho_precisa_dele():
+    vao = _movel("Vão da máquina com aéreo aberto", 700, 600)
+    nicho = _el("nicho", 0, 0, 0, 700, 900, 600)
+    assert "ap=lavadora" in erg.aparelhos_do_movel(vao, _comp(nicho))[0]
+    maquina = _el("aparelho", 50, 0, 0, 600, 850, 600, ap="lavadora")
+    assert erg.aparelhos_do_movel(vao, _comp(maquina)) == []
+    atras = _movel("Prateleira com LED atrás do sofá", 1600, 250)
+    assert erg.aparelhos_do_movel(atras, _comp(nicho)) == []
+    gourmet = _movel("Churrasqueira em tijolo", 1000, 600)
+    assert "ap=churrasqueira" in erg.aparelhos_do_movel(gourmet, _comp(nicho))[0]
+
+
+def test_aparelho_fora_do_tamanho_real():
+    sofa = _el("aparelho", 0, 0, 0, 900, 850, 950, ap="sofa")
+    assert "L entre 1400 e 4000" in erg.aparelhos_no_tamanho(_comp(sofa))[0]
+    bom = sofa | {"L": 2400}
+    assert erg.aparelhos_no_tamanho(_comp(bom)) == []

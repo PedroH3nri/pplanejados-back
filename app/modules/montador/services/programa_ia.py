@@ -37,8 +37,14 @@ ESSENCIAIS = {
     "quarto_infantil": [("cama", r"\bcama"), GUARDA_ROUPA],
     "sala": [("sofá", r"sofa")],
     "lavanderia": [("máquina de lavar", r"maquina|lavadora")],
-    "banheiro": [("gabinete com cuba", r"gabinete|\bpia|bancada|cuba"), ("espelho", r"espelh")],
+    "banheiro": [
+        ("gabinete com cuba", r"gabinete|\bpia|bancada|cuba"),
+        ("espelho", r"espelh"),
+        ("vaso sanitário", r"vaso|sanitario"),
+        ("box do chuveiro", r"\bbox\b|chuveiro"),
+    ],
     "closet": [("espelho de corpo inteiro", r"espelh")],
+    "area_gourmet": [("churrasqueira", r"churrasq")],
 }
 MESA_MINIMA = 1000
 GUARDA_ROUPA_DE_CASAL = 2000

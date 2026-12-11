@@ -33,6 +33,7 @@ from app.modules.montador.dtos.geracao_ia import (
 )
 from app.modules.montador.models.geracao_ia import MontadorGeracaoIa
 from app.modules.montador.services import ambientes, caderno_ia
+from app.modules.montador.services.aparelhos import MEDIDAS_PADRAO
 from app.modules.montador.services.compacto_ia import compactar, expandir
 from app.modules.montador.services.conceito_ia import (
     ESFORCO_CONCEITO,
@@ -55,6 +56,8 @@ from app.modules.montador.services.conferencia_ia import (
     polegadas_da_tv,
 )
 from app.modules.montador.services.ergonomia_ia import (
+    aparelhos_do_movel,
+    aparelhos_no_tamanho,
     armario_longe_da_tv,
     cabeca_livre,
     cama_de_verdade,
@@ -117,6 +120,15 @@ PONTOS = {
     "palhinha": "portas shaker com palhinha (marque personalidade na caixa ou porta)",
     "ripado": "painel ripado (marque personalidade no painel vertical)",
 }
+
+APARELHOS_DA_IA = (
+    ", ".join(
+        f"{ap} {m['L']:.0f}x{m['A']:.0f}x{m['P']:.0f}"
+        for ap, m in MEDIDAS_PADRAO.items()
+        if ap not in {"parede", "barra"}
+    )
+    + ", barra (de utensílios), parede (revestimento)"
+)
 
 COMUM = """Você é o designer de interiores de uma marcenaria de móveis planejados.
 Medidas sempre em mm. As paredes vêm com letra, comprimento, aberturas, pontos de instalação e os
@@ -255,10 +267,15 @@ Tipos e opções (padrão entre parênteses):
 - barra: tubo de metalon solto; a caixa é o tubo (o maior lado é o comprimento, os outros dois a
   seção). tubo 20|25|30|40 (30). Para cabideiro, mão-francesa ou estrutura aparente.
 - pes: quatro pés palito embaixo de um módulo (A = 150). Sem opções.
-- aparelho: eletrodoméstico ou objeto, só volume de referência. ap (OBRIGATÓRIA): geladeira,
-  fogao, forno, micro, coifa, lavalouca, lavadora (máquina de lavar roupa), coifailha, banqueta,
-  pendente, vinhos, barra, tv, sofa, parede, tapete, cama, cuba, cubadupla. Forno, micro, adega
-  e geladeira embutidos ficam dentro do vão de um nicho montado antes, com 25 mm de folga dos
+- aparelho: eletrodoméstico ou objeto da casa, só volume de referência; deixa o projeto real
+  (máquina no vão da máquina, churrasqueira na bancada gourmet, sofá, vaso e box no banheiro,
+  cadeira e monitor na mesa de trabalho). ap (OBRIGATÓRIA), com a medida típica L x A x P e uma
+  faixa real que a conferência cobra: """
+    + APARELHOS_DA_IA
+    + """. lavadora é a máquina de lavar roupa, mesa a de jantar, tabua a de passar, espelho o
+  redondo de parede, ar o split, varal o de teto, tanque o de piso, adega a climatizada e vinhos
+  as garrafas da colmeia. Sofá em L: chaise esquerda|direita (P de 1.600 ou mais). Forno, micro,
+  adega e geladeira embutidos ficam dentro do vão de um nicho montado antes, com 25 mm de folga dos
   lados e 30 a 50 mm em cima. A geladeira fica num nicho ABERTO na frente: nunca porta, gaveta
   ou basculante na frente dela.
 
@@ -801,6 +818,7 @@ def _conferir_composicao(
     problemas += cama_no_centro(movel, composicao) + cama_de_verdade(movel, composicao)
     problemas += cabeca_livre(movel, composicao) + frentes_livres(composicao)
     problemas += armario_longe_da_tv(composicao) + tem_espelho(movel, composicao)
+    problemas += aparelhos_do_movel(movel, composicao) + aparelhos_no_tamanho(composicao)
     problemas += tv_no_eixo(pedido.planta, arranjo, indice, composicao)
     problemas += aberturas_que_batem(pedido.planta, arranjo, indice, composicao)
     return RespostaComposicao(
@@ -1001,15 +1019,20 @@ PROGRAMA = {
     " bancada entre eles; forno e cooktop longe da geladeira e da adega (despenseiro, gaveteiro"
     " ou 150 mm entre); aéreos sobre a bancada inteira; geladeira à mostra em vão aberto; balcão da"
     " pia com gavetas e portas, não só prateleiras.",
-    "area_gourmet": "zonas separadas como na cozinha (churrasqueira ou cooktop longe da cuba e do"
+    "area_gourmet": "ESSENCIAL: churrasqueira (móvel 'Churrasqueira' com o aparelho"
+    " churrasqueira, embutida na bancada ou em torre de tijolo). Zonas separadas como na cozinha"
+    " (churrasqueira e cooktop longe da cuba e do"
     " frio, 600 mm de bancada entre cuba e calor), espaço para a mesa e as cadeiras; mais bancada"
     " e nichos que armário.",
     "banheiro": "gabinete com a cuba NO MEIO dele e um móvel 'Espelho' (espelho ou espelheira"
     " com folha de espelho) na mesma parede, centralizado sobre a cuba; armários estreitos de"
-    " vidro podem contornar o espelho dos lados; se couber, um nicho com LED. Nada mais.",
-    "lavanderia": "máquina de lavar (aparelho lavadora, 600 × 850 × 600) à mostra num vão aberto,"
-    " tanque, bancada de trabalho para dobrar roupa, aéreo sobre a máquina e o tanque e lugar"
-    " para varal; não lotar até o teto, nada de canto vazio sem uso.",
+    " vidro podem contornar o espelho dos lados; se couber, um nicho com LED. O vaso (móvel"
+    " 'Vaso' com o aparelho vaso) e o box (móvel 'Box' com o aparelho box) também entram, como"
+    " referência, longe da porta.",
+    "lavanderia": "máquina de lavar (o aparelho lavadora DENTRO do móvel da máquina, 600 × 850 ×"
+    " 600) à mostra num vão aberto, secadora em cima ou ao lado se pedida, varal de teto,"
+    " tanque, bancada de trabalho para dobrar roupa, aéreo sobre a máquina e o"
+    " tanque; não lotar até o teto, nada de canto vazio sem uso.",
     "quarto_casal": "ESSENCIAL: cama com criados e guarda-roupa bem desenhado de 2.000 mm ou"
     " mais (colunas com interno, destaque, frentes trabalhadas); nada na altura da cabeça sobre"
     " a cama; TV na parede dos pés da cama, se pedida. O resto"
@@ -1021,10 +1044,12 @@ PROGRAMA = {
     "sala": "acolhedora e elegante: painel ou estante da TV, o sofá (um móvel 'Sofá' com o"
     " aparelho sofa, na parede de frente para a TV, com a frente a 1.500 a 2.500 mm dela) e algo"
     " atrás do sofá"
-    " (prateleira, nicho com LED ou aparador baixo). Sala não tem armário de guardar em toda"
+    " (prateleira, nicho com LED ou aparador baixo); poltrona, mesa de centro e tapete como"
+    " aparelhos quando couberem. Sala não tem armário de guardar em toda"
     " parede.",
     "home_office": "mesa de trabalho com a janela DE LADO (nunca de frente nem de costas para o"
-    " monitor), cadeira com 900 mm livres atrás e UM móvel de arquivo bem resolvido (uma estante"
+    " monitor), com os aparelhos monitor e cadeiraescritorio nela, cadeira com 900 mm livres"
+    " atrás e UM móvel de arquivo bem resolvido (uma estante"
     " com vãos configurados no lugar de três armários).",
     "closet": "guarda-roupa com cabideiros, gavetas e sapateira nas paredes, corredor de 900 mm"
     " ou mais no meio e um móvel 'Espelho' de corpo inteiro (portas com folha espelho)"

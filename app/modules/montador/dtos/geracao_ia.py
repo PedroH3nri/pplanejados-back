@@ -330,6 +330,7 @@ class AparelhoIa(_Bloco):
 
     tipo: Literal["aparelho"]
     ap: ModeloAparelho
+    chaise: Literal["nenhuma", "esquerda", "direita"] = "nenhuma"
 
 
 ElementoIa = Annotated[
