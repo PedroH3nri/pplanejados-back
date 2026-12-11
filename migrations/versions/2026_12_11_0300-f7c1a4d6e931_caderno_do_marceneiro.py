@@ -25,7 +25,7 @@ def upgrade() -> None:
         "montador_licao_estilo",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
         sa.Column("estilo_id", sa.String(length=60), nullable=False),
-        sa.Column("texto", sa.String(length=240), nullable=False),
+        sa.Column("texto", sa.String(length=600), nullable=False),
         sa.Column("estado", sa.String(length=12), nullable=False),
         sa.Column("vezes", sa.Integer(), nullable=False),
         sa.Column("geracoes", sa.JSON(), nullable=False),

@@ -35,7 +35,7 @@ class MontadorLicaoEstilo(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     estilo_id: Mapped[str] = mapped_column(String(60), index=True)
-    texto: Mapped[str] = mapped_column(String(240))
+    texto: Mapped[str] = mapped_column(String(600))
     estado: Mapped[str] = mapped_column(String(12), default="candidata")
     vezes: Mapped[int] = mapped_column(Integer, default=1)
     geracoes: Mapped[list] = mapped_column(JSON, default=list)
