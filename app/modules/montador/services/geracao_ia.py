@@ -53,6 +53,7 @@ from app.modules.montador.services.conferencia_ia import (
     conferir_tv,
     conferir_umidade,
     itens_faltando,
+    painel_cabe_a_tv,
     polegadas_da_tv,
 )
 from app.modules.montador.services.ergonomia_ia import (
@@ -216,8 +217,8 @@ Regras do arranjo:
   TV"]). Todo item de precisa_ter aparece no atende de algum móvel; um móvel pode atender mais de
   um. Painel de TV e rack são um móvel só (atende ["Painel de TV", "Rack"]); cama, cabeceira e
   criados-mudos também. Móvel que não atende nenhum item precisa de um bom motivo na intencao.
-- Com tv_polegadas, o painel da TV tem pelo menos a largura da TV mais 600 mm (TV de 50 pol tem
-  1.110 mm de largura).
+- O móvel da TV tem a largura da TV mais 600 mm (no mínimo mais 200). Sem tv_polegadas, a TV é
+  de 55 pol (1.218 mm de largura); TV de 50 pol tem 1.107 mm.
 - "intencao" descreve o desenho em 2 ou 3 decisões concretas: onde fica o destaque, como os
   módulos se dividem e o acabamento que marca. Ex.: "três colunas; a do meio com portas de vidro
   canelado e LED âmbar, as laterais lisas até o teto; nicho aberto de 300 na ponta com fundo
@@ -600,6 +601,7 @@ def _conferir_arranjo(
     descartados += medidas_minimas(pedido.tipo, arranjo) + espelho_na_cuba(pedido.tipo, arranjo)
     descartados += aereo_acompanha_a_bancada(pedido.tipo, pedido.planta, arranjo)
     descartados += vaso_com_espaco(pedido.tipo, pedido.planta, arranjo)
+    descartados += painel_cabe_a_tv(arranjo, _polegadas(pedido))
     bloqueantes, avisos = conflitos_do_arranjo(pedido.planta, arranjo)
     return arranjo, descartados + bloqueantes, avisos
 
