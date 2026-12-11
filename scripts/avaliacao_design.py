@@ -29,6 +29,7 @@ import app.modules.registro_modelos  # noqa: F401
 from app.core.banco import Base
 from app.core.config import settings
 from app.modules.montador.dtos.geracao_ia import PedidoArranjo, PedidoComposicao
+from app.modules.montador.models.geracao_ia import MontadorLicaoEstilo
 from app.modules.montador.services import geracao_ia as ia
 from app.modules.usuarios.models import Perfil, Usuario
 
@@ -188,6 +189,18 @@ def custo(chamada: dict) -> float:
     return (entrada + chamada["cache_lido"] * pl + chamada["saida"] * ps) / 1_000_000
 
 
+CADERNO: list[dict] = []
+
+
+def _licoes_do_caderno(estilo: str) -> list[MontadorLicaoEstilo]:
+    """Lições ativas do caderno da rodada anterior para o estilo, como no banco do sistema."""
+    return [
+        MontadorLicaoEstilo(estilo_id=estilo, texto=li["texto"], estado="ativa", vezes=li["vezes"])
+        for li in CADERNO
+        if li["estilo"] == estilo and li["estado"] == "ativa"
+    ]
+
+
 def rodar_caso(caso: dict, chave: str, pasta_banco: str) -> dict:
     """Um cômodo de ponta a ponta pelo serviço, móveis em sequência, com tempos por etapa."""
     engine = create_engine(f"sqlite:///{pasta_banco}/{caso['nome']}.db")
@@ -196,6 +209,7 @@ def rodar_caso(caso: dict, chave: str, pasta_banco: str) -> dict:
     usuario = Usuario(nome="Bancada", email=f"{caso['nome']}@bancada.local",
                       perfil=Perfil.GERENTE, senha_hash="-")  # fmt: skip
     sessao.add(usuario)
+    sessao.add_all(_licoes_do_caderno(caso["estilo"]))
     sessao.commit()
     medidor = Medidor(Anthropic(api_key=chave, base_url=API_OFICIAL,
                                 timeout=float(settings.ia_timeout), max_retries=2))  # fmt: skip
@@ -341,7 +355,10 @@ def main() -> None:
     args.add_argument("--casos", nargs="*", default=[])
     args.add_argument("--grupos", type=int, default=6)
     args.add_argument("--resumo", default="")
+    args.add_argument("--caderno", default="", help="JSON com as lições da rodada anterior")
     opcoes = args.parse_args()
+    if opcoes.caderno:
+        CADERNO.extend(json.loads(Path(opcoes.caderno).read_text(encoding="utf-8")))
     if opcoes.resumo:
         print(resumo(Path(opcoes.resumo)))
         return

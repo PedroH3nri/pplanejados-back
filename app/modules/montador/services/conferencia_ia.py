@@ -112,6 +112,18 @@ def ao_nivel(composicao: ComposicaoIa, nivel: str) -> tuple[ComposicaoIa, list[s
     return composicao.model_copy(update={"elementos": elementos}), cortes
 
 
+def so_metalon_do_estilo(
+    composicao: ComposicaoIa, estilo: Estilo
+) -> tuple[ComposicaoIa, list[str]]:
+    """Estrutura de metalon só entra em estilo com metalon (o industrial); nos outros sai."""
+    if estilo.metalon or estilo.personalidade == "metalon":
+        return composicao, []
+    fora = [i for i, el in enumerate(composicao.elementos, start=1) if el.tipo == "metalon"]
+    elementos = [el for el in composicao.elementos if el.tipo != "metalon"]
+    cortes = [f"Elemento {i} (metalon) descartado: este estilo não leva metalon." for i in fora]
+    return composicao.model_copy(update={"elementos": elementos}), cortes
+
+
 def conferir_movel(
     movel: MovelArranjo, composicao: ComposicaoIa, estilo: Estilo
 ) -> tuple[list[dict[str, Any]], list[str]]:
@@ -563,22 +575,47 @@ def eh_movel_da_tv(movel: MovelArranjo) -> bool:
     return bool(re.search(r"\btv\b|televis|home theater", texto)) and "cama" not in texto
 
 
+TV_SEM_PEDIDO = 55
+TV_MINIMA = 43
+FOLGA_DO_PAINEL = 200
+
+
 def conferir_tv(movel: MovelArranjo, composicao: ComposicaoIa, polegadas: int | None) -> list[str]:
-    """No móvel da TV, a TV precisa estar lá e, com polegadas pedidas, no tamanho certo."""
+    """No móvel da TV, a TV está lá, no tamanho pedido ou, sem pedido, de 43 pol ou mais."""
     if not eh_movel_da_tv(movel):
         return []
     tvs = [el for el in composicao.elementos if isinstance(el, AparelhoIa) and el.ap == "tv"]
     if not tvs:
         return ["O móvel da TV ficou sem a TV: inclua um aparelho ap=tv na frente do painel."]
-    if polegadas is None:
-        return []
-    largura, altura = medidas_da_tv(polegadas)
     tv = tvs[0]
+    if polegadas is None:
+        if medidas_da_tv(TV_MINIMA)[0] <= tv.L:
+            return []
+        largura, altura = medidas_da_tv(TV_SEM_PEDIDO)
+        return [
+            f"TV pequena demais (L {round(tv.L)}): sem tamanho pedido, a TV é de "
+            f"{TV_SEM_PEDIDO} polegadas, L {largura} e A {altura}."
+        ]
+    largura, altura = medidas_da_tv(polegadas)
     if abs(tv.L - largura) <= largura * FOLGA_DA_TV and abs(tv.A - altura) <= altura * FOLGA_DA_TV:
         return []
     return [
         f"A TV pedida tem {polegadas} polegadas: o aparelho tv precisa ter L {largura} e "
         f"A {altura} (veio com L {round(tv.L)} e A {round(tv.A)})."
+    ]
+
+
+def painel_cabe_a_tv(arranjo: ArranjoIa, polegadas: int | None) -> list[str]:
+    """O móvel da TV tem largura para a TV pedida (ou de 55 pol) com folga dos lados."""
+    tamanho = polegadas or TV_SEM_PEDIDO
+    largura_tv = medidas_da_tv(tamanho)[0]
+    minimo = largura_tv + FOLGA_DO_PAINEL
+    return [
+        f"{m.nome} (parede {m.parede}) tem {m.largura_mm} mm de largura: a TV de {tamanho} "
+        f"polegadas tem {largura_tv} mm, então o móvel da TV precisa de pelo menos {minimo} mm. "
+        "Abra espaço nessa parede ou leve o móvel da TV para outra."
+        for m in arranjo.moveis
+        if eh_movel_da_tv(m) and m.largura_mm < minimo
     ]
 
 

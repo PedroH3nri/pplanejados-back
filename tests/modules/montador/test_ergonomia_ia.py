@@ -100,3 +100,28 @@ def test_sofa_da_ia_sai_virado_para_o_comodo():
 
     sofa = _comp(_el("aparelho", 0, 0, 0, 2400, 850, 950, ap="sofa")).elementos[0]
     assert converter(sofa, ESTILOS_PADRAO[0], "e1")["rot"] == 180
+
+
+def test_tv_pequena_sem_tamanho_pedido_volta_para_a_ia():
+    from app.modules.montador.services.conferencia_ia import conferir_tv
+
+    painel = _movel("Painel de TV", largura=1600, prof=150)
+    mini = _comp(_el("aparelho", 0, 900, 20, 707, 400, 50, ap="tv"))
+    boa = _comp(_el("aparelho", 0, 900, 20, 1218, 690, 50, ap="tv"))
+    assert "55 polegadas" in conferir_tv(painel, mini, None)[0]
+    assert conferir_tv(painel, boa, None) == []
+
+
+def test_painel_estreito_demais_para_a_tv():
+    from app.modules.montador.dtos.geracao_ia import ArranjoIa
+    from app.modules.montador.services.conferencia_ia import painel_cabe_a_tv
+
+    def arranjo(largura):
+        """Arranjo com só o painel da TV."""
+        return ArranjoIa.model_validate(
+            {"resumo": ".", "moveis": [_movel("Painel de TV", largura, 150).model_dump()]}
+        )
+
+    assert "1418 mm" in painel_cabe_a_tv(arranjo(600), None)[0]
+    assert painel_cabe_a_tv(arranjo(1500), None) == []
+    assert "50 polegadas" in painel_cabe_a_tv(arranjo(1200), 50)[0]
