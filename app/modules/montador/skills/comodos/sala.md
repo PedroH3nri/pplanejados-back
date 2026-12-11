@@ -14,5 +14,5 @@ Estar e ver TV: acolhedora e elegante, com cara de sala e não de depósito.
 - Quem entra vê o sofá de frente; a porta abre inteira.
 
 ## O que o Pedro aprovou e o que evita
-- Aprovou: painel ripado com rack suspenso e TV centralizada, contraste bem usado, sala industrial em cimento queimado com estantes de metalon e módulos de madeira.
+- Aprovou: painel ripado com rack suspenso e TV centralizada, contraste bem usado, estantes com módulos fechados embutidos na faixa do rack.
 - Evita: armário demais, sofá de costas, longe ou perdido, móvel atrás do sofá sem sentido.

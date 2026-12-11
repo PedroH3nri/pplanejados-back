@@ -19,6 +19,9 @@
 - Vidro de exibição em um só móvel do cômodo, de preferência o focal, mesmo no alto padrão. Adega e aéreos de apoio levam porta grafite lisa com alça barra ou nicho aberto.
 
 ## Metalon
+- O metalon é a ESTRUTURA do móvel, montado peça por peça como as chapas, com o tipo barra. Montantes (barras verticais de tubo 30, do chão ou dos pés até o topo) nos cantos e a cada 600 a 900 mm; travessas (barras horizontais na profundidade, entre os montantes) sob cada prateleira; a madeira por cima: painéis horizontais (cor interno) como prateleiras e tampo, entre as faces dos montantes, e caixas, gavetas ou portas de madeira encaixadas nos vãos. Os tubos saem pretos e a madeira cor de madeira (o sistema pinta).
+- Modelos reais: estante de tubo preto com prateleiras de madeira e caixas de madeira em xadrez; balcão de madeira com portas sobre quadro de tubo com pés; aparador em degraus; mesa com tampo de madeira e pé em quadro ou trenó; prateleiras suspensas em quadros de tubo. O tipo metalon pronto serve só para prateleira suspensa simples.
+- Por cômodo: no home office, a estante de arquivo é de metalon com vãos configurados; na sala, estantes de metalon com módulos de madeira embutidos (gavetas, basculante) na faixa do rack; na área gourmet e na cozinha, prateleiras suspensas de metalon dos lados da coifa.
 - Estante de metalon: tubo 30 × 30 preto, colunas na largura do módulo do conceito (no máximo 900 mm entre colunas), prateleiras de freijó de 25 mm, vãos alternando 375 e 500 mm. Porta fechada só no pé da coluna, até 900 mm do chão.
 - A coluna aberta com fundo grafite e LED vai do rodapé ao topo; as colunas fechadas não recebem nicho com LED no alto.
 - Prateleira suspensa de metalon com 250 mm ou mais de profundidade e 400 mm ou mais de largura, nunca faixa rasa encostada em painel.

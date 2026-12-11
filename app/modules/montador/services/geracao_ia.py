@@ -55,6 +55,7 @@ from app.modules.montador.services.conferencia_ia import (
     itens_faltando,
     painel_cabe_a_tv,
     polegadas_da_tv,
+    so_metalon_do_estilo,
 )
 from app.modules.montador.services.ergonomia_ia import (
     aparelhos_do_movel,
@@ -147,15 +148,15 @@ regras da marcenaria para o tipo de cômodo e para o estilo: siga as duas. Escre
 do Brasil.
 
 "Acabamentos" traz o ponto de personalidade do estilo e o nível de orçamento: siga os dois, e o
-nível manda quando eles brigam. Estilo com metalon pede metalon visível como móvel (estrutura
-metalon ou barras), não só um detalhe.
+nível manda quando eles brigam. Materiais e recursos próprios de um estilo (metalon no industrial,
+por exemplo) só aparecem quando a <skill_do_estilo> os pede.
 
 O que foi pedido manda: todo item de precisa_ter entra no cômodo e as preferências (parede de
 cada móvel, tamanho da TV, vidro, cor do LED, tipo de cama) são seguidas ao pé da letra. Nunca tire
 um item pedido para caber outro: diminua os outros. tv_polegadas, quando vem, é o tamanho da TV.
 
 Projete com olhar de designer, não de catálogo. Cada móvel tem uma ideia própria: um ponto de
-destaque (vidro com LED, nicho de fundo escuro, ripado, metalon, palhinha, cor de contraste), um
+destaque (o que a <skill_do_estilo> pede: vidro com LED, nicho, ripado, cor de contraste...), um
 ritmo (módulos fechados alternando com abertos, assimetria pensada ou simetria marcada) e
 proporção. O essencial do cômodo sempre entra (a <skill_do_comodo> diz qual é) e é desenhado
 com cara de móvel planejado, nunca uma caixa simples. Para o resto, menos é mais: parede vazia,
@@ -270,11 +271,12 @@ Tipos e opções (padrão entre parênteses):
   em P. cor frente|interno|contraste (interno), ripado (só vertical com P de 23 mm ou mais),
   pedra (tampo deitado de pedra), cuba nenhum|simples|dupla e cooktop 0|4|5 (só no de pedra),
   personalidade.
-- metalon: estrutura pronta de tubo com prateleiras. prateleiras 1 a 10 (3),
-  prateleira_de_vidro, suspenso, portas 0 a 4. Use só para prateleira suspensa simples; móvel de
-  metalon se monta com barras (veja o repertório).
-- barra: tubo de metalon solto; a caixa é o tubo (o maior lado é o comprimento, os outros dois a
-  seção). tubo 20|25|30|40 (30). Para cabideiro, mão-francesa ou estrutura aparente.
+- metalon: estrutura pronta de tubo com prateleiras, SÓ em estilo cuja skill pede metalon.
+  prateleiras 1 a 10 (3), prateleira_de_vidro, suspenso, portas 0 a 4. Use só para prateleira
+  suspensa simples; móvel de metalon se monta com barras (veja a <skill_do_estilo>).
+- barra: tubo solto; a caixa é o tubo (o maior lado é o comprimento, os outros dois a seção).
+  tubo 20|25|30|40 (30). Para cabideiro em qualquer estilo; mão-francesa ou estrutura aparente
+  só em estilo cuja skill pede metalon.
 - pes: quatro pés palito embaixo de um módulo (A = 150). Sem opções.
 - aparelho: eletrodoméstico ou objeto da casa, só volume de referência; deixa o projeto real
   (máquina no vão da máquina, churrasqueira na bancada gourmet, sofá, vaso e box no banheiro,
@@ -331,16 +333,6 @@ Repertório do designer (siga a intenção do arranjo e escolha o que combina co
   ponta; testeira em contraste se não chegar ao teto.
 - Estante: mistura de nichos abertos, caixas fechadas (porta, basculante ou gaveta) e prateleiras
   desencontradas; LED nos nichos.
-- Metalon (estilo com metalon): o metalon é a ESTRUTURA do móvel, montado peça por peça como as
-  chapas. Montantes (barras verticais de tubo 30, do chão ou dos pés até o topo) nos cantos e a
-  cada 600 a 900 mm; travessas (barras horizontais na profundidade, entre os montantes) sob cada
-  prateleira; a madeira por cima: painéis horizontais (cor interno) como prateleiras e tampo,
-  entre as faces dos montantes, e caixas, gavetas ou portas de madeira encaixadas nos vãos.
-  Modelos reais: estante de tubo preto com prateleiras de madeira e caixas de madeira em xadrez;
-  balcão de madeira com portas apoiado num quadro de tubo com pés; aparador em degraus; mesa com
-  tampo de madeira e pés em quadro ou trenó de tubo; prateleiras suspensas em quadros de tubo. Os
-  tubos saem pretos e a madeira, cor de madeira (o sistema pinta). Nenhum tubo, travessa ou
-  prateleira passa na frente de gaveta ou porta: a estrutura fica atrás, dos lados ou acima.
 - Banheiro: cuba no meio do gabinete; espelho (porta avulsa com folha=espelho num nicho raso, ou
   espelheira com folha=espelho) centralizado sobre a cuba; aéreos estreitos com portas de vidro
   podem contornar o espelho dos lados.
@@ -821,6 +813,8 @@ def _conferir_composicao(
     movel = arranjo.moveis[indice]
     composicao, descartados = expandir(compacta)
     composicao, cortes = ao_nivel(tv_na_frente_do_painel(composicao), pedido.respostas.nivel)
+    composicao, cortes_do_estilo = so_metalon_do_estilo(composicao, estilo)
+    cortes += cortes_do_estilo
     elementos, problemas = conferir_movel(movel, composicao, estilo)
     problemas += conferir_tv(movel, composicao, _polegadas(pedido))
     problemas += conferir_riqueza(movel, composicao, pedido.respostas.nivel)

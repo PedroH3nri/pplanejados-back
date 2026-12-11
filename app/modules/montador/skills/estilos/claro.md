@@ -5,7 +5,8 @@
 - Perfil de alumínio como puxador e moldura; granito claro com rodabanca; aparelhos em inox; LED quente (3000K) sob os aéreos.
 - Personalidade: vidro canelado com perfil de alumínio, em sequência contínua num bloco só, nunca espalhado e nunca sobre o cooktop.
 - Contraste só na testeira: MDF em cor de contraste, até 150 mm de altura, recuada 80 mm das portas.
-- Evite preto, metalon, palhinha e muitos nichos abertos.
+- Sem metalon e sem estrutura de tubo aparente: metalon é do estilo industrial. Barra só como cabideiro, por dentro.
+- Evite preto, palhinha e muitos nichos abertos.
 
 ## Foco e destaques
 - Cada cômodo tem um móvel focal. Ele concentra o vidro, o LED e o nicho de contraste, e leva pelo menos 1 destaque a mais que qualquer outro móvel. O focal do texto do conceito é o mesmo móvel com papel focal na montagem.

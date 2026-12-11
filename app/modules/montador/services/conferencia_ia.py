@@ -112,6 +112,18 @@ def ao_nivel(composicao: ComposicaoIa, nivel: str) -> tuple[ComposicaoIa, list[s
     return composicao.model_copy(update={"elementos": elementos}), cortes
 
 
+def so_metalon_do_estilo(
+    composicao: ComposicaoIa, estilo: Estilo
+) -> tuple[ComposicaoIa, list[str]]:
+    """Estrutura de metalon só entra em estilo com metalon (o industrial); nos outros sai."""
+    if estilo.metalon or estilo.personalidade == "metalon":
+        return composicao, []
+    fora = [i for i, el in enumerate(composicao.elementos, start=1) if el.tipo == "metalon"]
+    elementos = [el for el in composicao.elementos if el.tipo != "metalon"]
+    cortes = [f"Elemento {i} (metalon) descartado: este estilo não leva metalon." for i in fora]
+    return composicao.model_copy(update={"elementos": elementos}), cortes
+
+
 def conferir_movel(
     movel: MovelArranjo, composicao: ComposicaoIa, estilo: Estilo
 ) -> tuple[list[dict[str, Any]], list[str]]:

@@ -10,9 +10,9 @@ Receber: churrasco, bancada de apoio e mesa para comer junto.
 
 ## Regras
 - Zonas como na cozinha: churrasqueira e cooktop longe da cuba e do frio, 600 mm de bancada entre cuba e calor, sem ficarem longe demais um do outro.
-- Aéreo só sobre bancada; estrutura de metalon nunca na frente de gavetas.
+- Aéreo só sobre bancada; nenhuma estrutura passa na frente de gavetas, e gaveta fica faceando a frente do móvel.
 - Mais bancada e nichos que armário. Geladeira ou frigobar à mostra, nunca embutido em armário.
 
 ## O que o Pedro aprovou e o que evita
-- Aprovou: bancada atrás da churrasqueira, metalon bem usado e ambiente elegante.
-- Evita: churrasqueira em cima de MDF ou de tamanho irreal, gavetas recuadas nos móveis de metalon, fogão colado na pia, geladeira embutida.
+- Aprovou: bancada atrás da churrasqueira e ambiente elegante.
+- Evita: churrasqueira em cima de MDF ou de tamanho irreal, gavetas recuadas, fogão colado na pia, geladeira embutida.
