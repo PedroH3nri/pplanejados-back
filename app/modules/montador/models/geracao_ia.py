@@ -26,3 +26,20 @@ class MontadorGeracaoIa(Base):
     tentativas: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     composicoes: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MontadorLicaoEstilo(Base):
+    """Lição do caderno do marceneiro de um estilo: candidata até repetir ou ser aprovada."""
+
+    __tablename__ = "montador_licao_estilo"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    estilo_id: Mapped[str] = mapped_column(String(60), index=True)
+    texto: Mapped[str] = mapped_column(String(240))
+    estado: Mapped[str] = mapped_column(String(12), default="candidata")
+    vezes: Mapped[int] = mapped_column(Integer, default=1)
+    geracoes: Mapped[list] = mapped_column(JSON, default=list)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    mudou_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

@@ -18,6 +18,7 @@ from app.modules.montador.controllers.ambientes_controller import estilos as est
 from app.modules.montador.controllers.ambientes_controller import router as ambientes_salvos
 from app.modules.montador.controllers.biblioteca_controller import router as moveis_salvos
 from app.modules.montador.controllers.cadastros_controller import router as cadastros_montador
+from app.modules.montador.controllers.caderno_ia_controller import router as caderno_ia
 from app.modules.montador.controllers.geracao_ia_controller import router as geracao_ia
 from app.modules.montador.controllers.modelos_controller import router as modelos_montador
 from app.modules.montagens.controllers.montagem_controller import router as montagens
@@ -61,7 +62,7 @@ def create_app() -> FastAPI:
     rotas += (empresa, catalogo, fornecedores, estoque, compras, producao, moveis_salvos)
     rotas += (cadastros_montador, montagens, avaliacoes, portfolio, painel, agenda, relatorios)
     rotas += (estilos_montador, geracao_ia, ambientes_salvos, configuracao_ia, modelos_montador)
-    rotas += (publico_portfolio, publico_avaliacoes)
+    rotas += (caderno_ia, publico_portfolio, publico_avaliacoes)
     for router in rotas:
         app.include_router(router)
     return app

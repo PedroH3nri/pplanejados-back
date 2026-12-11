@@ -16,7 +16,7 @@ from app.modules.montador.models.catalogo import (
     MontadorTextura,
     MontadorValor,
 )
-from app.modules.montador.models.geracao_ia import MontadorGeracaoIa
+from app.modules.montador.models.geracao_ia import MontadorGeracaoIa, MontadorLicaoEstilo
 from app.modules.montador.models.orcamento import (
     MontadorAmbiente,
     MontadorEstilo,
@@ -42,6 +42,7 @@ from app.modules.vendas.models import FormaPagamento, Parcela, Venda
 
 __all__ = [
     "MontadorGeracaoIa",
+    "MontadorLicaoEstilo",
     "Avaliacao",
     "FotoMontagem",
     "Montagem",
