@@ -1,8 +1,12 @@
-"""Camada 2 da conferência: vizinhos, frentes, TV e cama, sobras, alinhamento e aberturas."""
+"""Camada 2 da conferência: vizinhos, frentes, porta do cômodo, aéreos, TV, alinhamento."""
 
 from app.modules.montador.dtos.geracao_ia import ArranjoIa, ComposicaoIa, ResumoPlanta
 from app.modules.montador.services import vizinhanca_ia as viz
-from app.modules.montador.services.conferencia_ia import conferir_folhas, conferir_umidade
+from app.modules.montador.services.conferencia_ia import (
+    conferir_folhas,
+    conferir_geladeira,
+    conferir_umidade,
+)
 
 # Cômodo de 3600 x 3300: A no fundo (z=0), B à direita, C na frente, D à esquerda.
 GEOMETRIA = {
@@ -13,11 +17,12 @@ GEOMETRIA = {
 }
 
 
-def _planta(geometria=True, livre=None):
+def _planta(geometria=True, livre=None, aberturas=None):
     """Planta retangular com (ou sem) a geometria das paredes."""
     paredes = []
     for letra, g in GEOMETRIA.items():
         p = {"letra": letra, "comprimento": g["comprimento"], "diagonal": False}
+        p["aberturas"] = (aberturas or {}).get(letra, [])
         p["livre_baixo"] = (livre or {}).get(letra, [])
         p["livre_alto"] = (livre or {}).get(letra, [])
         if geometria:
@@ -75,17 +80,44 @@ def test_tv_de_frente_para_a_cama_e_no_eixo():
     assert not [b for b in viz.conflitos_do_arranjo(_planta(), certa)[0] if "TV" in b]
 
 
-def test_sobra_de_parede_e_alinhamento():
+def test_parede_vazia_nao_e_problema_e_alinhamento():
     planta = _planta(livre={"B": [[0, 3300]]})
     arranjo = _arranjo(
         _movel("Armário 1", "D", 0, 800, 600, 2100), _movel("Armário 2", "D", 800, 800, 600, 2150)
     )
     bloqueantes, avisos = viz.conflitos_do_arranjo(planta, arranjo)
-    assert any(b.startswith("Parede B: 0 a 3300 mm sem móvel") for b in bloqueantes)
+    assert bloqueantes == []
     assert avisos == [
         "Armário 1 e Armário 2 (parede D) têm topos com 50 mm de diferença: alinhe os dois ou "
         "marque o degrau."
     ]
+
+
+def test_movel_no_giro_da_porta_do_comodo():
+    porta = {"tipo": "porta", "inicio": 2000, "largura": 800}
+    planta = _planta(aberturas={"C": [porta]})
+    mesa = _movel("Mesa", "D", 0, 1200, 700, 750)
+    longe = _arranjo(mesa, _movel("Cômoda", "B", 0, 1000, 500, 900))
+    assert viz.conflitos_do_arranjo(planta, longe)[0] == []
+    giro = _arranjo(_movel("Escrivaninha", "D", 400, 1000, 900, 750))
+    bloqueantes, _ = viz.conflitos_do_arranjo(planta, giro)
+    assert any(
+        "Escrivaninha (parede D) fica no giro da porta da parede C" in b for b in bloqueantes
+    )
+    aereo = _arranjo(_movel("Prateleira alta", "D", 400, 1000, 900, 300, 2200))
+    assert viz.conflitos_do_arranjo(planta, aereo)[0] == []
+
+
+def test_aereo_so_sobre_bancada():
+    solto = _arranjo(_movel("Aéreo", "A", 0, 1200, 350, 700, 1500))
+    bloqueantes, _ = viz.conflitos_do_arranjo(_planta(), solto)
+    assert any("aéreo sem balcão" in b for b in bloqueantes)
+    certo = _arranjo(
+        _movel("Balcão", "A", 0, 1200, 600, 900), _movel("Aéreo", "A", 0, 1200, 350, 700, 1500)
+    )
+    assert viz.conflitos_do_arranjo(_planta(), certo)[0] == []
+    maquina = _arranjo(_movel("Aéreo", "A", 0, 700, 350, 700, 1500, "sobre a máquina de lavar"))
+    assert viz.conflitos_do_arranjo(_planta(), maquina)[0] == []
 
 
 def test_porta_que_bate_no_vizinho_ao_abrir():
@@ -125,3 +157,14 @@ def test_folha_de_porta_e_nicho_em_area_umida():
         "Elemento 3 (nicho)"
     ]
     assert conferir_umidade(movel, composicao, "sala") == []
+
+
+def test_geladeira_fica_a_mostra():
+    geladeira = {"tipo": "aparelho", "x": 25, "y": 0, "z": 0, "L": 700, "A": 1800, "P": 650,
+                 "ap": "geladeira"}  # fmt: skip
+    nicho = {"tipo": "nicho", "x": 0, "y": 0, "z": 0, "L": 750, "A": 2400, "P": 700}
+    porta = {"tipo": "porta", "x": 0, "y": 0, "z": 680, "L": 750, "A": 1850}
+    fechada = ComposicaoIa.model_validate({"elementos": [nicho, geladeira, porta]})
+    assert [p.split(":")[0] for p in conferir_geladeira(fechada)] == ["Elemento 3 (porta)"]
+    aberta = ComposicaoIa.model_validate({"elementos": [nicho, geladeira]})
+    assert conferir_geladeira(aberta) == []

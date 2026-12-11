@@ -2,30 +2,45 @@
 
 Só mede, não corrige. Os critérios não dependem do conceito, para comparar gerações com e sem a
 etapa do conceito na mesma régua: linhas que se alinham, ritmo de módulos, um foco claro,
-destaques repetidos com contenção, frentes variadas e riqueza de acordo com o nível.
+destaques repetidos com contenção, frentes variadas, circulação livre (portas e frentes) e a
+medida certa de móvel para o tipo de cômodo (menos é mais).
 """
 
 from collections import Counter
 from dataclasses import dataclass
 from statistics import median
 
-from app.modules.montador.dtos.geracao_ia import ArranjoIa, ComposicaoIa
+from app.modules.montador.dtos.geracao_ia import ArranjoIa, ComposicaoIa, ResumoPlanta
+from app.modules.montador.services.vizinhanca_ia import conflitos_do_arranjo, tem_geometria
 
 ALINHADO_MM = 30
 ALTO_MM = 1800
 BAIXO_MM = 1200
 MAX_DESTAQUES = 4
 PORTA_LISA_MAX = 0.75
-FAIXA_DE_ELEMENTOS = {"economico": (4, 10), "intermediario": (8, 20), "alto": (12, 30)}
 PESOS = {
-    "linhas": 20,
-    "foco": 20,
-    "repeticao": 15,
-    "contencao": 15,
+    "linhas": 15,
+    "foco": 15,
+    "repeticao": 10,
+    "contencao": 10,
     "ritmo": 10,
     "frentes": 10,
-    "riqueza": 10,
+    "circulacao": 15,
+    "medida": 15,
 }
+OCUPACAO_MAXIMA = {
+    "banheiro": 0.15,
+    "lavanderia": 0.3,
+    "sala": 0.3,
+    "quarto_infantil": 0.3,
+    "home_office": 0.35,
+    "quarto_casal": 0.4,
+    "quarto_solteiro": 0.4,
+    "area_gourmet": 0.4,
+    "cozinha": 0.55,
+    "closet": 0.7,
+}
+CAMA_E_MESA = ("cama", "mesa", "escrivaninha")
 TIPOS_DE_MODULO = {"caixa", "nicho", "gaveteiro", "metalon"}
 
 
@@ -156,17 +171,34 @@ def nota_frentes(composicoes: list[ComposicaoIa]) -> Criterio:
     return Criterio(sum(notas) / len(notas), f"{len(notas)} móveis avaliados")
 
 
-def nota_riqueza(composicoes: list[ComposicaoIa], nivel: str) -> Criterio:
-    """Quantidade de elementos por móvel dentro da faixa do nível de orçamento."""
-    minimo, maximo = FAIXA_DE_ELEMENTOS.get(nivel, FAIXA_DE_ELEMENTOS["intermediario"])
-    quantidades = [len(c.elementos) for c in composicoes]
-    if not quantidades:
-        return Criterio(0.0, "sem móveis")
-    dentro = sum(minimo <= q <= maximo for q in quantidades) / len(quantidades)
-    return Criterio(dentro, f"elementos {quantidades}, faixa {minimo}-{maximo}")
+def nota_circulacao(arranjo: ArranjoIa, planta: ResumoPlanta | None) -> Criterio:
+    """Porta do cômodo abrindo inteira e frentes livres: cada bloqueio tira um terço."""
+    if planta is None or not tem_geometria(planta):
+        return Criterio(0.5, "sem planta")
+    bloqueios = conflitos_do_arranjo(planta, arranjo)[0]
+    return Criterio(max(0.0, 1 - len(bloqueios) / 3), f"{len(bloqueios)} bloqueios")
 
 
-def avaliar(arranjo: ArranjoIa, composicoes: list[ComposicaoIa], nivel: str) -> dict:
+def nota_medida(arranjo: ArranjoIa, tipo: str | None, planta: ResumoPlanta | None) -> Criterio:
+    """Parede ocupada por móvel (sem cama e mesa) até o teto do tipo de cômodo."""
+    if planta is None or tipo not in OCUPACAO_MAXIMA:
+        return Criterio(0.5, "sem planta")
+    parede = sum(p.comprimento for p in planta.paredes if not p.diagonal) * planta.pe_direito
+    ocupada = sum(
+        m.largura_mm * m.altura_mm
+        for m in arranjo.moveis
+        if not any(nome in m.nome.lower() for nome in CAMA_E_MESA)
+    )
+    fracao = ocupada / parede if parede else 0
+    teto = OCUPACAO_MAXIMA[tipo]
+    nota = 1.0 if fracao <= teto else max(0.0, 1 - (fracao - teto) / teto)
+    return Criterio(nota, f"{round(fracao * 100)}% da parede, até {round(teto * 100)}%")
+
+
+def avaliar(
+    arranjo: ArranjoIa, composicoes: list[ComposicaoIa],
+    tipo: str | None = None, planta: ResumoPlanta | None = None,
+) -> dict:  # fmt: skip
     """Nota de 0 a 100 e os critérios, para guardar no pedido e comparar na bancada."""
     criterios = {
         "linhas": nota_linhas(arranjo),
@@ -175,7 +207,8 @@ def avaliar(arranjo: ArranjoIa, composicoes: list[ComposicaoIa], nivel: str) -> 
         "contencao": nota_contencao(composicoes),
         "ritmo": nota_ritmo(composicoes),
         "frentes": nota_frentes(composicoes),
-        "riqueza": nota_riqueza(composicoes, nivel),
+        "circulacao": nota_circulacao(arranjo, planta),
+        "medida": nota_medida(arranjo, tipo, planta),
     }
     total = sum(PESOS[n] * c.nota for n, c in criterios.items())
     return {
