@@ -612,10 +612,12 @@ def test_geometria_da_planta_fica_no_sistema(client, auth, ia):
     assert '"letra":"A"' in texto and "origem" not in texto and "para_dentro" not in texto
 
 
-def test_programa_do_comodo_e_menos_e_mais(client, auth, ia):
+def test_skills_do_comodo_e_do_estilo_e_menos_e_mais(client, auth, ia):
     cliente = ia(plano=PLANO)
     client.post(ARRANJO_URL, json=PEDIDO, headers=auth("vendas"))
-    assert "Programa do cômodo:" in _texto(cliente)
+    texto = _texto(cliente)
+    assert "<skill_do_comodo>" in texto and "## Essencial" in texto
+    assert "<skill_do_estilo>" in texto
     sistema = cliente.chamadas[0]["system"]
     sistema = sistema if isinstance(sistema, str) else " ".join(b["text"] for b in sistema)
     assert "menos é mais" in sistema and "parede sem móvel não é defeito" in sistema
