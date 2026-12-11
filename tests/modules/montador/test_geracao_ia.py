@@ -681,6 +681,7 @@ def test_marceneiro_le_a_geracao_e_licao_repetida_entra_nas_proximas(client, aut
     texto = "".join(b["text"] for b in critica["messages"][0]["content"])
     assert "<geracao>" in texto and RESPOSTAS["preferencias"] not in texto
     assert "Regras fixas do sistema" in critica["system"] and "1.900" in critica["system"]
+    assert "econômico: nada de vidro" in critica["system"]
     licao = sessao.scalars(select(MontadorLicaoEstilo)).one()
     assert (licao.estado, licao.vezes, licao.geracoes) == ("candidata", 1, [gid])
     assert "Caderno do marceneiro" not in _texto(cliente)

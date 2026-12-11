@@ -282,6 +282,9 @@ INSTRUCOES_DA_CRITICA = (
     + "\n\nRegras fixas do sistema: já valem para toda geração. Nunca proponha lição que repita ou "
     + "contradiga uma delas.\n\n"
     + REGRAS_FIXAS.strip()
+    + "\n- Níveis de orçamento (o nível manda sobre o estilo e sobre o caderno): "
+    + "; ".join(NIVEIS.values())
+    + "."
 )
 
 
