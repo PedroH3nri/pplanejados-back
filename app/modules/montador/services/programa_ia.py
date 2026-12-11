@@ -37,8 +37,23 @@ ESSENCIAIS = {
     "quarto_infantil": [("cama", r"\bcama"), GUARDA_ROUPA],
     "sala": [("sofá", r"sofa")],
     "lavanderia": [("máquina de lavar", r"maquina|lavadora")],
-    "banheiro": [("gabinete com cuba", r"gabinete|\bpia|bancada|cuba")],
+    "banheiro": [
+        ("gabinete com cuba", r"gabinete|\bpia|bancada|cuba"),
+        ("espelho", r"espelh"),
+        ("vaso sanitário", r"vaso|sanitario"),
+        ("box do chuveiro", r"\bbox\b|chuveiro"),
+    ],
+    "closet": [("espelho de corpo inteiro", r"espelh")],
+    "area_gourmet": [("churrasqueira", r"churrasq")],
 }
+MESA_MINIMA = 1000
+GUARDA_ROUPA_DE_CASAL = 2000
+ESPELHO_NO_EIXO = 150
+TRECHO_SEM_AEREO = 300
+TIPOS_COM_AEREO = {"cozinha", "area_gourmet"}
+BANCADA = re.compile(r"balcao|bancada|\bpia|cooktop")
+AEREO = re.compile(r"aereo|coifa|prateleira|suspens|nicho|espelheira")
+TOPO_DA_BANCADA = 1100
 QUENTE = re.compile(r"forno|fogao|cooktop|torre quente|churrasq")
 FRIO = re.compile(r"geladeira|refrigerador|adega|vinho")
 MESA = re.compile(r"escrivaninha|\bmesa\b|home office|estacao de trabalho")
@@ -212,3 +227,91 @@ def tv_no_eixo(
         f"A TV está {round(abs(alvo - atual))} mm fora do eixo da cama: ponha o centro do aparelho "
         f"tv em x = {round(alvo)} (x da TV = {round(alvo - tv.L / 2)})."
     ]
+
+
+def medidas_minimas(tipo: str, arranjo: ArranjoIa) -> list[str]:
+    """Mesa de trabalho com 1.000 mm ou mais e guarda-roupa de casal com 2.000 mm ou mais."""
+    problemas = [
+        f"{m.nome} tem {m.largura_mm} mm: mesa de trabalho ou estudo precisa de {MESA_MINIMA} mm "
+        "ou mais de largura. Alargue ou tire a mesa (se não foi pedida)."
+        for m in arranjo.moveis
+        if MESA.search(_sem_acento(m.nome)) and m.largura_mm < MESA_MINIMA
+    ]
+    if tipo == "quarto_casal":
+        roupa = [m for m in arranjo.moveis if re.search(GUARDA_ROUPA[1], _sem_acento(m.nome))]
+        total = sum(m.largura_mm for m in roupa)
+        if roupa and total < GUARDA_ROUPA_DE_CASAL:
+            problemas.append(
+                f"O guarda-roupa do casal tem {total} mm: precisa de {GUARDA_ROUPA_DE_CASAL} mm ou "
+                "mais de largura (de correr, se faltar frente livre)."
+            )
+    return problemas
+
+
+def espelho_na_cuba(tipo: str, arranjo: ArranjoIa) -> list[str]:
+    """No banheiro, o espelho fica na parede do gabinete e com o centro sobre o dele."""
+    if tipo != "banheiro":
+        return []
+    gabinete = next((m for m in arranjo.moveis if re.search(r"gabinete|cuba", _texto(m))), None)
+    espelho = next((m for m in arranjo.moveis if re.search(r"espelh", _sem_acento(m.nome))), None)
+    if gabinete is None or espelho is None or espelho is gabinete:
+        return []
+    desvio = abs(_centro(espelho) - _centro(gabinete))
+    if espelho.parede == gabinete.parede and desvio <= ESPELHO_NO_EIXO:
+        return []
+    return [
+        f"{espelho.nome} precisa ficar na parede {gabinete.parede}, com o centro em "
+        f"{round(_centro(gabinete))} mm (o centro de {gabinete.nome}); armários de vidro, se "
+        "houver, contornam o espelho dos lados."
+    ]
+
+
+def _centro(movel: MovelArranjo) -> float:
+    """Centro do móvel na parede."""
+    return movel.inicio_mm + movel.largura_mm / 2
+
+
+def aereo_acompanha_a_bancada(tipo: str, planta: ResumoPlanta, arranjo: ArranjoIa) -> list[str]:
+    """Na parede com aéreo, ele acompanha a bancada inteira (fora janela e trechos curtos)."""
+    if tipo not in TIPOS_COM_AEREO:
+        return []
+    paredes = {p.letra: p for p in planta.paredes}
+    problemas = []
+    for letra, p in paredes.items():
+        da_parede = [m for m in arranjo.moveis if m.parede == letra]
+        bancadas = [_faixa(m) for m in da_parede if _baixo(m) and BANCADA.search(_texto(m))]
+        aereos = [_faixa(m) for m in da_parede if not _baixo(m) and AEREO.search(_texto(m))]
+        if not bancadas or not aereos:
+            continue
+        altos = [tuple(f) for f in p.livre_alto] or [(0, p.comprimento)]
+        sobra = _menos(_cruzar(bancadas, altos), aereos)
+        trechos = [(a, b) for a, b in sobra if b - a >= TRECHO_SEM_AEREO]
+        if trechos:
+            lista = ", ".join(f"{a} a {b} mm" for a, b in trechos)
+            problemas.append(
+                f"Na parede {letra} o aéreo para antes do fim da bancada ({lista} sem nada em "
+                "cima): estenda o aéreo (ou ponha prateleira) até acompanhar a bancada inteira."
+            )
+    return problemas
+
+
+def _baixo(movel: MovelArranjo) -> bool:
+    """Móvel que fica abaixo da altura da bancada."""
+    return movel.altura_do_chao_mm + movel.altura_mm <= TOPO_DA_BANCADA
+
+
+def _faixa(movel: MovelArranjo) -> tuple[int, int]:
+    """Trecho da parede que o móvel ocupa."""
+    return movel.inicio_mm, movel.inicio_mm + movel.largura_mm
+
+
+def _cruzar(a: list[tuple[int, int]], b: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Trechos que estão nas duas listas."""
+    return [(max(x0, y0), min(x1, y1)) for x0, x1 in a for y0, y1 in b if max(x0, y0) < min(x1, y1)]
+
+
+def _menos(a: list[tuple[int, int]], b: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Trechos de a que não estão em b."""
+    for y0, y1 in b:
+        a = [t for x0, x1 in a for t in ((x0, min(x1, y0)), (max(x0, y1), x1)) if t[0] < t[1]]
+    return a

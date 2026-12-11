@@ -59,7 +59,7 @@ def test_quarto_sem_guarda_roupa_e_sala_sem_sofa():
     completo = _arranjo(so_cama.moveis[0].model_dump(), _movel("Guarda-roupa", "D", 0, 1800))
     assert prog.essenciais_faltando("quarto_solteiro", completo) == []
     assert prog.essenciais_faltando("sala", so_cama)[0].startswith("Falta sofá")
-    assert prog.essenciais_faltando("closet", so_cama) == []
+    assert prog.essenciais_faltando("home_office", so_cama) == []
 
 
 def test_forno_colado_na_adega():
@@ -123,3 +123,30 @@ def test_cama_no_meio_e_tv_no_eixo():
     ]
     tv_certa = ComposicaoIa.model_validate({"elementos": [_ap("tv", 150, 1100)]})
     assert prog.tv_no_eixo(_planta(), arranjo, 1, tv_certa) == []
+
+
+def test_medidas_minimas_de_mesa_e_guarda_roupa_de_casal():
+    arranjo = _arranjo(_movel("Escrivaninha", "A", 0, 750), _movel("Guarda-roupa", "D", 0, 1800))
+    problemas = prog.medidas_minimas("quarto_casal", arranjo)
+    assert "750 mm" in problemas[0] and "1800 mm" in problemas[1]
+    bom = _arranjo(_movel("Escrivaninha", "A", 0, 1200), _movel("Guarda-roupa", "D", 0, 2400))
+    assert prog.medidas_minimas("quarto_casal", bom) == []
+
+
+def test_espelho_do_banheiro_no_eixo_do_gabinete():
+    gabinete = _movel("Gabinete com cuba", "B", 300, 900, 500, 800)
+    torto = _arranjo(gabinete, _movel("Espelho", "B", 0, 600, 30, 800))
+    assert "centro em 750 mm" in prog.espelho_na_cuba("banheiro", torto)[0]
+    certo = _arranjo(gabinete, _movel("Espelho", "B", 450, 600, 30, 800))
+    assert prog.espelho_na_cuba("banheiro", certo) == []
+    assert prog.essenciais_faltando("banheiro", _arranjo(gabinete))[0].startswith("Falta espelho")
+
+
+def test_aereo_acompanha_a_bancada_inteira():
+    balcao = _movel("Balcão da pia", "A", 0, 3000, 600, 900)
+    aereo = _movel("Aéreo", "A", 0, 1800, 350, 700) | {"altura_do_chao_mm": 1500}
+    curto = prog.aereo_acompanha_a_bancada("cozinha", _planta(), _arranjo(balcao, aereo))
+    assert "1800 a 3000 mm" in curto[0]
+    inteiro = aereo | {"largura_mm": 2900}
+    assert prog.aereo_acompanha_a_bancada("cozinha", _planta(), _arranjo(balcao, inteiro)) == []
+    assert prog.aereo_acompanha_a_bancada("sala", _planta(), _arranjo(balcao, aereo)) == []

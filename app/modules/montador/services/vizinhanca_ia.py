@@ -29,13 +29,16 @@ ALTURA_DA_PORTA = 2100
 CHAO_DO_AEREO = 1200
 TOPO_DA_BANCADA = 1100
 COBRE_A_BANCADA = 0.8
-DESVIO_DA_TV = 300
+DESVIO_DA_TV = 150
+BATENTE = 200
+SOFA_PERTO, SOFA_LONGE, FUNDO_DO_SOFA = 1500, 2500, 800
 JUNTO = 50
 DEGRAU_PEQUENO = 100
 FOLGA = 2
 
 CAMA = re.compile(r"\bcama|cabeceira")
 TV = re.compile(r"\btv\b|televis|home theater")
+SOFA = re.compile(r"sofa")
 AEREO = re.compile(r"aereo|espelheira")
 SOBRE_APARELHO = re.compile(r"maquina|lavadora|geladeira|refrigerador|coifa|cooktop|fogao")
 LINHA = re.compile(
@@ -168,12 +171,12 @@ def conflitos_do_arranjo(planta: ResumoPlanta, arranjo: ArranjoIa) -> tuple[list
     bloqueantes += no_giro_da_porta(planta, bons)
     bloqueantes += _frentes_bloqueadas(bons)
     bloqueantes += aereos_sem_bancada(bons)
-    bloqueantes += tv_de_frente_para_cama(planta, bons)
+    bloqueantes += tv_de_frente_para_cama(planta, bons) + sofa_de_frente_para_tv(bons)
     return bloqueantes, desalinhados(bons)
 
 
 def zonas_das_portas(planta: ResumoPlanta) -> list[tuple[str, Ret]]:
-    """Área que a porta do cômodo precisa livre: o giro da folha (ou a passagem, no correr)."""
+    """Área que a porta precisa livre: giro da folha (ou passagem) e 200 mm do lado do batente."""
     zonas = []
     for p in planta.paredes:
         for abertura in p.aberturas:
@@ -183,7 +186,7 @@ def zonas_das_portas(planta: ResumoPlanta) -> list[tuple[str, Ret]]:
             fundo = max(abertura.largura if gira else PASSAGEM, PASSAGEM)
             fim = abertura.inicio + abertura.largura
             nome = f"porta da parede {p.letra} ({abertura.inicio} a {fim} mm)"
-            zonas.append((nome, caixa(p, abertura.inicio, fim, 0, fundo)))
+            zonas.append((nome, caixa(p, abertura.inicio - BATENTE, fim + BATENTE, 0, fundo)))
     return zonas
 
 
@@ -195,8 +198,9 @@ def no_giro_da_porta(planta: ResumoPlanta, bons: list[Posto]) -> list[str]:
             if o.faixa[0] < ALTURA_DA_PORTA and cruza_planta(o.ocupa, zona):
                 avisos.append(
                     f"{o.movel.nome} (parede {o.movel.parede}) fica no giro da {nome}: a folha "
-                    "precisa abrir inteira e a passagem fica livre. Afaste o móvel, diminua a "
-                    "largura ou mude de parede."
+                    "precisa abrir inteira, a passagem fica livre e nada encosta no batente "
+                    f"({BATENTE} mm de folga dos lados). Afaste o móvel, diminua a largura ou "
+                    "mude de parede."
                 )
     return avisos
 
@@ -285,6 +289,36 @@ def tv_de_frente_para_cama(planta: ResumoPlanta, bons: list[Posto]) -> list[str]
         f"{tv.movel.nome} (parede {tv.movel.parede}) não fica de frente para {cama.movel.nome} "
         f"(parede {cama.movel.parede}): ponha a TV {onde}de frente para os pés da cama, ou a "
         "cama de frente para a TV."
+    ]
+
+
+def eh_sofa(movel: MovelArranjo) -> bool:
+    """O móvel é o sofá (pelo nome)."""
+    return bool(SOFA.search(_sem_acento(movel.nome)))
+
+
+def sofa_de_frente_para_tv(bons: list[Posto]) -> list[str]:
+    """Sofá na parede de frente para a TV, com a frente dele a 1.500-2.500 mm da TV."""
+    sofa = next((o for o in bons if eh_sofa(o.movel)), None)
+    tv = next((o for o in bons if eh_tv(o.movel) and not eh_sofa(o.movel)), None)
+    if sofa is None or tv is None:
+        return []
+    n = tv.parede.para_dentro
+    if n[0] * sofa.parede.para_dentro[0] + n[1] * sofa.parede.para_dentro[1] > -0.9:
+        return [
+            f"{sofa.movel.nome} (parede {sofa.movel.parede}) não fica de frente para "
+            f"{tv.movel.nome} (parede {tv.movel.parede}): ponha o sofá na parede oposta à da TV."
+        ]
+    o_s, o_t = sofa.parede.origem, tv.parede.origem
+    entre = abs((o_s[0] - o_t[0]) * n[0] + (o_s[1] - o_t[1]) * n[1])
+    distancia = round(entre - sofa.movel.profundidade_mm - tv.movel.profundidade_mm)
+    alvo = round(entre - tv.movel.profundidade_mm - (SOFA_PERTO + SOFA_LONGE) / 2)
+    if SOFA_PERTO <= distancia <= SOFA_LONGE or alvo < FUNDO_DO_SOFA:
+        return []
+    return [
+        f"A frente de {sofa.movel.nome} fica a {distancia} mm da TV: precisa ficar entre "
+        f"{SOFA_PERTO} e {SOFA_LONGE} mm. Use profundidade_mm = {alvo} no móvel do sofá (o sofá "
+        "vai na frente dele, afastado da parede, com aparador ou prateleira baixa atrás)."
     ]
 
 
