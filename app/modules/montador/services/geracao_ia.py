@@ -61,6 +61,7 @@ from app.modules.montador.services.ergonomia_ia import (
     armario_longe_da_tv,
     cabeca_livre,
     cama_de_verdade,
+    churrasqueira_no_chao,
     frentes_livres,
     tem_espelho,
     tv_na_frente_do_painel,
@@ -75,6 +76,7 @@ from app.modules.montador.services.programa_ia import (
     medidas_minimas,
     mesa_contra_a_janela,
     tv_no_eixo,
+    vaso_com_espaco,
 )
 from app.modules.montador.services.rubrica_ia import avaliar
 from app.modules.montador.services.vizinhanca_ia import aberturas_que_batem, conflitos_do_arranjo
@@ -174,7 +176,9 @@ Regras do arranjo:
 - A porta do cômodo abre inteira: na frente dela, a largura da folha (no mínimo 600 mm) fica
   livre de qualquer móvel, cama, mesa e cadeira inclusive, nenhum móvel encosta no batente (200
   mm livres de cada lado da porta, também na parede vizinha) e o caminho da porta até cada móvel
-  fica livre. Mesa ou escrivaninha nunca no vão de passagem. Nas aberturas, "lado" diz onde
+  fica livre. Quem entra não dá de cara com móvel alto: até 1.500 mm na frente da porta, só
+  móvel baixo ou nada; na parede da porta, móvel alto fica a 600 mm ou mais da abertura.
+  Mesa ou escrivaninha nunca no vão de passagem. Nas aberturas, "lado" diz onde
   fica a dobradiça (esq: no início, dir: no fim) e "abre" se a folha abre para dentro ou para
   fora; quem entra vê primeiro a parede de frente para a porta: ponha ali o móvel que valoriza o
   cômodo, não o fundo de um armário.
@@ -189,7 +193,8 @@ Regras do arranjo:
 - Com cama e TV no cômodo, a TV fica na parede de frente para os pés da cama (a parede oposta à
   da cabeceira) e no eixo da cama: o centro do painel da TV na mesma linha do centro da cama (até
   150 mm de diferença). Se não der, a cama vira para a parede da TV.
-- Sala: o sofá fica na parede oposta à da TV, com a frente dele a 1.500 a 2.500 mm da TV. Se a
+- Sala: o sofá fica na parede oposta à da TV, centralizado no eixo dela (até 150 mm) e com a
+  frente a 1.500 a 2.500 mm da TV. Se a
   sala for funda, o móvel do sofá ganha profundidade (o sofá vai na frente, afastado da parede, e
   atrás dele um aparador ou prateleira baixa).
 - Mesa de trabalho ou estudo com 1.000 mm ou mais de largura; guarda-roupa de casal com 2.000
@@ -594,6 +599,7 @@ def _conferir_arranjo(
     descartados += mesa_contra_a_janela(pedido.tipo, pedido.planta, arranjo)
     descartados += medidas_minimas(pedido.tipo, arranjo) + espelho_na_cuba(pedido.tipo, arranjo)
     descartados += aereo_acompanha_a_bancada(pedido.tipo, pedido.planta, arranjo)
+    descartados += vaso_com_espaco(pedido.tipo, pedido.planta, arranjo)
     bloqueantes, avisos = conflitos_do_arranjo(pedido.planta, arranjo)
     return arranjo, descartados + bloqueantes, avisos
 
@@ -819,6 +825,7 @@ def _conferir_composicao(
     problemas += cabeca_livre(movel, composicao) + frentes_livres(composicao)
     problemas += armario_longe_da_tv(composicao) + tem_espelho(movel, composicao)
     problemas += aparelhos_do_movel(movel, composicao) + aparelhos_no_tamanho(composicao)
+    problemas += churrasqueira_no_chao(movel, composicao)
     problemas += tv_no_eixo(pedido.planta, arranjo, indice, composicao)
     problemas += aberturas_que_batem(pedido.planta, arranjo, indice, composicao)
     return RespostaComposicao(
@@ -1014,23 +1021,27 @@ def _limpo(texto: str | None) -> str:
 
 
 PROGRAMA = {
-    "cozinha": "zonas bem separadas: molhada (cuba e lava-louças), seca de preparo, quente"
-    " (cooktop, forno, micro) e fria (geladeira, adega); cuba e cooktop com 600 mm ou mais de"
-    " bancada entre eles; forno e cooktop longe da geladeira e da adega (despenseiro, gaveteiro"
-    " ou 150 mm entre); aéreos sobre a bancada inteira; geladeira à mostra em vão aberto; balcão da"
-    " pia com gavetas e portas, não só prateleiras.",
+    "cozinha": "ESSENCIAL: geladeira (aparelho geladeira à mostra). Zonas bem separadas:"
+    " molhada (cuba e lava-louças), seca de preparo, quente (cooktop, forno, micro) e fria"
+    " (geladeira, adega); cuba e cooktop com 600 mm ou mais de bancada entre eles; forno e"
+    " cooktop longe da geladeira e da adega (despenseiro, gaveteiro ou 150 mm entre); aéreos"
+    " sobre a bancada inteira; geladeira à mostra em vão aberto; balcão da pia com gavetas e"
+    " portas, não só prateleiras.",
     "area_gourmet": "ESSENCIAL: churrasqueira (móvel 'Churrasqueira' com o aparelho"
-    " churrasqueira, embutida na bancada ou em torre de tijolo). Zonas separadas como na cozinha"
-    " (churrasqueira e cooktop longe da cuba e do"
+    " churrasqueira NO CHÃO, sobre a base de tijolo dela, nunca em cima de MDF, com 100 mm de"
+    " folga da madeira dos lados) e uma bancada de apoio perto dela para a carne. Zonas"
+    " separadas como na cozinha (churrasqueira e cooktop longe da cuba e do"
     " frio, 600 mm de bancada entre cuba e calor), espaço para a mesa e as cadeiras; mais bancada"
     " e nichos que armário.",
     "banheiro": "gabinete com a cuba NO MEIO dele e um móvel 'Espelho' (espelho ou espelheira"
     " com folha de espelho) na mesma parede, centralizado sobre a cuba; armários estreitos de"
     " vidro podem contornar o espelho dos lados; se couber, um nicho com LED. O vaso (móvel"
     " 'Vaso' com o aparelho vaso) e o box (móvel 'Box' com o aparelho box) também entram, como"
-    " referência, longe da porta.",
+    " referência, longe da porta; o centro do vaso a 400 mm ou mais do box, da parede e dos"
+    " móveis.",
     "lavanderia": "máquina de lavar (o aparelho lavadora DENTRO do móvel da máquina, 600 × 850 ×"
-    " 600) à mostra num vão aberto, secadora em cima ou ao lado se pedida, varal de teto,"
+    " 600) à mostra num vão aberto, secadora em cima ou ao lado se pedida, varal de teto;"
+    " bancada e aéreo CONTÍNUOS (um tampo só, frentes alinhadas), sem cara de módulos soltos;"
     " tanque, bancada de trabalho para dobrar roupa, aéreo sobre a máquina e o"
     " tanque; não lotar até o teto, nada de canto vazio sem uso.",
     "quarto_casal": "ESSENCIAL: cama com criados e guarda-roupa bem desenhado de 2.000 mm ou"
@@ -1051,7 +1062,8 @@ PROGRAMA = {
     " monitor), com os aparelhos monitor e cadeiraescritorio nela, cadeira com 900 mm livres"
     " atrás e UM móvel de arquivo bem resolvido (uma estante"
     " com vãos configurados no lugar de três armários).",
-    "closet": "guarda-roupa com cabideiros, gavetas e sapateira nas paredes, corredor de 900 mm"
+    "closet": "armazenamento é o objetivo: aqui não vale 'menos é mais', ocupe TODAS as paredes"
+    " livres com guarda-roupa de cabideiros, gavetas e sapateira, corredor de 900 mm"
     " ou mais no meio e um móvel 'Espelho' de corpo inteiro (portas com folha espelho)"
     " centralizado no corredor.",
 }

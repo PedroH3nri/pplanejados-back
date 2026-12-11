@@ -191,12 +191,33 @@ def test_geladeira_fica_a_mostra():
 
 def test_sofa_de_frente_para_a_tv_e_na_distancia_certa():
     tv = _movel("Painel de TV", "A", 1000, 1800, 150, 2400)
-    encostado = _arranjo(tv, _movel("Sofá", "C", 800, 2200, 900, 900))
+    encostado = _arranjo(tv, _movel("Sofá", "C", 600, 2200, 900, 900))
     longe = viz.conflitos_do_arranjo(_planta(), encostado)[0]
     assert any("a 2250 mm da TV" in b for b in longe) is False
     assert viz.sofa_de_frente_para_tv(viz.postos(_planta(), encostado)[0]) == []
-    fundo = _arranjo(tv, _movel("Sofá", "C", 800, 2200, 500, 900))
+    torto = _arranjo(tv, _movel("Sofá", "C", 800, 2200, 900, 900))
+    msg = viz.sofa_de_frente_para_tv(viz.postos(_planta(), torto)[0])
+    assert "200 mm fora do eixo" in msg[0] and "inicio_mm = 600" in msg[0]
+    fundo = _arranjo(tv, _movel("Sofá", "C", 600, 2200, 500, 900))
     msg = viz.sofa_de_frente_para_tv(viz.postos(_planta(), fundo)[0])
     assert "fica a 2650 mm da TV" in msg[0] and "profundidade_mm = 1150" in msg[0]
     de_lado = _arranjo(tv, _movel("Sofá", "B", 800, 2000, 900, 900))
     assert "parede oposta" in viz.sofa_de_frente_para_tv(viz.postos(_planta(), de_lado)[0])[0]
+
+
+def test_movel_alto_na_frente_de_quem_entra():
+    porta = {"tipo": "porta", "inicio": 2600, "largura": 800}
+    planta = _planta(aberturas={"C": [porta]})
+    armario = _arranjo(_movel("Guarda-roupa", "D", 600, 700, 600, 2400))
+    assert any("na frente de quem entra" in b for b in viz.conflitos_do_arranjo(planta, armario)[0])
+    baixo = _arranjo(_movel("Cômoda", "D", 600, 700, 500, 900))
+    assert not any("quem entra" in b for b in viz.conflitos_do_arranjo(planta, baixo)[0])
+
+
+def test_movel_alto_colado_na_porta_da_mesma_parede():
+    porta = {"tipo": "porta", "inicio": 200, "largura": 800}
+    planta = _planta(aberturas={"C": [porta]})
+    painel = _arranjo(_movel("Painel de TV", "C", 1200, 1100, 150, 2400))
+    assert any("colado na porta (200 mm)" in b for b in viz.conflitos_do_arranjo(planta, painel)[0])
+    longe = _arranjo(_movel("Painel de TV", "C", 1700, 1100, 150, 2400))
+    assert not any("colado na porta" in b for b in viz.conflitos_do_arranjo(planta, longe)[0])

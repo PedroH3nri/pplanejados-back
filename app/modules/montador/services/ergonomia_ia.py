@@ -201,3 +201,23 @@ def aparelhos_no_tamanho(composicao: ComposicaoIa) -> list[str]:
                 f"Elemento {n} (aparelho {el.ap}) fora do tamanho real: use {', '.join(fora)}."
             )
     return problemas
+
+
+def churrasqueira_no_chao(movel: MovelArranjo, composicao: ComposicaoIa) -> list[str]:
+    """Churrasqueira apoiada no chão sobre a base de tijolo dela, nunca em cima de MDF."""
+    churrasqueira = _aparelho(composicao, "churrasqueira")
+    if churrasqueira is None:
+        return []
+    c = churrasqueira
+    embaixo = any(
+        not isinstance(e, AparelhoIa)
+        and _cruza(e.x, e.x + e.L, c.x, c.x + c.L)
+        and e.y + e.A <= c.y + FOLGA
+        for e in composicao.elementos
+    )
+    if movel.altura_do_chao_mm + c.y <= FOLGA and not embaixo:
+        return []
+    return [
+        "A churrasqueira vai no chão (y = 0, móvel com altura_do_chao_mm 0), sobre a base de "
+        "tijolo dela: nada de caixa, gaveteiro ou tampo de MDF embaixo, por causa do calor."
+    ]
