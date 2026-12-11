@@ -96,9 +96,11 @@ def test_parede_vazia_nao_e_problema_e_alinhamento():
 def test_movel_no_giro_da_porta_do_comodo():
     porta = {"tipo": "porta", "inicio": 2000, "largura": 800}
     planta = _planta(aberturas={"C": [porta]})
-    mesa = _movel("Mesa", "D", 0, 1200, 700, 750)
+    mesa = _movel("Mesa", "D", 900, 1200, 700, 750)
     longe = _arranjo(mesa, _movel("Cômoda", "B", 0, 1000, 500, 900))
     assert viz.conflitos_do_arranjo(planta, longe)[0] == []
+    colada = _arranjo(_movel("Mesa", "D", 0, 1200, 700, 750))
+    assert "200 mm de folga" in viz.conflitos_do_arranjo(planta, colada)[0][0]
     giro = _arranjo(_movel("Escrivaninha", "D", 400, 1000, 900, 750))
     bloqueantes, _ = viz.conflitos_do_arranjo(planta, giro)
     assert any(
@@ -185,3 +187,16 @@ def test_geladeira_fica_a_mostra():
     assert [p.split(":")[0] for p in conferir_geladeira(fechada)] == ["Elemento 3 (porta)"]
     aberta = ComposicaoIa.model_validate({"elementos": [nicho, geladeira]})
     assert conferir_geladeira(aberta) == []
+
+
+def test_sofa_de_frente_para_a_tv_e_na_distancia_certa():
+    tv = _movel("Painel de TV", "A", 1000, 1800, 150, 2400)
+    encostado = _arranjo(tv, _movel("Sofá", "C", 800, 2200, 900, 900))
+    longe = viz.conflitos_do_arranjo(_planta(), encostado)[0]
+    assert any("a 2250 mm da TV" in b for b in longe) is False
+    assert viz.sofa_de_frente_para_tv(viz.postos(_planta(), encostado)[0]) == []
+    fundo = _arranjo(tv, _movel("Sofá", "C", 800, 2200, 500, 900))
+    msg = viz.sofa_de_frente_para_tv(viz.postos(_planta(), fundo)[0])
+    assert "fica a 2650 mm da TV" in msg[0] and "profundidade_mm = 1150" in msg[0]
+    de_lado = _arranjo(tv, _movel("Sofá", "B", 800, 2000, 900, 900))
+    assert "parede oposta" in viz.sofa_de_frente_para_tv(viz.postos(_planta(), de_lado)[0])[0]

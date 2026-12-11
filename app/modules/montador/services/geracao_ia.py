@@ -33,6 +33,7 @@ from app.modules.montador.dtos.geracao_ia import (
 )
 from app.modules.montador.models.geracao_ia import MontadorGeracaoIa
 from app.modules.montador.services import ambientes, caderno_ia
+from app.modules.montador.services.aparelhos import MEDIDAS_PADRAO
 from app.modules.montador.services.compacto_ia import compactar, expandir
 from app.modules.montador.services.conceito_ia import (
     ESFORCO_CONCEITO,
@@ -54,11 +55,24 @@ from app.modules.montador.services.conferencia_ia import (
     itens_faltando,
     polegadas_da_tv,
 )
+from app.modules.montador.services.ergonomia_ia import (
+    aparelhos_do_movel,
+    aparelhos_no_tamanho,
+    armario_longe_da_tv,
+    cabeca_livre,
+    cama_de_verdade,
+    frentes_livres,
+    tem_espelho,
+    tv_na_frente_do_painel,
+)
 from app.modules.montador.services.programa_ia import (
+    aereo_acompanha_a_bancada,
     calor_perto_do_frio,
     cama_no_centro,
     conferir_zonas,
+    espelho_na_cuba,
     essenciais_faltando,
+    medidas_minimas,
     mesa_contra_a_janela,
     tv_no_eixo,
 )
@@ -107,6 +121,15 @@ PONTOS = {
     "ripado": "painel ripado (marque personalidade no painel vertical)",
 }
 
+APARELHOS_DA_IA = (
+    ", ".join(
+        f"{ap} {m['L']:.0f}x{m['A']:.0f}x{m['P']:.0f}"
+        for ap, m in MEDIDAS_PADRAO.items()
+        if ap not in {"parede", "barra"}
+    )
+    + ", barra (de utensílios), parede (revestimento)"
+)
+
 COMUM = """Você é o designer de interiores de uma marcenaria de móveis planejados.
 Medidas sempre em mm. As paredes vêm com letra, comprimento, aberturas, pontos de instalação e os
 trechos livres: livre_baixo serve para qualquer móvel, livre_alto para móvel que passa de 1.100 mm
@@ -149,7 +172,8 @@ Regras do arranjo:
   entra. Móvel a mais só entra se resolver uma necessidade real; parede sem móvel não é defeito
   (com prioridade "guardar", pode guardar mais; com "circulação", menos ainda).
 - A porta do cômodo abre inteira: na frente dela, a largura da folha (no mínimo 600 mm) fica
-  livre de qualquer móvel, cama, mesa e cadeira inclusive, e o caminho da porta até cada móvel
+  livre de qualquer móvel, cama, mesa e cadeira inclusive, nenhum móvel encosta no batente (200
+  mm livres de cada lado da porta, também na parede vizinha) e o caminho da porta até cada móvel
   fica livre. Mesa ou escrivaninha nunca no vão de passagem. Nas aberturas, "lado" diz onde
   fica a dobradiça (esq: no início, dir: no fim) e "abre" se a folha abre para dentro ou para
   fora; quem entra vê primeiro a parede de frente para a porta: ponha ali o móvel que valoriza o
@@ -164,7 +188,14 @@ Regras do arranjo:
   ou da lavanderia em L podem ocupar a ponta morta do canto.
 - Com cama e TV no cômodo, a TV fica na parede de frente para os pés da cama (a parede oposta à
   da cabeceira) e no eixo da cama: o centro do painel da TV na mesma linha do centro da cama (até
-  300 mm de diferença). Se não der, a cama vira para a parede da TV.
+  150 mm de diferença). Se não der, a cama vira para a parede da TV.
+- Sala: o sofá fica na parede oposta à da TV, com a frente dele a 1.500 a 2.500 mm da TV. Se a
+  sala for funda, o móvel do sofá ganha profundidade (o sofá vai na frente, afastado da parede, e
+  atrás dele um aparador ou prateleira baixa).
+- Mesa de trabalho ou estudo com 1.000 mm ou mais de largura; guarda-roupa de casal com 2.000
+  mm ou mais. Banheiro e closet sempre com um móvel de espelho (no nome); no banheiro, na parede
+  do gabinete e com o centro no centro dele.
+- Cozinha e área gourmet: na parede com aéreo, ele acompanha a bancada inteira (fora a janela).
 - Canto em L: o móvel da parede vizinha começa depois da profundidade do que já ocupa o canto
   (balcão de 600 no fim da parede A: o da parede B começa em inicio_mm 600 ou mais). O mesmo vale
   para aéreos acima, com a profundidade do aéreo. A cama conta com uns 2.100 mm de profundidade
@@ -236,10 +267,15 @@ Tipos e opções (padrão entre parênteses):
 - barra: tubo de metalon solto; a caixa é o tubo (o maior lado é o comprimento, os outros dois a
   seção). tubo 20|25|30|40 (30). Para cabideiro, mão-francesa ou estrutura aparente.
 - pes: quatro pés palito embaixo de um módulo (A = 150). Sem opções.
-- aparelho: eletrodoméstico ou objeto, só volume de referência. ap (OBRIGATÓRIA): geladeira,
-  fogao, forno, micro, coifa, lavalouca, lavadora (máquina de lavar roupa), coifailha, banqueta,
-  pendente, vinhos, barra, tv, sofa, parede, tapete, cama, cuba, cubadupla. Forno, micro, adega
-  e geladeira embutidos ficam dentro do vão de um nicho montado antes, com 25 mm de folga dos
+- aparelho: eletrodoméstico ou objeto da casa, só volume de referência; deixa o projeto real
+  (máquina no vão da máquina, churrasqueira na bancada gourmet, sofá, vaso e box no banheiro,
+  cadeira e monitor na mesa de trabalho). ap (OBRIGATÓRIA), com a medida típica L x A x P e uma
+  faixa real que a conferência cobra: """
+    + APARELHOS_DA_IA
+    + """. lavadora é a máquina de lavar roupa, mesa a de jantar, tabua a de passar, espelho o
+  redondo de parede, ar o split, varal o de teto, tanque o de piso, adega a climatizada e vinhos
+  as garrafas da colmeia. Sofá em L: chaise esquerda|direita (P de 1.600 ou mais). Forno, micro,
+  adega e geladeira embutidos ficam dentro do vão de um nicho montado antes, com 25 mm de folga dos
   lados e 30 a 50 mm em cima. A geladeira fica num nicho ABERTO na frente: nunca porta, gaveta
   ou basculante na frente dela.
 
@@ -271,13 +307,16 @@ Regras de marcenaria:
 
 Repertório do designer (siga a intenção do arranjo e escolha o que combina com o estilo):
 - Painel de TV: painel vertical mais largo que a TV (ripado, em cor de contraste ou com moldura de
-  barras de metalon), a TV (aparelho tv) com o centro a 1.100 a 1.250 mm do chão, rack suspenso ou
+  barras de metalon), a TV (aparelho tv, NA FRENTE do painel: z = z do painel + P do painel) com
+  o centro a 1.100 a 1.250 mm do chão; nada de armário a menos de 300 mm da TV; rack suspenso ou
   gaveteiro baixo embaixo dela e, de um lado (assimétrico) ou dos dois, nichos ou prateleiras com
   LED. Tamanho da TV: L = polegadas × 22,1 e A = polegadas × 12,5 (50 pol = 1.107 × 623); sem
   polegadas pedidas, 55 pol. O móvel da TV sempre tem a TV.
 - Cama: aparelho cama com a cabeceira em painel vertical mais larga que ela (ripada, em cor de
   contraste ou com moldura, 1.000 a 1.300 de altura), criados-mudos suspensos com gaveta dos dois
-  lados e nicho ou prateleira com LED acima da cabeceira quando couber.
+  lados. Sobre a cama, até 1.000 mm acima do colchão, nada avança da cabeceira (bate a cabeça):
+  LED embutido na cabeceira ou nicho só bem acima disso. A cama é SEMPRE o aparelho cama; nunca
+  chapa deitada em cima dela.
 - Guarda-roupa: colunas de 450 a 1.000 com interno variado, um módulo de destaque (portas de vidro
   com LED e prateleiras para exibir, no meio ou numa ponta) e, quando couber, um nicho aberto na
   ponta; testeira em contraste se não chegar ao teto.
@@ -291,8 +330,12 @@ Repertório do designer (siga a intenção do arranjo e escolha o que combina co
   Modelos reais: estante de tubo preto com prateleiras de madeira e caixas de madeira em xadrez;
   balcão de madeira com portas apoiado num quadro de tubo com pés; aparador em degraus; mesa com
   tampo de madeira e pés em quadro ou trenó de tubo; prateleiras suspensas em quadros de tubo. Os
-  tubos saem pretos e a madeira, cor de madeira (o sistema pinta).
-- Banheiro: cuba no meio do gabinete; espelho ou espelheira centralizada sobre a cuba.
+  tubos saem pretos e a madeira, cor de madeira (o sistema pinta). Nenhum tubo, travessa ou
+  prateleira passa na frente de gaveta ou porta: a estrutura fica atrás, dos lados ou acima.
+- Banheiro: cuba no meio do gabinete; espelho (porta avulsa com folha=espelho num nicho raso, ou
+  espelheira com folha=espelho) centralizado sobre a cuba; aéreos estreitos com portas de vidro
+  podem contornar o espelho dos lados.
+- Closet: espelho de corpo inteiro (portas com folha=espelho) de frente para o corredor.
 - Balcão, aéreo e escrivaninha: gavetas embaixo, nicho de respiro com LED entre os aéreos, vidro
   em sequência num bloco só.
 Quantidade de elementos: econômico 4 a 10, intermediário 8 a 20, alto padrão 12 a 30 (cama e
@@ -549,6 +592,8 @@ def _conferir_arranjo(
     descartados += itens_faltando(pedido.respostas.precisa, arranjo)
     descartados += essenciais_faltando(pedido.tipo, arranjo) + calor_perto_do_frio(arranjo)
     descartados += mesa_contra_a_janela(pedido.tipo, pedido.planta, arranjo)
+    descartados += medidas_minimas(pedido.tipo, arranjo) + espelho_na_cuba(pedido.tipo, arranjo)
+    descartados += aereo_acompanha_a_bancada(pedido.tipo, pedido.planta, arranjo)
     bloqueantes, avisos = conflitos_do_arranjo(pedido.planta, arranjo)
     return arranjo, descartados + bloqueantes, avisos
 
@@ -763,14 +808,17 @@ def _conferir_composicao(
     """Expande a resposta compacta, aplica o nível e confere volume, pedido e vizinhos."""
     movel = arranjo.moveis[indice]
     composicao, descartados = expandir(compacta)
-    composicao, cortes = ao_nivel(composicao, pedido.respostas.nivel)
+    composicao, cortes = ao_nivel(tv_na_frente_do_painel(composicao), pedido.respostas.nivel)
     elementos, problemas = conferir_movel(movel, composicao, estilo)
     problemas += conferir_tv(movel, composicao, _polegadas(pedido))
     problemas += conferir_riqueza(movel, composicao, pedido.respostas.nivel)
     problemas += conferir_folhas(composicao)
     problemas += conferir_umidade(movel, composicao, pedido.tipo)
     problemas += conferir_geladeira(composicao) + conferir_zonas(composicao)
-    problemas += cama_no_centro(movel, composicao)
+    problemas += cama_no_centro(movel, composicao) + cama_de_verdade(movel, composicao)
+    problemas += cabeca_livre(movel, composicao) + frentes_livres(composicao)
+    problemas += armario_longe_da_tv(composicao) + tem_espelho(movel, composicao)
+    problemas += aparelhos_do_movel(movel, composicao) + aparelhos_no_tamanho(composicao)
     problemas += tv_no_eixo(pedido.planta, arranjo, indice, composicao)
     problemas += aberturas_que_batem(pedido.planta, arranjo, indice, composicao)
     return RespostaComposicao(
@@ -969,34 +1017,43 @@ PROGRAMA = {
     "cozinha": "zonas bem separadas: molhada (cuba e lava-louças), seca de preparo, quente"
     " (cooktop, forno, micro) e fria (geladeira, adega); cuba e cooktop com 600 mm ou mais de"
     " bancada entre eles; forno e cooktop longe da geladeira e da adega (despenseiro, gaveteiro"
-    " ou 150 mm entre); aéreos só sobre a bancada; geladeira à mostra em vão aberto; balcão da"
+    " ou 150 mm entre); aéreos sobre a bancada inteira; geladeira à mostra em vão aberto; balcão da"
     " pia com gavetas e portas, não só prateleiras.",
-    "area_gourmet": "zonas separadas como na cozinha (churrasqueira ou cooktop longe da cuba e do"
+    "area_gourmet": "ESSENCIAL: churrasqueira (móvel 'Churrasqueira' com o aparelho"
+    " churrasqueira, embutida na bancada ou em torre de tijolo). Zonas separadas como na cozinha"
+    " (churrasqueira e cooktop longe da cuba e do"
     " frio, 600 mm de bancada entre cuba e calor), espaço para a mesa e as cadeiras; mais bancada"
     " e nichos que armário.",
-    "banheiro": "gabinete com a cuba NO MEIO dele, espelho (espelheira com portas de espelho ou"
-    " espelho) centralizado sobre a cuba e, se couber, um nicho ou prateleira com LED. Aéreo"
-    " pequeno, sem tirar o lugar do espelho. Nada mais.",
-    "lavanderia": "máquina de lavar (aparelho lavadora, 600 × 850 × 600) à mostra num vão aberto,"
-    " tanque, bancada de trabalho para dobrar roupa, aéreo sobre a máquina e o tanque e lugar"
-    " para varal; não lotar até o teto, nada de canto vazio sem uso.",
-    "quarto_casal": "ESSENCIAL: cama com criados e guarda-roupa bem desenhado (colunas com"
-    " interno, destaque, frentes trabalhadas); TV na parede dos pés da cama, se pedida. O resto"
+    "banheiro": "gabinete com a cuba NO MEIO dele e um móvel 'Espelho' (espelho ou espelheira"
+    " com folha de espelho) na mesma parede, centralizado sobre a cuba; armários estreitos de"
+    " vidro podem contornar o espelho dos lados; se couber, um nicho com LED. O vaso (móvel"
+    " 'Vaso' com o aparelho vaso) e o box (móvel 'Box' com o aparelho box) também entram, como"
+    " referência, longe da porta.",
+    "lavanderia": "máquina de lavar (o aparelho lavadora DENTRO do móvel da máquina, 600 × 850 ×"
+    " 600) à mostra num vão aberto, secadora em cima ou ao lado se pedida, varal de teto,"
+    " tanque, bancada de trabalho para dobrar roupa, aéreo sobre a máquina e o"
+    " tanque; não lotar até o teto, nada de canto vazio sem uso.",
+    "quarto_casal": "ESSENCIAL: cama com criados e guarda-roupa bem desenhado de 2.000 mm ou"
+    " mais (colunas com interno, destaque, frentes trabalhadas); nada na altura da cabeça sobre"
+    " a cama; TV na parede dos pés da cama, se pedida. O resto"
     " livre para circular.",
     "quarto_solteiro": "ESSENCIAL: cama e guarda-roupa bem desenhado; escrivaninha se pedida,"
     " com a janela de lado. Chão livre.",
     "quarto_infantil": "ESSENCIAL: cama e guarda-roupa baixo ou médio; aéreos e nichos para"
     " brinquedos; chão livre para brincar, nada no meio do quarto.",
     "sala": "acolhedora e elegante: painel ou estante da TV, o sofá (um móvel 'Sofá' com o"
-    " aparelho sofa, encostado na parede de frente para a TV) e algo na parede atrás do sofá"
-    " (prateleira, nicho com LED ou aparador baixo). Sala não tem armário de guardar em toda"
+    " aparelho sofa, na parede de frente para a TV, com a frente a 1.500 a 2.500 mm dela) e algo"
+    " atrás do sofá"
+    " (prateleira, nicho com LED ou aparador baixo); poltrona, mesa de centro e tapete como"
+    " aparelhos quando couberem. Sala não tem armário de guardar em toda"
     " parede.",
     "home_office": "mesa de trabalho com a janela DE LADO (nunca de frente nem de costas para o"
-    " monitor), cadeira com 900 mm livres atrás e UM móvel de arquivo bem resolvido (uma estante"
+    " monitor), com os aparelhos monitor e cadeiraescritorio nela, cadeira com 900 mm livres"
+    " atrás e UM móvel de arquivo bem resolvido (uma estante"
     " com vãos configurados no lugar de três armários).",
     "closet": "guarda-roupa com cabideiros, gavetas e sapateira nas paredes, corredor de 900 mm"
-    " ou mais no meio e um espelho de corpo inteiro (porta com folha espelho) centralizado no"
-    " corredor.",
+    " ou mais no meio e um móvel 'Espelho' de corpo inteiro (portas com folha espelho)"
+    " centralizado no corredor.",
 }
 
 

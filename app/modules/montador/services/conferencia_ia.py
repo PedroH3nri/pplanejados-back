@@ -502,7 +502,8 @@ def _pes(_: PesIa, __: Estilo) -> dict[str, Any]:
 
 def _aparelho(el: AparelhoIa, _: Estilo) -> dict[str, Any]:
     """Aparelho ou objeto, só volume de referência."""
-    return {"tipo": "aparelho", "ap": el.ap}
+    chaise = {"chaise": el.chaise} if el.ap == "sofa" and el.chaise != "nenhuma" else {}
+    return {"tipo": "aparelho", "ap": el.ap} | chaise
 
 
 _CONVERSORES = {
