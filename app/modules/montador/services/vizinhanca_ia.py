@@ -32,6 +32,7 @@ COBRE_A_BANCADA = 0.8
 DESVIO_DA_TV = 150
 BATENTE = 200
 ENTRADA = 1500
+AO_LADO_DA_PORTA = 600
 MOVEL_ALTO = 1100
 SOFA_PERTO, SOFA_LONGE, FUNDO_DO_SOFA = 1500, 2500, 800
 JUNTO = 50
@@ -215,6 +216,7 @@ def na_frente_de_quem_entra(planta: ResumoPlanta, bons: list[Posto]) -> list[str
             if a.tipo == "janela":
                 continue
             frente = caixa(p, a.inicio, a.inicio + a.largura, 0, ENTRADA)
+            problemas += _alto_ao_lado_da_porta(p.letra, a.inicio, a.inicio + a.largura, bons)
             for o in bons:
                 alto = o.faixa[1] > MOVEL_ALTO and o.faixa[0] < ALTURA_DA_PORTA
                 if alto and o.movel.parede != p.letra and cruza_planta(o.ocupa, frente):
@@ -223,6 +225,22 @@ def na_frente_de_quem_entra(planta: ResumoPlanta, bons: list[Posto]) -> list[str
                         f"pela porta da parede {p.letra}: até {ENTRADA} mm da porta, nada alto no "
                         "caminho. Mude de parede ou de lugar."
                     )
+    return problemas
+
+
+def _alto_ao_lado_da_porta(letra: str, ini: int, fim: int, bons: list[Posto]) -> list[str]:
+    """Na parede da porta, móvel alto fica a 600 mm ou mais da abertura (não fica colado nela)."""
+    problemas = []
+    for o in bons:
+        if o.movel.parede != letra or o.faixa[1] <= MOVEL_ALTO or o.faixa[0] >= ALTURA_DA_PORTA:
+            continue
+        m0, m1 = o.movel.inicio_mm, o.movel.inicio_mm + o.movel.largura_mm
+        vao = max(ini - m1, m0 - fim)
+        if 0 <= vao < AO_LADO_DA_PORTA:
+            problemas.append(
+                f"{o.movel.nome} (parede {letra}) fica colado na porta ({vao} mm): móvel alto na "
+                f"parede da porta fica a {AO_LADO_DA_PORTA} mm ou mais da abertura."
+            )
     return problemas
 
 

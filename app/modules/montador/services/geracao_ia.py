@@ -177,7 +177,8 @@ Regras do arranjo:
   livre de qualquer móvel, cama, mesa e cadeira inclusive, nenhum móvel encosta no batente (200
   mm livres de cada lado da porta, também na parede vizinha) e o caminho da porta até cada móvel
   fica livre. Quem entra não dá de cara com móvel alto: até 1.500 mm na frente da porta, só
-  móvel baixo ou nada. Mesa ou escrivaninha nunca no vão de passagem. Nas aberturas, "lado" diz onde
+  móvel baixo ou nada; na parede da porta, móvel alto fica a 600 mm ou mais da abertura.
+  Mesa ou escrivaninha nunca no vão de passagem. Nas aberturas, "lado" diz onde
   fica a dobradiça (esq: no início, dir: no fim) e "abre" se a folha abre para dentro ou para
   fora; quem entra vê primeiro a parede de frente para a porta: ponha ali o móvel que valoriza o
   cômodo, não o fundo de um armário.

@@ -212,3 +212,12 @@ def test_movel_alto_na_frente_de_quem_entra():
     assert any("na frente de quem entra" in b for b in viz.conflitos_do_arranjo(planta, armario)[0])
     baixo = _arranjo(_movel("Cômoda", "D", 600, 700, 500, 900))
     assert not any("quem entra" in b for b in viz.conflitos_do_arranjo(planta, baixo)[0])
+
+
+def test_movel_alto_colado_na_porta_da_mesma_parede():
+    porta = {"tipo": "porta", "inicio": 200, "largura": 800}
+    planta = _planta(aberturas={"C": [porta]})
+    painel = _arranjo(_movel("Painel de TV", "C", 1200, 1100, 150, 2400))
+    assert any("colado na porta (200 mm)" in b for b in viz.conflitos_do_arranjo(planta, painel)[0])
+    longe = _arranjo(_movel("Painel de TV", "C", 1700, 1100, 150, 2400))
+    assert not any("colado na porta" in b for b in viz.conflitos_do_arranjo(planta, longe)[0])
