@@ -52,6 +52,8 @@ class AberturaResumo(Contrato):
     tipo: Literal["porta", "correr", "janela", "vao"]
     inicio: Milimetros
     largura: Annotated[int, Field(gt=0, le=100_000)]
+    lado: Literal["esq", "dir"] = "esq"
+    abre: Literal["dentro", "fora"] = "dentro"
 
 
 class ParedeResumo(Contrato):

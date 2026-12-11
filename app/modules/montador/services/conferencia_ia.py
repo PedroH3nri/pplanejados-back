@@ -26,6 +26,7 @@ from app.modules.montador.dtos.geracao_ia import (
 )
 from app.modules.montador.dtos.projeto import Elemento
 from app.modules.montador.services.geometria import dobradicas_recomendadas as dob_recomendadas
+from app.modules.montador.services.programa_ia import posicionar_cuba_e_cooktop
 
 FOLGA = 2
 ALTURA_BAIXA = 1100
@@ -259,8 +260,10 @@ def _na_frente(nicho: NichoIa, porta: PortaIa) -> bool:
 
 
 def _pode_sobrepor(el: Any, outro: Any) -> bool:
-    """Cubas, tapete e pendente sobrepõem; gavetas e aparelho no nicho; cabideiro na caixa."""
+    """Cubas, tapete e pendente; gavetas e aparelho no nicho; cabideiro; emenda de tubos."""
     if any(isinstance(x, AparelhoIa) and x.ap in SOBREPOE for x in (el, outro)):
+        return True
+    if isinstance(el, BarraIa) and isinstance(outro, BarraIa):
         return True
     if isinstance(el, BarraIa) and isinstance(outro, CaixaIa | NichoIa):
         return _contem(outro, el)
@@ -456,6 +459,7 @@ def _painel(el: PainelIa, estilo: Estilo) -> dict[str, Any]:
     campos: dict[str, Any] = {"tipo": "painel", "orient": el.orient, "cuba": el.cuba}
     campos["cooktop"] = el.cooktop
     if el.pedra:
+        campos = posicionar_cuba_e_cooktop(el, campos)
         return campos | {"mat": "pedra", "pedra": estilo.tampo, "e": espessura}
     if el.ripado:
         if not _ripavel(el):
