@@ -83,3 +83,20 @@ def test_aparelho_fora_do_tamanho_real():
     assert "L entre 1400 e 4000" in erg.aparelhos_no_tamanho(_comp(sofa))[0]
     bom = sofa | {"L": 2400}
     assert erg.aparelhos_no_tamanho(_comp(bom)) == []
+
+
+def test_churrasqueira_no_chao_e_sofa_virado_para_o_comodo():
+    churrasqueira = _el("aparelho", 0, 0, 0, 900, 1300, 600, ap="churrasqueira")
+    assert erg.churrasqueira_no_chao(_movel("Churrasqueira", 900, 600), _comp(churrasqueira)) == []
+    caixa = _el("caixa", 0, 0, 0, 900, 800, 600)
+    em_cima = churrasqueira | {"y": 800, "A": 1000}
+    msg = erg.churrasqueira_no_chao(_movel("Churrasqueira", 900, 600), _comp(caixa, em_cima))
+    assert "vai no chão" in msg[0]
+
+
+def test_sofa_da_ia_sai_virado_para_o_comodo():
+    from app.modules.montador.services.ambientes import ESTILOS_PADRAO
+    from app.modules.montador.services.conferencia_ia import converter
+
+    sofa = _comp(_el("aparelho", 0, 0, 0, 2400, 850, 950, ap="sofa")).elementos[0]
+    assert converter(sofa, ESTILOS_PADRAO[0], "e1")["rot"] == 180
