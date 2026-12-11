@@ -395,7 +395,7 @@ def main() -> None:
     args.add_argument("--arranjo", default="claude-sonnet-5-5")
     args.add_argument("--movel", default="claude-sonnet-5-5")
     args.add_argument("--comodos", nargs="*", default=list(COMODOS))
-    args.add_argument("--timeout", type=float, default=120.0)
+    args.add_argument("--timeout", type=float, default=300.0)
     args.add_argument("--json", default="")
     args.add_argument("--esforco-arranjo", default=ia.ESFORCO_ARRANJO)
     args.add_argument("--esforco-movel", default=ia.ESFORCO_MOVEL)

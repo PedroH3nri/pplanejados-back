@@ -84,20 +84,24 @@ def modelo_efetivo(sessao: Session) -> str:
     return obter(sessao).modelo or settings.ia_modelo
 
 
+TEMPO_DO_TESTE = 20.0
+
+
 def limite_efetivo(sessao: Session) -> int:
     """Limite de gerações por pessoa por dia dos Ajustes ou o padrão do servidor."""
     return obter(sessao).limite_dia or settings.ia_limite_dia
 
 
 def cliente_anthropic(chave: str) -> Anthropic:
-    """Cliente do Claude com tempo limite e sem nova tentativa."""
-    return Anthropic(api_key=chave, timeout=float(settings.ia_timeout), max_retries=0)
+    """Cliente do Claude: espera até o tempo limite e tenta de novo em falha passageira."""
+    return Anthropic(api_key=chave, timeout=float(settings.ia_timeout), max_retries=2)
 
 
 def modelos_da_conta(chave: str) -> list[tuple[str, str]]:
     """Modelos que a chave pode usar, pela própria Anthropic; testa a chave de graça."""
     try:
-        pagina = cliente_anthropic(chave).models.list(limit=100)
+        rapido = cliente_anthropic(chave).with_options(timeout=TEMPO_DO_TESTE, max_retries=0)
+        pagina = rapido.models.list(limit=100)
         return [(m.id, getattr(m, "display_name", None) or m.id) for m in pagina.data]
     except (AuthenticationError, PermissionDeniedError) as erro:
         raise ChaveRecusada("A Anthropic recusou essa chave. Nada foi salvo.") from erro
