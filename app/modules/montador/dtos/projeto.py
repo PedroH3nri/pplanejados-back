@@ -334,6 +334,8 @@ ModeloAparelho = Literal[
     "aquecedor",
     "boxbanho",
     "cesto",
+    "volume",
+    "estofado",
     "cadeirahome",
     "cubabanho",
     "cubamodelo",
@@ -365,6 +367,7 @@ class Aparelho(ElementoBase):
 
     tipo: Literal["aparelho"]
     ap: ModeloAparelho
+    raio: Raio = 0
     escuro: bool = False
     chamine: bool = False
     domo: bool = False
