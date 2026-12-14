@@ -61,12 +61,53 @@ class Coluna(Contrato):
     prof: Annotated[float, Field(ge=50, le=5_000)]
 
 
-class Ponto(NaParede):
-    """Ponto de elétrica, hidráulica, gás ou ar, pela altura do chão até o centro."""
+def _alcance(o: NaParede) -> float:
+    """Quanto o item passa do x: a largura (do canto) ou meia largura da peça (do centro)."""
+    largura = getattr(o, "largura", None) or 0
+    return largura / 2 if isinstance(o, Ponto) else largura
 
-    tipo: Literal["tomada", "interruptor", "luz", "agua", "quente", "esgoto", "gas", "ar", "quadro"]
+
+def _vazio(valor: object) -> bool:
+    """Campo de peça sem valor: fica fora do JSON salvo, como nos pontos comuns."""
+    return valor is None or valor is False
+
+
+TipoPonto = Literal[
+    "tomada", "interruptor", "luz", "agua", "quente", "esgoto", "gas", "ar", "quadro"
+]
+PecaHidraulica = Literal["vaso", "cuba", "box", "maquina", "tanque", "secadora", "aquecedor"]
+
+
+class Ponto(NaParede):
+    """Ponto de elétrica, hidráulica, gás ou ar, ou peça da hidráulica da obra, pelo centro.
+
+    As peças (vaso, cuba, box, máquina, tanque, secadora, aquecedor) guiam o motor do banheiro e
+    da lavanderia: o box tem largura e fundo, a cuba pode ser dupla, a máquina tem modelo e o
+    tanque, largura.
+    """
+
+    tipo: TipoPonto | PecaHidraulica
     y: Distancia
     obs: Observacao = ""
+    largura: Annotated[float | None, Field(ge=300, le=5_000, exclude_if=_vazio)] = None
+    prof: Annotated[float | None, Field(ge=300, le=5_000, exclude_if=_vazio)] = None
+    dupla: Annotated[bool, Field(exclude_if=_vazio)] = False
+    modelo: Annotated[Literal["topo", "frontal", "torre"] | None, Field(exclude_if=_vazio)] = None
+
+    @model_validator(mode="after")
+    def checar_peca(self) -> Self:
+        """Box precisa de largura e fundo; campos de peça só valem na peça certa."""
+        if self.tipo == "box" and (self.largura is None or self.prof is None):
+            raise ValueError("box precisa de largura e fundo")
+        if self.prof is not None and self.tipo != "box":
+            raise ValueError("só o box tem fundo")
+        if self.largura is not None and self.tipo not in ("box", "tanque"):
+            raise ValueError("só o box e o tanque têm largura")
+        if self.dupla and self.tipo != "cuba":
+            raise ValueError("só a cuba pode ser dupla")
+        if self.modelo is not None and self.tipo != "maquina":
+            raise ValueError("só a máquina tem modelo")
+        return self
 
 
 class Detalhe(NaParede):
@@ -192,7 +233,7 @@ class Planta(Contrato):
             for o in grupo:
                 if o.parede >= n:
                     raise ValueError(f"{o.id} está numa parede que não existe")
-                fim = o.x + getattr(o, "largura", 0)
+                fim = o.x + _alcance(o)
                 if fim > comprimentos[o.parede] + TOLERANCIA:
                     raise ValueError(f"{o.id} passa do fim da parede")
         for c in self.colunas:
