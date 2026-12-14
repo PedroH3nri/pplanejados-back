@@ -333,6 +333,7 @@ ModeloAparelho = Literal[
     "apoiomesa",
     "aquecedor",
     "boxbanho",
+    "cesto",
     "cadeirahome",
     "cubabanho",
     "cubamodelo",
