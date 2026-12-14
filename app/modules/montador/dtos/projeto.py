@@ -440,9 +440,11 @@ TipoComodo = Literal[
     "quarto_solteiro",
     "quarto_infantil",
     "sala",
+    "sala_estar",
     "home_office",
     "closet",
     "banheiro",
+    "lavabo",
     "lavanderia",
     "area_gourmet",
 ]
@@ -473,6 +475,19 @@ class RespostasComodo(Contrato):
 NomeAmbiente = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^<>\x00-\x1f]*$")]
 
 
+class PedidoDoMotor(Contrato):
+    """Respostas do pedido do cliente que o gerador sem IA usa; sem resposta, vale o padrão."""
+
+    cama: Literal["casal", "queen", "king"] | None = None
+    guarda_roupa: Literal["compacto", "medio", "grande"] | None = None
+    mesa: bool | None = None
+    tv: Literal[43, 50, 55, 65, 75] | None = None
+    lugares: Literal[4, 6, 8] | None = None
+    leitura: bool | None = None
+    pessoas: Literal[1, 2, 4, 6] | None = None
+    bicama: bool | None = None
+
+
 class Ambiente(Contrato):
     """Paredes medidas na obra e vãos mínimos do projeto, com nome, tipo de cômodo e estilo."""
 
@@ -486,6 +501,7 @@ class Ambiente(Contrato):
     tipo: TipoComodo | None = None
     estilo: Identificador | None = None
     respostas_ia: RespostasComodo | None = Field(None, alias="respostasIa")
+    pedido: PedidoDoMotor | None = None
 
 
 class Movel(Contrato):

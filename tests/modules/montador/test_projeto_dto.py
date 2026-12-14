@@ -184,3 +184,24 @@ def test_porta_sem_dobradica_escolhida_fica_em_aberto():
         projeto(elementos=[CAIXA | {"n": 1, "cfgPortas": [{"lado": "esquerda"}]}])
     )
     assert p.elementos[0].config_portas[0].dobradicas is None
+
+
+AMB = {"L": 3000, "P": 3200, "A": 2600}
+
+
+def test_ambiente_aceita_o_pedido_do_cliente_e_os_tipos_novos():
+    """O pedido do motor e os tipos sala_estar e lavabo passam no contrato."""
+    pedido = {"cama": "king", "mesa": False, "tv": 65, "pessoas": 2, "bicama": False}
+    for tipo in ("sala_estar", "lavabo"):
+        p = Projeto.model_validate(projeto(amb={**AMB, "tipo": tipo, "pedido": pedido}))
+        assert p.ambiente.tipo == tipo
+        assert p.ambiente.pedido.cama == "king"
+
+
+@pytest.mark.parametrize(
+    "pedido", [{"cama": "solteiro"}, {"tv": 90}, {"lugares": 3}, {"outra": 1}, {"pessoas": 9}]
+)
+def test_pedido_fora_das_opcoes_e_recusado(pedido):
+    """Resposta que não é uma das opções das perguntas não passa."""
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(amb={**AMB, "pedido": pedido}))
