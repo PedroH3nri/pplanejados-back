@@ -18,13 +18,14 @@ PROJETO = {
     "elementos": [CAIXA | {"movel": "m1"}, CAMA],
 }
 NOVO_ESTILO = {
-    "id": "rustico",
+    "id": "colonial",
     "nome": "Rústico",
     "frente": "freijo",
     "interno": "freijo",
     "tampo": "sao-gabriel",
     "puxador": "meia-lua",
     "personalidade": "palhinha",
+    "familia": "rustico",
 }
 
 
@@ -36,27 +37,35 @@ def _salvar(client, h, **extra):
 def test_estilos_padrao_e_cadastro(client, auth):
     h = auth("marceneiro")
     ids = [e["id"] for e in client.get("/montador/estilos", headers=h).json()]
-    assert ids[:2] == ["claro", "industrial"]
-    r = client.put("/montador/estilos/rustico", json=NOVO_ESTILO, headers=h)
+    assert ids[:7] == [
+        "claro",
+        "industrial",
+        "americano",
+        "japandi",
+        "organico",
+        "midcentury",
+        "rustico",
+    ]
+    r = client.put("/montador/estilos/colonial", json=NOVO_ESTILO, headers=h)
     assert r.status_code == 200, r.text
     claro = client.get("/montador/estilos", headers=h).json()[0] | {"nome": "Claro da casa"}
     assert client.put("/montador/estilos/claro", json=claro, headers=h).status_code == 200
     estilos = {e["id"]: e for e in client.get("/montador/estilos", headers=h).json()}
-    assert estilos["claro"]["nome"] == "Claro da casa" and "rustico" in estilos
+    assert estilos["claro"]["nome"] == "Claro da casa" and "colonial" in estilos
 
 
 def test_estilo_desativado_some_da_escolha(client, auth):
     h = auth("gerente")
-    client.put("/montador/estilos/rustico", json=NOVO_ESTILO | {"ativo": False}, headers=h)
+    client.put("/montador/estilos/colonial", json=NOVO_ESTILO | {"ativo": False}, headers=h)
     ativos = [e["id"] for e in client.get("/montador/estilos", headers=h).json()]
     todos = client.get("/montador/estilos", params={"todos": True}, headers=h).json()
-    assert "rustico" not in ativos and "rustico" in [e["id"] for e in todos]
+    assert "colonial" not in ativos and "colonial" in [e["id"] for e in todos]
 
 
 def test_estilo_so_gerente_e_marceneiro_e_id_confere(client, auth):
     assert (
         client.put(
-            "/montador/estilos/rustico", json=NOVO_ESTILO, headers=auth("vendas")
+            "/montador/estilos/colonial", json=NOVO_ESTILO, headers=auth("vendas")
         ).status_code
         == 403
     )
