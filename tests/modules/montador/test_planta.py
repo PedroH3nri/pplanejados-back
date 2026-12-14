@@ -161,3 +161,37 @@ def test_cor_das_paredes_geral_e_por_parede():
         Planta.model_validate({"cantos": RET, "coresParede": {"9": "#33475b"}})
     with pytest.raises(ValidationError):
         Planta.model_validate({"cantos": RET, "corParede": "red; background:url(x)"})
+
+
+def _com_pontos(*pontos):
+    """Planta retangular de 3,6 × 2,8 m com os pontos dados."""
+    return Planta.model_validate({"cantos": RET, "pontos": list(pontos)})
+
+
+def test_pecas_da_hidraulica_entram_na_planta_e_so_guardam_o_que_tem():
+    """Vaso, box e máquina passam no contrato; ponto comum continua sem os campos de peça."""
+    planta = _com_pontos(
+        {"id": "p1", "parede": 3, "x": 1300, "y": 0, "tipo": "vaso"},
+        {"id": "p2", "parede": 2, "x": 800, "y": 0, "tipo": "box", "largura": 1200, "prof": 900},
+        {"id": "p3", "parede": 1, "x": 1000, "y": 0, "tipo": "maquina", "modelo": "frontal"},
+        {"id": "p4", "parede": 1, "x": 500, "y": 300, "tipo": "tomada"},
+    )
+    pontos = planta.model_dump(mode="json")["pontos"]
+    assert pontos[1]["largura"] == 1200 and pontos[2]["modelo"] == "frontal"
+    assert set(pontos[3]) == {"id", "parede", "x", "y", "tipo", "obs"}
+
+
+@pytest.mark.parametrize(
+    "ponto",
+    [
+        {"tipo": "box", "largura": 1200},
+        {"tipo": "vaso", "prof": 900},
+        {"tipo": "tomada", "dupla": True},
+        {"tipo": "cuba", "modelo": "topo"},
+        {"tipo": "ralo"},
+    ],
+)
+def test_peca_da_hidraulica_com_campo_errado_e_recusada(ponto):
+    """Box sem fundo, fundo fora do box, dupla fora da cuba e tipo desconhecido não passam."""
+    with pytest.raises(ValidationError):
+        _com_pontos({"id": "p1", "parede": 0, "x": 1000, "y": 0} | ponto)
