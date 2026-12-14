@@ -483,6 +483,16 @@ def _generico(el: Aparelho, b: Desenho) -> None:
     b("ap-escuro", 0, el.largura, 0, 12, el.profundidade - 70, el.profundidade)
 
 
+def _volume(el: Aparelho, b: Desenho) -> None:
+    """Volume solto (estofado ou bloco): a caixa cheia que o envolve."""
+    b("ap-volume", 0, el.largura, 0, el.altura, 0, el.profundidade)
+
+
+def _estofado(el: Aparelho, b: Desenho) -> None:
+    """Estofado solto (sofá curvo, pufe): a caixa cheia no tecido."""
+    b("ap-tecido", 0, el.largura, 0, el.altura, 0, el.profundidade)
+
+
 def _churrasqueira(el: Aparelho, b: Desenho) -> None:
     """Churrasqueira pré-moldada: boca em tijolo refratário, grelha, braseiro e coifa em cima."""
     lg, a, p = el.largura, el.altura, el.profundidade
@@ -718,6 +728,8 @@ def _cortina(el: Aparelho, b: Desenho) -> None:
 
 
 _DESENHOS: dict[str, Callable[[Aparelho, Desenho], None]] = {
+    "volume": _volume,
+    "estofado": _estofado,
     "cuba": _cuba,
     "cubadupla": _cuba,
     "geladeira": _geladeira,
