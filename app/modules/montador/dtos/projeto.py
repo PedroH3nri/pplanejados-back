@@ -454,7 +454,7 @@ NivelOrcamento = Literal["economico", "intermediario", "alto"]
 
 
 class RespostasComodo(Contrato):
-    """Respostas antes de gerar: o que precisa ter, prioridade, nível e preferências."""
+    """Respostas da antiga geração com IA; só para abrir e salvar ambientes antigos."""
 
     precisa: Annotated[
         list[Annotated[TextoIa, Field(min_length=1, max_length=60)]], Field(max_length=20)

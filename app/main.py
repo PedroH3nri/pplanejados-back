@@ -10,7 +10,6 @@ from app.modules.catalogo.controllers.catalogo_controller import router as catal
 from app.modules.clientes.controllers.cliente_controller import router as clientes
 from app.modules.compras.controllers.compras_controller import router as compras
 from app.modules.empresa.controllers.empresa_controller import router as empresa
-from app.modules.empresa.controllers.ia_controller import router as configuracao_ia
 from app.modules.equipe.controllers.equipe_controller import router as equipe
 from app.modules.estoque.controllers.estoque_controller import router as estoque
 from app.modules.fornecedores.controllers.fornecedor_controller import router as fornecedores
@@ -18,8 +17,6 @@ from app.modules.montador.controllers.ambientes_controller import estilos as est
 from app.modules.montador.controllers.ambientes_controller import router as ambientes_salvos
 from app.modules.montador.controllers.biblioteca_controller import router as moveis_salvos
 from app.modules.montador.controllers.cadastros_controller import router as cadastros_montador
-from app.modules.montador.controllers.caderno_ia_controller import router as caderno_ia
-from app.modules.montador.controllers.geracao_ia_controller import router as geracao_ia
 from app.modules.montador.controllers.modelos_controller import router as modelos_montador
 from app.modules.montagens.controllers.montagem_controller import router as montagens
 from app.modules.negociacoes.controllers.negociacao_controller import router as negociacoes
@@ -61,8 +58,8 @@ def create_app() -> FastAPI:
     rotas += (orcamentos, moveis, propostas, formas, vendas)
     rotas += (empresa, catalogo, fornecedores, estoque, compras, producao, moveis_salvos)
     rotas += (cadastros_montador, montagens, avaliacoes, portfolio, painel, agenda, relatorios)
-    rotas += (estilos_montador, geracao_ia, ambientes_salvos, configuracao_ia, modelos_montador)
-    rotas += (caderno_ia, publico_portfolio, publico_avaliacoes)
+    rotas += (estilos_montador, ambientes_salvos, modelos_montador)
+    rotas += (publico_portfolio, publico_avaliacoes)
     for router in rotas:
         app.include_router(router)
     return app
