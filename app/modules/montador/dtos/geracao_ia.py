@@ -7,7 +7,12 @@ from pydantic import ConfigDict, Field
 
 from app.modules.montador.dtos.ambientes import Estilo
 from app.modules.montador.dtos.base import Contrato
-from app.modules.montador.dtos.projeto import ModeloAparelho, RespostasComodo, TipoComodo, Trilho
+from app.modules.montador.dtos.projeto import (
+    ModeloAparelhoComum,
+    RespostasComodo,
+    TipoComodo,
+    Trilho,
+)
 
 Texto = Annotated[str, Field(pattern=r"^[^<>\x00-\x08\x0b-\x1f]*$")]
 Letra = Annotated[str, Field(pattern=r"^[A-Z]{1,2}$")]
@@ -329,7 +334,7 @@ class AparelhoIa(_Bloco):
     """Eletrodoméstico ou objeto da casa, só como volume de referência."""
 
     tipo: Literal["aparelho"]
-    ap: ModeloAparelho
+    ap: ModeloAparelhoComum
     chaise: Literal["nenhuma", "esquerda", "direita"] = "nenhuma"
 
 

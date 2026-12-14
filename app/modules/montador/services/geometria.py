@@ -220,6 +220,11 @@ def _pecas_painel(el: Painel) -> list[Peca]:
     pc = _Pecas()
     if el.orient == "lateral":
         pc.add("painel", 0, el.espessura, 0, el.altura, 0, el.profundidade)
+    elif el.orient == "horizontal" and el.forma_l:
+        perna = el.forma_l
+        pc.add(
+            "painel", 0, el.largura, 0, el.espessura, 0, max(el.profundidade, perna.profundidade)
+        )
     elif el.raio > 0:
         _painel_arredondado(pc, el)
     elif el.orient == "horizontal" and recortes_tampo(el):
@@ -248,13 +253,21 @@ class Recorte:
     d: float
     aw: float = 0
     ad: float = 0
+    sem_corpo: bool = False
 
 
 COOKTOPS = {
     4: ("Cooktop 4 bocas", 560, 490, 580, 510),
     5: ("Cooktop 5 bocas", 730, 500, 750, 520),
 }
-CUBAS = {"simples": ("Cuba inox 50 × 40", 470, 370), "dupla": ("Cuba dupla 80 × 43", 780, 400)}
+CUBAS = {
+    "simples": ("Cuba inox 50 × 40", 470, 370),
+    "dupla": ("Cuba dupla 80 × 43", 780, 400),
+    "banho": ("Cuba de embutir do banheiro", 440, 320),
+    "tanque": ("Cuba de lavanderia inox 55 × 45", 500, 400),
+    "tanquep": ("Cuba de lavanderia inox 40 × 38", 360, 340),
+}
+CUBAS_SEM_CORPO = {"banho"}
 
 
 def recortes_tampo(el: Painel) -> list[Recorte]:
@@ -272,9 +285,10 @@ def recortes_tampo(el: Painel) -> list[Recorte]:
         out.append(Recorte("cooktop", nome, cx, cz, w, d, aw, ad))
     if el.cuba in CUBAS:
         nome, w, d = CUBAS[el.cuba]
+        w, d = el.cuba_largura or w, el.cuba_fundo or d
         cx = el.largura / 4 if el.cuba_x is None else el.cuba_x
         cz = zc(d) if el.cuba_z is None else el.cuba_z
-        out.append(Recorte("cuba", nome, cx, cz, w, d))
+        out.append(Recorte("cuba", nome, cx, cz, w, d, sem_corpo=el.cuba in CUBAS_SEM_CORPO))
     return out
 
 
@@ -301,7 +315,7 @@ def _tampo_recortado(pc: _Pecas, el: Painel) -> None:
             for u, v, raio in QUEIMADORES_5 if r.w > 600 else QUEIMADORES_4:
                 cx, cz = x0 - m + u * r.aw, z0 - n + v * r.ad
                 pc.add("queimador", cx - raio, cx + raio, e + 6, e + 9, cz - raio, cz + raio)
-        else:
+        elif not r.sem_corpo:
             pc.add("cuba", x0 + 2, x1 - 2, -180, e, z0 + 2, z1 - 2)
 
 
@@ -379,7 +393,7 @@ def _corpo_caixa(pc: _Pecas, el: CaixaBase, d: int, n: int) -> None:
         pc.add("lateral", 0, e, 0, alt, 0, prof)
         pc.add("lateral", largura - e, largura, 0, alt, 0, prof)
         pc.add("basetampo", e, largura - e, rod, rod + e, 0, prof)
-        pc.add("basetampo", e, largura - e, alt - e, alt, 0, prof)
+        _tampo_da_caixa(pc, el, largura, alt, prof, e)
     larg_vao = (largura - 2 * e - d * e) / (d + 1)
     for i in range(d):
         x = e + (i + 1) * larg_vao + i * e
@@ -403,6 +417,15 @@ def _corpo_caixa(pc: _Pecas, el: CaixaBase, d: int, n: int) -> None:
         pc.solido("fundo", extrudar_z(contorno, -3, 0))
     elif el.fundo:
         pc.add("fundo", 2, largura - 2, rod + 2, alt - 2, -3, 0)
+
+
+def _tampo_da_caixa(
+    pc: _Pecas, el: CaixaBase, largura: float, alt: float, prof: float, e: float
+) -> None:
+    """Tampo inteiro ou, na caixa da pia, duas travessas de 100 mm (a cuba desce entre elas)."""
+    faixas = ((0, 100), (prof - 100, prof)) if el.travessas else ((0, prof),)
+    for z0, z1 in faixas:
+        pc.add("basetampo", e, largura - e, alt - e, alt, z0, z1)
 
 
 def _led(pc: _Pecas, el: CaixaBase, d: int) -> None:
@@ -604,13 +627,24 @@ def _portas_correr(pc: _Pecas, el: Caixa, pux: ModeloPuxador) -> None:
     for i in range(n):
         z0 = prof + 3 + (e + 5 if i % 2 == 1 else 0)
         x = 2 + i * (wd - ov)
-        pc.add("porta", x, x + wd, py0, py1, z0, z0 + e, porta=i + 1)
+        _folha_correr(pc, el, i, (x, x + wd, py0, py1), z0, e)
         if pux.forma == "toque":
             continue
         borda = "dir" if i == n - 1 and n > 1 else "esq"
         sc = altura_puxador(el.y, alt, py0, py1 - py0, _comp(pux))
         for g, pts in pecas_puxador(pux, wd, py1 - py0, borda, sc, False):
             pc.solido(g, [(x + u, py0 + v, z0 + e + t) for u, v, t in pts], porta=i + 1)
+
+
+def _folha_correr(pc: _Pecas, el: Caixa, i: int, ret: tuple, z0: float, e: float) -> None:
+    """Folha de correr de vidro, com moldura e miolo, com moldura shaker ou lisa."""
+    vidro = i < len(el.folhas_correr) and el.folhas_correr[i] == "vidro"
+    if vidro:
+        pc.add("porta", *ret, z0, z0 + e, porta=i + 1, folha="vidro")
+    elif tem_miolo(el):
+        _quadro_miolo(pc, el, ret, z0, e, "porta", "quadro-porta", porta=i + 1)
+    else:
+        pc.add("porta", *ret, z0, z0 + e, porta=i + 1, moldura=el.frente == "shaker")
 
 
 def _pecas_porta(el: Porta, pux: ModeloPuxador) -> list[Peca]:
@@ -669,11 +703,18 @@ def _gavetas(
             continue
         xb0, xb1, yb, z0 = e + folga, largura - e - folga, y0 + 12, prof - 2 - tl
         y1, zf = yb + altura_caixa, prof - 2
+        em_u = isinstance(el, Gaveteiro) and el.sifao and k == g - 1
+        if em_u:
+            y1 = max(yb + 80, min(y1, alt - e - 170))
         pc.add("gav-lateral", xb0, xb0 + t, yb, y1, z0, zf, **sai)
         pc.add("gav-lateral", xb1 - t, xb1, yb, y1, z0, zf, **sai)
-        pc.add("gav-traseira", xb0 + t, xb1 - t, yb, y1, z0, z0 + t, **sai)
+        if not em_u:
+            pc.add("gav-traseira", xb0 + t, xb1 - t, yb, y1, z0, z0 + t, **sai)
         pc.add("gav-traseira", xb0 + t, xb1 - t, yb, y1, zf - t, zf, **sai)
-        pc.add("gav-fundo", xb0 + t, xb1 - t, yb, yb + 6, z0 + t, zf - t, **sai)
+        if em_u:
+            _caixa_em_u(pc, (xb0, xb1, yb, y1, z0, zf), t, sai)
+        else:
+            pc.add("gav-fundo", xb0 + t, xb1 - t, yb, yb + 6, z0 + t, zf - t, **sai)
         if trilho == "oculto":
             for x in (xb0 + 4, xb1 - 30):
                 pc.add("trilho", x, x + 26, yb - 10, yb, z0, zf, **sai)
@@ -681,6 +722,22 @@ def _gavetas(
             ty = y0 + 37
             for a0, a1 in ((e, e + folga), (largura - e - folga, largura - e)):
                 pc.add("trilho", a0, a1, ty - 22.5, ty + 22.5, z0, zf, **sai)
+
+
+def _caixa_em_u(pc: _Pecas, caixa: tuple, t: float, sai: dict) -> None:
+    """Traseira e fundo da gaveta em U: recorte no meio, atrás, para o sifão passar."""
+    xb0, xb1, yb, y1, z0, zf = caixa
+    cx = (xb0 + xb1) / 2
+    wn, dn = min(220, (xb1 - xb0) / 3), min(220, (zf - z0) / 2)
+    a, b, zn = cx - wn / 2, cx + wn / 2, z0 + dn
+    pc.add("gav-traseira", xb0 + t, a - t, yb, y1, z0, z0 + t, **sai)
+    pc.add("gav-traseira", b + t, xb1 - t, yb, y1, z0, z0 + t, **sai)
+    pc.add("gav-lateral", a - t, a, yb, y1, z0, zn + t, **sai)
+    pc.add("gav-lateral", b, b + t, yb, y1, z0, zn + t, **sai)
+    pc.add("gav-traseira", a, b, yb, y1, zn, zn + t, **sai)
+    pc.add("gav-fundo", xb0 + t, a - t, yb, yb + 6, z0 + t, zf - t, **sai)
+    pc.add("gav-fundo", b + t, xb1 - t, yb, yb + 6, z0 + t, zf - t, **sai)
+    pc.add("gav-fundo", a - t, b + t, yb, yb + 6, zn + t, zf - t, **sai)
 
 
 def _pecas_gavetas(el: Gavetas, pux: ModeloPuxador) -> list[Peca]:

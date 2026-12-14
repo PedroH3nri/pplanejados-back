@@ -201,7 +201,7 @@ def _usinagem_simples(el: Elemento, p: Peca) -> str:
             " · calços das dobradiças" if portas else ""
         )
     if p.g == "canto":
-        return f"MDF flexível: colar no gabarito do raio {raio} mm"
+        return f"MDF flexível: colar no gabarito do raio {numero_js(raio)} mm"
     if p.g == "frente":
         return "furação do puxador · trilho a 37 mm da base"
     if p.g == "fundo":
@@ -396,7 +396,7 @@ def _peca_passo(el: Elemento, p: PecaCorte) -> PecaPasso:
     """Peça do passo com código e medidas (o canto curvo mostra o raio)."""
     raio = el.raio if isinstance(el, CaixaBase) else 0
     med = (
-        f"curva no raio {raio} mm"
+        f"curva no raio {numero_js(raio)} mm"
         if p.g == "canto"
         else f"{fmt(p.c)} × {fmt(p.l)} × {numero_js(p.esp)} mm"
     )

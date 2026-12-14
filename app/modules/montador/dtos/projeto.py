@@ -16,7 +16,7 @@ Medida = Annotated[float, Field(gt=0, le=MEDIDA_MAXIMA)]
 Posicao = Annotated[float, Field(ge=-POSICAO_MAXIMA, le=POSICAO_MAXIMA)]
 Altura = Annotated[float, Field(ge=0, le=POSICAO_MAXIMA)]
 Espessura = Annotated[float, Field(gt=0, le=100)]
-Raio = Literal[0, 50, 100, 150]
+Raio = Annotated[float, Field(ge=0, le=1500)]
 NomeCurto = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^<>\x00-\x1f]*$")]
 
 
@@ -36,6 +36,14 @@ class ElementoBase(Contrato):
     bloco: Identificador | None = None
     grupo: Identificador | None = None
     nome: NomeCurto | None = None
+
+
+class FormaL(Contrato):
+    """Perna da chapa em L: no começo ou no fim, largura w, da frente até a profundidade p."""
+
+    lado: Literal["ini", "fim"]
+    largura: Medida = Field(alias="w")
+    profundidade: Medida = Field(alias="p")
 
 
 class Painel(ElementoBase):
@@ -59,13 +67,16 @@ class Painel(ElementoBase):
     ripa_profundidade: Annotated[float, Field(gt=0, le=100)] = Field(25, alias="ripaP")
     pedra: Identificador | None = None
     borda: Literal["reta", "boleada", "saia"] = "reta"
-    rodabanca: Literal[0, 70, 100] = 0
+    rodabanca: Literal[0, 70, 80, 100] = 0
     cooktop: Literal[0, 4, 5] = 0
     cooktop_x: Posicao | None = Field(None, alias="cooktopX")
     cooktop_z: Posicao | None = Field(None, alias="cooktopZ")
-    cuba: Literal["nenhum", "simples", "dupla"] = "nenhum"
+    cuba: Literal["nenhum", "simples", "dupla", "banho", "tanque", "tanquep"] = "nenhum"
     cuba_x: Posicao | None = Field(None, alias="cubaX")
     cuba_z: Posicao | None = Field(None, alias="cubaZ")
+    cuba_largura: Annotated[float, Field(ge=100, le=1500)] | None = Field(None, alias="cubaW")
+    cuba_fundo: Annotated[float, Field(ge=100, le=800)] | None = Field(None, alias="cubaD")
+    forma_l: FormaL | None = Field(None, alias="formaL")
 
     @model_validator(mode="after")
     def checar_pedra(self) -> Self:
@@ -76,6 +87,8 @@ class Painel(ElementoBase):
             raise ValueError("recorte de cooktop ou cuba só em tampo deitado")
         if self.solta and (self.orient != "horizontal" or self.papel != "prateleira"):
             raise ValueError("só prateleira deitada pode ser solta (conteúdo do módulo)")
+        if self.forma_l and self.orient != "horizontal":
+            raise ValueError("chapa em L só deitada")
         return self
 
 
@@ -109,6 +122,7 @@ class CaixaBase(ElementoBase):
         "interruptor", alias="ledAcion"
     )
     mat_caixa: Literal["mdf", "mdp", "compensado"] = Field("mdf", alias="matCaixa")
+    travessas: bool = False
     interno: Annotated[list[ItemInterno], Field(max_length=11)] | None = None
 
     @model_validator(mode="after")
@@ -167,6 +181,9 @@ class Caixa(CaixaBase, Frentes):
     portas: Annotated[int, Field(ge=0, le=8)] = Field(0, alias="n")
     abertura: Literal["giro", "correr"] = "giro"
     config_portas: Annotated[list[ConfigPorta], Field(max_length=8)] = Field([], alias="cfgPortas")
+    folhas_correr: Annotated[list[Literal["mdf", "vidro"]], Field(max_length=4)] = Field(
+        [], alias="folhasCorrer"
+    )
 
     @model_validator(mode="after")
     def checar_portas(self) -> Self:
@@ -201,6 +218,7 @@ class Gaveteiro(CaixaBase, GavetasBase):
     """Caixa com gavetas no lugar das portas."""
 
     tipo: Literal["gaveteiro"]
+    sifao: bool = False
 
 
 class Gavetas(ElementoBase, GavetasBase):
@@ -263,10 +281,10 @@ class Barra(ElementoBase):
     altura: Medida | None = Field(None, alias="A")
     profundidade: Medida | None = Field(None, alias="P")
     orient: Literal["horizontal", "vertical", "profundidade"] = "horizontal"
-    tubo: Literal[20, 25, 30, 40] = 30
+    tubo: Literal[20, 22, 25, 30, 40] = 30
 
 
-ModeloAparelho = Literal[
+ModeloAparelhoComum = Literal[
     "geladeira",
     "fogao",
     "forno",
@@ -309,6 +327,36 @@ ModeloAparelho = Literal[
     "ar",
     "cortina",
 ]
+ModeloAparelho = Literal[
+    ModeloAparelhoComum,
+    "abajur",
+    "apoiomesa",
+    "aquecedor",
+    "boxbanho",
+    "cadeirahome",
+    "cubabanho",
+    "cubamodelo",
+    "espelhobanho",
+    "impressora",
+    "lavadoratopo",
+    "ledbarra",
+    "luminariamesa",
+    "monitorhome",
+    "ripadoparede",
+    "tanquefrente",
+    "teclado",
+    "vasobanho",
+]
+
+
+class NichoDoEspelho(Contrato):
+    """Nicho embutido ao lado do espelho do banheiro, com LED opcional."""
+
+    x: Posicao
+    largura: Medida = Field(alias="L")
+    y: Altura
+    altura: Medida = Field(alias="A")
+    led: bool = False
 
 
 class Aparelho(ElementoBase):
@@ -328,6 +376,28 @@ class Aparelho(ElementoBase):
     chaise_largura: Annotated[float, Field(gt=0, le=5000)] | None = Field(None, alias="chaiseL")
     couro: bool = False
     rev: Literal["tijolo", "cimento"] = "tijolo"
+    juntas: bool = False
+    modelo: Annotated[str, Field(pattern=r"^[a-z]{0,20}$")] = ""
+    modo: Literal["embutir", "semi", "apoio"] = "embutir"
+    formato: Literal["", "retangular", "redondo", "oval", "arco", "arredondado", "organico"] = ""
+    moldura: Literal["nenhuma", "madeira", "preta"] = "nenhuma"
+    metal: Literal["inox", "preto"] = "inox"
+    redonda: bool = False
+    torneira_parede: bool = Field(False, alias="torneiraParede")
+    acessorios: Literal["", "esq", "dir"] = ""
+    porta: Literal["", "esq", "dir"] = ""
+    lado_vidro: Literal["nenhum", "esq", "dir"] = Field("nenhum", alias="ladoVidro")
+    pedra: bool = False
+    pedra_fundo: Annotated[float, Field(gt=0, le=1500)] | None = Field(None, alias="pedraP")
+    chuveiro_x: Posicao | None = Field(None, alias="chuveiroX")
+    nicho: NichoDoEspelho | None = None
+    led: bool = False
+    lanterna: bool = False
+    cone: bool = False
+    duto: Annotated[float, Field(ge=0, le=3000)] = 0
+    fundo: Posicao = 0
+    ripa_largura: Annotated[float, Field(gt=0, le=300)] = Field(40, alias="ripaL")
+    ripa_vao: Annotated[float, Field(ge=0, le=300)] = Field(20, alias="ripaV")
 
 
 class Cabideiro(ElementoBase):
