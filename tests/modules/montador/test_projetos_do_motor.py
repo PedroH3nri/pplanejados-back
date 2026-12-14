@@ -70,3 +70,16 @@ def test_folha_de_correr_de_vidro():
     ).elementos[0]
     folhas = [p.folha for p in pecas_do_elemento(el) if p.g == "porta"]
     assert folhas == ["", "vidro", ""]
+
+
+def test_projeto_guarda_as_cores_fixas_do_estilo():
+    """Cores por grupo de peça (tapete, tecido, palhinha) vão com o projeto; fora do hex, recusa."""
+    base = {"nome": "Quarto", "elementos": []}
+    p = Projeto.model_validate(
+        base | {"cores": {"ap-tapete": "#b3a791", "miolo-palhinha": "#d9d2c3"}}
+    )
+    assert p.cores["ap-tapete"] == "#b3a791"
+    with pytest.raises(ValueError):
+        Projeto.model_validate(base | {"cores": {"ap-tapete": "red"}})
+    with pytest.raises(ValueError):
+        Projeto.model_validate(base | {"cores": {"Tapete/x": "#000000"}})

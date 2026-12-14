@@ -49,6 +49,83 @@ ESTILOS_PADRAO = (
             "espelhado; prefira texturas foscas."
         ),
     ),
+    Estilo(
+        id="americano",
+        nome="Americano moderno",
+        descricao="Branco com carvalho natural, azul-marinho, botão e moldura shaker",
+        frente="branco-tx",
+        interno="branco-tx",
+        tampo="carrara",
+        puxador="botao-30",
+        base="rodape",
+        personalidade="nicho",
+        contexto=(
+            "Casa de família clássica e clara: tudo branco com moldura shaker, carvalho natural "
+            "nos tampos e prateleiras e um móvel em azul-marinho de destaque. Puxador botão e "
+            "alça; mármore claro. Evite metalon e cores escuras nas frentes."
+        ),
+    ),
+    Estilo(
+        id="japandi",
+        nome="Japandi",
+        descricao="Carvalho claro com off-white, ripado fino, palhinha e abertura por toque",
+        frente="carvalho-claro",
+        interno="off-white",
+        tampo="quartzo",
+        puxador="toque",
+        base="suspenso",
+        personalidade="ripado",
+        contexto=(
+            "Calmo e baixo: carvalho claro, off-white e linho, ripado fino e palhinha clara. "
+            "Móveis baixos e poucos à vista, abertura por toque, nada de alça aparente."
+        ),
+    ),
+    Estilo(
+        id="organico",
+        nome="Orgânico moderno",
+        descricao="Areia com carvalho natural, cantos redondos, terracota e puxador meia-lua",
+        frente="areia",
+        interno="off-white",
+        tampo="carrara",
+        puxador="meia-lua",
+        base="rodape",
+        personalidade="nicho",
+        contexto=(
+            "Formas suaves: frentes areia, carvalho natural, cantos e nichos arredondados e um "
+            "toque de terracota. A curva fica nas portas, nichos e móveis soltos; tampo segue "
+            "a caixa."
+        ),
+    ),
+    Estilo(
+        id="midcentury",
+        nome="Mid-century moderno",
+        descricao="Nogueira com off-white, mostarda, pés palito e ripado largo",
+        frente="off-white",
+        interno="nogueira",
+        tampo="branco-dallas",
+        puxador="meia-lua",
+        base="pes",
+        personalidade="ripado",
+        contexto=(
+            "Anos 60: nogueira com off-white, frentes de destaque em mostarda, pés palito e "
+            "ripado largo. Linhas retas, móveis leves sobre pés."
+        ),
+    ),
+    Estilo(
+        id="rustico",
+        nome="Rústico contemporâneo",
+        descricao="Cumaru com off-white, verde-sálvia, tábuas, palhinha e alça preta",
+        frente="cumaru",
+        interno="off-white",
+        tampo="sao-gabriel",
+        puxador="alca-128",
+        base="rodape",
+        personalidade="palhinha",
+        contexto=(
+            "Madeira escura de verdade (cumaru), tábuas largas, palhinha natural e verde-sálvia "
+            "de destaque, com alça e ferragens pretas. Cimento queimado na parede da TV."
+        ),
+    ),
 )
 
 

@@ -499,6 +499,8 @@ class TexturaDaPeca(Contrato):
 
 
 ChavePeca = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}/[a-z][a-z0-9-]{0,39}$")]
+GrupoDePeca = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
+CorHex = Annotated[str, Field(pattern=r"^#[0-9a-f]{6}$")]
 
 
 class Grupo(Contrato):
@@ -520,6 +522,7 @@ class Projeto(Contrato):
     elementos: Annotated[list[Elemento], Field(max_length=2000)]
     ov: Annotated[dict[ChavePeca, TexturaDaPeca], Field(max_length=20_000)] = {}
     ocultas: Annotated[dict[ChavePeca, bool], Field(max_length=20_000)] = {}
+    cores: Annotated[dict[GrupoDePeca, CorHex], Field(max_length=40)] = {}
 
     @model_validator(mode="after")
     def checar_referencias(self) -> Self:
