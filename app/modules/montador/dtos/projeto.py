@@ -391,6 +391,8 @@ class Aparelho(ElementoBase):
     metal: Literal["inox", "preto"] = "inox"
     acab: Literal["", "inox", "inox-preto", "branco", "preto-fosco", "latao", "cobre"] = ""
     cupula: Literal["", "domo", "cone", "globo", "lanterna", "simples"] = ""
+    bocas: Literal[4, 5] = 4
+    gourmet: bool = False
     redonda: bool = False
     torneira_parede: bool = Field(False, alias="torneiraParede")
     acessorios: Literal["", "esq", "dir"] = ""

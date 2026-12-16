@@ -252,7 +252,16 @@ def test_item_da_casa_guarda_acabamento_e_cupula():
     assert (p.elementos[1].acab, p.elementos[1].cupula) == ("inox-preto", "globo")
 
 
-@pytest.mark.parametrize("mudanca", [{"acab": "ouro"}, {"cupula": "estrela"}, {"acab": "<b>"}])
+def test_fogao_de_cinco_bocas_e_cuba_gourmet():
+    """Bocas do fogão e torneira gourmet da cuba entram no projeto."""
+    itens = [aparelho(ap="fogao", bocas=5), aparelho(id="e3", ap="cuba", gourmet=True)]
+    p = Projeto.model_validate(projeto(elementos=[CAIXA, *itens]))
+    assert (p.elementos[1].bocas, p.elementos[2].gourmet) == (5, True)
+
+
+@pytest.mark.parametrize(
+    "mudanca", [{"acab": "ouro"}, {"cupula": "estrela"}, {"acab": "<b>"}, {"bocas": 6}]
+)
 def test_acabamento_ou_cupula_fora_da_lista_e_recusado(mudanca):
     with pytest.raises(ValidationError):
         Projeto.model_validate(projeto(elementos=[CAIXA, aparelho(**mudanca)]))
