@@ -2278,7 +2278,7 @@
       "e2"
      ],
      "titulo": "Recorte para tomada",
-     "detalhe": "Tomada da parede A atrás de Móvel m1: recorte no fundo para alcançar.",
+     "detalhe": "Tomada da parede A (700 mm da esquerda, 300 mm do chão) atrás de Móvel m1: recorte no fundo para alcançar.",
      "correcao": null
     }
    ]
@@ -2865,6 +2865,230 @@
      ],
      "titulo": "Cuba longe do esgoto",
      "detalhe": "Nenhum ponto de esgoto marcado na planta para a cuba de Móvel m1 (eletrodoméstico).",
+     "correcao": null
+    }
+   ]
+  }
+ },
+ {
+  "nome": "planta: pontos com tamanho e zona morta",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 3600,
+    "P": 2800,
+    "A": 2700,
+    "planta": {
+     "cantos": [
+      [
+       0,
+       0
+      ],
+      [
+       3600,
+       0
+      ],
+      [
+       3600,
+       2800
+      ],
+      [
+       0,
+       2800
+      ]
+     ],
+     "pe_direito": 2700,
+     "pontos": [
+      {
+       "id": "q1",
+       "parede": 0,
+       "tipo": "tomada",
+       "x": 700,
+       "y": 300,
+       "variante": "4x2",
+       "ocupa": {
+        "largura": 100,
+        "altura": 50
+       },
+       "sai": 10
+      },
+      {
+       "id": "q2",
+       "parede": 0,
+       "tipo": "interruptor",
+       "x": 2500,
+       "y": 960,
+       "ocupa": {
+        "largura": 50,
+        "altura": 100
+       },
+       "zona": 150
+      },
+      {
+       "id": "q3",
+       "parede": 0,
+       "tipo": "quadro",
+       "x": 3000,
+       "y": 1500,
+       "variante": "24",
+       "ocupa": {
+        "largura": 400,
+        "altura": 500
+       }
+      },
+      {
+       "id": "q4",
+       "parede": 0,
+       "tipo": "luz",
+       "x": 1000,
+       "y": 2100,
+       "variante": "arandela",
+       "ocupa": {
+        "largura": 150,
+        "altura": 150
+       },
+       "zona": 150,
+       "sai": 120
+      },
+      {
+       "id": "q5",
+       "parede": 0,
+       "tipo": "tomada",
+       "x": 1600,
+       "y": 1100,
+       "ocupa": {
+        "largura": 100,
+        "altura": 100
+       },
+       "zona": 30
+      }
+     ]
+    }
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Cozinha"
+    },
+    {
+     "id": "m2",
+     "nome": "Torre"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "L": 2200,
+     "A": 850,
+     "P": 540,
+     "x": 500,
+     "y": 0,
+     "z": 0
+    },
+    {
+     "id": "e2",
+     "movel": "m1",
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "L": 800,
+     "A": 700,
+     "P": 350,
+     "x": 600,
+     "y": 1800,
+     "z": 0
+    },
+    {
+     "id": "e3",
+     "movel": "m2",
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "L": 400,
+     "A": 1800,
+     "P": 400,
+     "x": 2900,
+     "y": 0,
+     "z": 500
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "4 pontos para conferir",
+   "pontos_para_conferir": 4,
+   "conexoes": [
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Cozinha: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Ponto escondido",
+     "detalhe": "Ponto de luz da parede A (1.000 mm da esquerda, 2.100 mm do chão) fica escondido atrás de Cozinha. A zona morta em volta é de 150 mm.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Recorte para tomada",
+     "detalhe": "Tomada da parede A (700 mm da esquerda, 300 mm do chão) atrás de Cozinha: recorte de 120 × 70 mm no fundo.",
+     "correcao": null
+    },
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Ponto escondido",
+     "detalhe": "Interruptor da parede A (2.500 mm da esquerda, 960 mm do chão) fica escondido atrás de Cozinha. A zona morta em volta é de 150 mm.",
+     "correcao": null
+    },
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e3"
+     ],
+     "titulo": "Afastado da parede",
+     "detalhe": "Torre está a 300 mm da parede B.",
+     "correcao": {
+      "texto": "Encostar na parede",
+      "movel": "m2",
+      "dx": 300.0,
+      "dy": 0,
+      "dz": 0.0
+     }
+    },
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e3"
+     ],
+     "titulo": "Ponto escondido",
+     "detalhe": "Quadro de luz da parede A (3.000 mm da esquerda, 1.500 mm do chão) fica escondido atrás de Torre. A frente dele precisa de 700 mm livres.",
      "correcao": null
     }
    ]

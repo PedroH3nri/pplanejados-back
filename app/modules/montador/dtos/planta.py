@@ -62,9 +62,10 @@ class Coluna(Contrato):
 
 
 def _alcance(o: NaParede) -> float:
-    """Quanto o item passa do x: a largura (do canto) ou meia largura da peça (do centro)."""
-    largura = getattr(o, "largura", None) or 0
-    return largura / 2 if isinstance(o, Ponto) else largura
+    """Quanto o item passa do x: a largura (do canto) ou meia largura do ponto (do centro)."""
+    if isinstance(o, Ponto):
+        return o.meia_largura()
+    return getattr(o, "largura", None) or 0
 
 
 def _vazio(valor: object) -> bool:
@@ -76,6 +77,14 @@ TipoPonto = Literal[
     "tomada", "interruptor", "luz", "agua", "quente", "esgoto", "gas", "ar", "quadro"
 ]
 PecaHidraulica = Literal["vaso", "cuba", "box", "maquina", "tanque", "secadora", "aquecedor"]
+LadoPonto = Annotated[float, Field(ge=10, le=3_000)]
+
+
+class Ocupa(Contrato):
+    """Quanto o ponto ocupa na parede (largura × altura), em volta do centro."""
+
+    largura: LadoPonto
+    altura: LadoPonto
 
 
 class Ponto(NaParede):
@@ -93,10 +102,25 @@ class Ponto(NaParede):
     prof: Annotated[float | None, Field(ge=300, le=5_000, exclude_if=_vazio)] = None
     dupla: Annotated[bool, Field(exclude_if=_vazio)] = False
     modelo: Annotated[Literal["topo", "frontal", "torre"] | None, Field(exclude_if=_vazio)] = None
+    ocupa: Annotated[Ocupa | None, Field(exclude_if=_vazio)] = None
+    zona: Annotated[float | None, Field(ge=0, le=1_000, exclude_if=_vazio)] = None
+    sai: Annotated[float | None, Field(ge=0, le=500, exclude_if=_vazio)] = None
+    variante: Annotated[str | None, Field(max_length=40, exclude_if=_vazio)] = None
+
+    def meia_largura(self) -> float:
+        """Meia largura do ponto (pelo tamanho que ocupa) ou da peça (box, tanque)."""
+        if self.ocupa is not None:
+            return self.ocupa.largura / 2
+        return (self.largura or 0) / 2
 
     @model_validator(mode="after")
     def checar_peca(self) -> Self:
-        """Box precisa de largura e fundo; campos de peça só valem na peça certa."""
+        """Box precisa de largura e fundo; campos de peça e de tamanho só valem no item certo."""
+        e_peca = self.tipo not in TipoPonto.__args__
+        if e_peca and any(v is not None for v in (self.ocupa, self.zona, self.sai, self.variante)):
+            raise ValueError("tamanho, zona morta e modelo do ponto não valem para peças")
+        if self.ocupa is not None and self.y < self.ocupa.altura / 2 - TOLERANCIA:
+            raise ValueError("o ponto passaria do chão")
         if self.tipo == "box" and (self.largura is None or self.prof is None):
             raise ValueError("box precisa de largura e fundo")
         if self.prof is not None and self.tipo != "box":
@@ -236,10 +260,29 @@ class Planta(Contrato):
                 fim = o.x + _alcance(o)
                 if fim > comprimentos[o.parede] + TOLERANCIA:
                     raise ValueError(f"{o.id} passa do fim da parede")
+                if isinstance(o, Ponto) and o.x - _alcance(o) < -TOLERANCIA:
+                    raise ValueError(f"{o.id} passa do começo da parede")
+        for pt in self.pontos:
+            topo = pt.y + pt.ocupa.altura / 2 if pt.ocupa is not None else 0
+            if topo > self._teto_minimo(pt) + TOLERANCIA:
+                raise ValueError(f"{pt.id} passa do teto")
         for c in self.colunas:
             if not _no_poligono(self.cantos, c.x, c.z):
                 raise ValueError(f"{c.id} está fora do cômodo")
         return self
+
+    def _teto_minimo(self, pt: Ponto) -> float:
+        """Teto mais baixo sob a largura do ponto (o teto pode ser inclinado entre os cantos)."""
+        n = len(self.cantos)
+        a, b = self.cantos[pt.parede], self.cantos[(pt.parede + 1) % n]
+        comprimento = hypot(b[0] - a[0], b[1] - a[1])
+        h0 = self.alturas.get(pt.parede, self.pe_direito)
+        h1 = self.alturas.get((pt.parede + 1) % n, self.pe_direito)
+        meia = pt.meia_largura()
+        return min(
+            h0 + (h1 - h0) * max(0.0, min(comprimento, x)) / comprimento
+            for x in (pt.x - meia, pt.x + meia)
+        )
 
     def _grupos(self) -> tuple[list, ...]:
         """Listas de itens presos nas paredes."""

@@ -34,7 +34,10 @@ NOME_PONTO = {
     "interruptor": "Interruptor",
     "quadro": "Quadro de luz",
     "ar": "Ponto do ar",
+    "luz": "Ponto de luz",
 }
+FRENTE_LIVRE = {"quadro": 700}
+TITULOS_DE_PONTO = ("Ponto escondido", "Recorte para tomada")
 NOME_ABERTURA = {"porta": "da porta", "correr": "da porta de correr", "vao": "do vão livre"}
 NOME_TIPO = {
     "caixa": "Caixa em chapa",
@@ -153,6 +156,13 @@ class _Ambiente:
         for c in caixas[1:]:
             total = total.juntar(c)
         return total
+
+    def caixas_do_movel(self, mid: str) -> list[Caixa]:
+        """Caixa de cada elemento do móvel, da mais alta para a mais baixa."""
+        caixas = [
+            self.caixa[e.id] for e in self.els if self.movel_de(e) == mid and e.id in self.caixa
+        ]
+        return sorted(caixas, key=lambda c: -c.y1)
 
     def ids_do_movel(self, mid: str) -> list[str]:
         """Ids dos elementos do móvel."""
@@ -374,7 +384,7 @@ def _movel(amb: _Ambiente, m: Movel) -> list[Conexao]:
     tol = 20 if so_revestimento else 1
     if amb.amb.planta:
         if m.solto != "teto":
-            out += _contra_a_planta(amb, m, c, ids, nome)
+            out += _contra_a_planta(amb, m, ids, nome)
         return out + _fora_da_planta(amb, c, ids, nome, tol)
     a = amb.amb
     if c.x1 > a.largura + tol or c.y1 > a.pe_direito + 1 or c.z1 > a.profundidade + tol:
@@ -468,12 +478,13 @@ def _sem_repetidas(amb: _Ambiente, conexoes: list[Conexao]) -> list[Conexao]:
     """Junta conexões com o mesmo título entre os mesmos móveis (sem o tipo do elemento)."""
     por_id = {e.id: e for e in amb.els}
 
-    def chave(c: Conexao) -> tuple[str, tuple[str, ...]]:
-        """Título e móveis envolvidos."""
-        return c.titulo, tuple(sorted(amb.movel_de(por_id[i]) for i in c.ids if i in por_id))
+    def chave(c: Conexao) -> tuple[str, tuple[str, ...], str]:
+        """Título e móveis envolvidos (e o ponto, que cada um conta à parte)."""
+        moveis = tuple(sorted(amb.movel_de(por_id[i]) for i in c.ids if i in por_id))
+        return c.titulo, moveis, c.detalhe if c.titulo in TITULOS_DE_PONTO else ""
 
     out: list[Conexao] = []
-    vistos: dict[tuple[str, tuple[str, ...]], int] = {}
+    vistos: dict[tuple[str, tuple[str, ...], str], int] = {}
     for c in conexoes:
         k = chave(c)
         if k not in vistos:
@@ -548,28 +559,39 @@ def _fora_da_planta(
     return [Conexao(tipo="erro", ids=ids, titulo="Fora do ambiente", detalhe=detalhe)]
 
 
-def _contra_a_planta(
-    amb: _Ambiente, m: Movel, c: Caixa, ids: list[str], nome: str
-) -> list[Conexao]:
-    """Pilar, porta, janela, viga e pontos que o móvel encobre ou em que ele bate."""
+def _contra_a_planta(amb: _Ambiente, m: Movel, ids: list[str], nome: str) -> list[Conexao]:
+    """Pilar, porta, janela, viga e pontos que algum elemento do móvel encobre ou em que bate.
+
+    Confere elemento por elemento: a caixa do móvel inteiro cobriria o vão entre o balcão e o
+    aéreo (tomada da bancada, janela sobre a cuba) e o canto vazio de um móvel em L.
+    """
     planta, out = amb.amb.planta, []
     ps = paredes(planta.cantos)
+    for c in amb.caixas_do_movel(m.id):
+        out += _pilares_e_colunas(planta, ps, c, ids, nome)
+        for o in planta.aberturas:
+            out += _abertura(ps[o.parede], o, c, ids, nome)
+        for d in planta.detalhes:
+            if d.tipo in ("viga", "rebaixo"):
+                out += _teto_baixo(planta, ps[d.parede], d, c, m.id, ids, nome)
+        out += _pontos_atras(planta, ps, c, ids, nome)
+    return out
+
+
+def _pilares_e_colunas(planta, ps: list[Parede], c: Caixa, ids: list[str], nome: str) -> list:
+    """Pilar encostado ou coluna solta no lugar do elemento."""
+    out = []
     for pi in planta.pilares:
         if _no_piso(c, _faixa(ps[pi.parede], pi.x, pi.x + pi.largura, 0, pi.prof)):
             detalhe = f"{nome} ocupa o lugar do pilar da parede {LETRAS[pi.parede]}."
             out.append(Conexao(tipo="erro", ids=ids, titulo="Bate no pilar", detalhe=detalhe))
     for co in planta.colunas:
-        mx, mz = co.largura / 2, co.prof / 2
+        mx = co.largura / 2
+        mz = (co.largura if co.formato == "redonda" else co.prof) / 2
         pe = Caixa(co.x - mx, co.x + mx, 0, 0, co.z - mz, co.z + mz)
         if _no_piso(c, pe):
             detalhe = f"{nome} ocupa o lugar da coluna {co.id}."
             out.append(Conexao(tipo="erro", ids=ids, titulo="Bate na coluna", detalhe=detalhe))
-    for o in planta.aberturas:
-        out += _abertura(ps[o.parede], o, c, ids, nome)
-    for d in planta.detalhes:
-        if d.tipo in ("viga", "rebaixo"):
-            out += _teto_baixo(planta, ps[d.parede], d, c, m.id, ids, nome)
-    out += _pontos_atras(planta, ps, c, ids, nome)
     return out
 
 
@@ -612,21 +634,56 @@ def _teto_baixo(
     ]
 
 
+def _area_do_ponto(pt) -> tuple[float, float, float, float]:
+    """Retângulo do ponto na parede (x0, x1, y0, y1) com a zona morta em volta."""
+    if pt.ocupa is None:
+        return pt.x - 5, pt.x + 5, pt.y, pt.y
+    z = pt.zona or 0
+    meia_l, meia_a = pt.ocupa.largura / 2 + z, pt.ocupa.altura / 2 + z
+    return pt.x - meia_l, pt.x + meia_l, pt.y - meia_a, pt.y + meia_a
+
+
+def _cobre_ponto(c: Caixa, p: Parede, pt, frente: float) -> bool:
+    """O móvel cobre o ponto (com a zona morta) ou ocupa a frente livre dele."""
+    x0, x1, y0, y1 = _area_do_ponto(pt)
+    if not _no_piso(c, _faixa(p, x0, x1, 0, max(ENCOSTADO, frente))):
+        return False
+    if pt.ocupa is None:
+        return c.y0 < pt.y < c.y1
+    return min(c.y1, y1) - max(c.y0, y0) > 2
+
+
+def _onde(pt) -> str:
+    """Onde o ponto está na parede, pelo centro."""
+    return f"{mm(pt.x)} mm da esquerda, {mm(pt.y)} mm do chão"
+
+
+def _recorte(pt) -> str:
+    """Medida do recorte no fundo para a tomada (tamanho dela mais 20 mm)."""
+    if pt.ocupa is None:
+        return "recorte no fundo para alcançar"
+    return f"recorte de {mm(pt.ocupa.largura + 20)} × {mm(pt.ocupa.altura + 20)} mm no fundo"
+
+
 def _pontos_atras(planta, ps: list[Parede], c: Caixa, ids: list[str], nome: str) -> list[Conexao]:
-    """Tomada atrás do móvel vira recorte no fundo; interruptor, quadro e ar não podem sumir."""
+    """Tomada atrás do móvel vira recorte no fundo; os outros pontos e a zona morta ficam livres."""
     out = []
     for pt in planta.pontos:
-        if pt.tipo not in NOME_PONTO:
+        if pt.tipo not in NOME_PONTO or (pt.tipo == "luz" and pt.ocupa is None):
             continue
-        p = ps[pt.parede]
-        if not _no_piso(c, _faixa(p, pt.x - 5, pt.x + 5, 0, ENCOSTADO)) or not c.y0 < pt.y < c.y1:
+        p, letra = ps[pt.parede], f"{LETRAS[pt.parede]} ({_onde(pt)})"
+        frente = FRENTE_LIVRE.get(pt.tipo, 0) if pt.ocupa is not None else 0
+        if not _cobre_ponto(c, p, pt, frente):
             continue
-        letra = LETRAS[pt.parede]
-        if pt.tipo == "tomada":
-            detalhe = f"Tomada da parede {letra} atrás de {nome}: recorte no fundo para alcançar."
+        if pt.tipo == "tomada" and not pt.zona:
+            detalhe = f"Tomada da parede {letra} atrás de {nome}: {_recorte(pt)}."
             out.append(Conexao(tipo="ok", ids=ids, titulo="Recorte para tomada", detalhe=detalhe))
         else:
             detalhe = f"{NOME_PONTO[pt.tipo]} da parede {letra} fica escondido atrás de {nome}."
+            if frente:
+                detalhe += f" A frente dele precisa de {mm(frente)} mm livres."
+            elif pt.zona:
+                detalhe += f" A zona morta em volta é de {mm(pt.zona)} mm."
             out.append(Conexao(tipo="aviso", ids=ids, titulo="Ponto escondido", detalhe=detalhe))
     return out
 
