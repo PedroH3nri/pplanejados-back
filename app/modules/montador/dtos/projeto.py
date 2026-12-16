@@ -475,8 +475,28 @@ class RespostasComodo(Contrato):
 NomeAmbiente = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^<>\x00-\x1f]*$")]
 
 
+ItemDoPedido = Literal[
+    "cama",
+    "criados",
+    "guarda_roupa",
+    "tv",
+    "mesa",
+    "banco",
+    "poltrona",
+    "penteadeira",
+    "comoda",
+    "estante",
+    "espelho",
+]
+PesoDoItem = Literal["obrigatoria", "se_couber"]
+
+
 class PedidoDoMotor(Contrato):
     """Respostas do pedido do cliente que o gerador sem IA usa; sem resposta, vale o padrão."""
+
+    texto: Annotated[TextoIa, Field(max_length=600)] = ""
+    itens: Annotated[dict[ItemDoPedido, PesoDoItem], Field(max_length=20)] | None = None
+    mesa_largura: Annotated[int, Field(ge=1000, le=1800)] | None = None
 
     cama: Literal["casal", "queen", "king"] | None = None
     guarda_roupa: Literal["compacto", "medio", "grande"] | None = None
