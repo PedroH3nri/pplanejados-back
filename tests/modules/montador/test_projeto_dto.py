@@ -273,3 +273,15 @@ def test_cooktop_de_inducao_no_tampo():
     assert p.elementos[1].inducao is True
     with pytest.raises(ValidationError):
         Projeto.model_validate(projeto(elementos=[CAIXA, tampo(inducao=True)]))
+
+
+def test_vistas_do_render_no_projeto():
+    """Vistas guardadas do render entram no projeto; nome com tag ou ponto torto é recusado."""
+    vista = {"nome": "Da porta", "pos": [4200, 1600, 3800], "alvo": [2000, 900, 1500]}
+    p = Projeto.model_validate(projeto(vistas=[vista]))
+    assert p.vistas[0].nome == "Da porta"
+    for ruim in ({"nome": "<b>"}, {"pos": [1, 2]}, {"alvo": [0, 0, 1e9]}):
+        with pytest.raises(ValidationError):
+            Projeto.model_validate(projeto(vistas=[vista | ruim]))
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(vistas=[vista] * 13))

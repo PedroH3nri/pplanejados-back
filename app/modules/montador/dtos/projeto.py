@@ -558,6 +558,17 @@ class Grupo(Contrato):
     travado: bool = False
 
 
+Coordenada = Annotated[float, Field(ge=-100_000, le=100_000)]
+
+
+class VistaRender(Contrato):
+    """Enquadramento guardado do modo render: posição da câmera e ponto para onde ela olha (mm)."""
+
+    nome: Annotated[str, Field(min_length=1, max_length=40, pattern=r"^[^<>\x00-\x1f]*$")]
+    pos: Annotated[list[Coordenada], Field(min_length=3, max_length=3)]
+    alvo: Annotated[list[Coordenada], Field(min_length=3, max_length=3)]
+
+
 class Projeto(Contrato):
     """Projeto inteiro do montador, como fica guardado e versionado."""
 
@@ -570,6 +581,7 @@ class Projeto(Contrato):
     ov: Annotated[dict[ChavePeca, TexturaDaPeca], Field(max_length=20_000)] = {}
     ocultas: Annotated[dict[ChavePeca, bool], Field(max_length=20_000)] = {}
     cores: Annotated[dict[GrupoDePeca, CorHex], Field(max_length=40)] = {}
+    vistas: Annotated[list[VistaRender], Field(max_length=12)] = []
 
     @model_validator(mode="after")
     def checar_referencias(self) -> Self:

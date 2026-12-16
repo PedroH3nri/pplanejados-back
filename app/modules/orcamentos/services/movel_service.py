@@ -16,11 +16,13 @@ from app.modules.montador.dtos.orcamento import (
     Diferenca,
     FotoObra,
     PedidoFotoObra,
+    PedidoRender,
     PedidoRetrato,
+    RenderDoItem,
     Retrato,
 )
 from app.modules.montador.models.orcamento import MontadorRetrato
-from app.modules.montador.services import cadastros, obra
+from app.modules.montador.services import cadastros, obra, renders
 from app.modules.montador.services import orcamento as retratos
 from app.modules.orcamentos.dtos.movel_dtos import MovelEntrada
 from app.modules.orcamentos.models import Orcamento
@@ -190,6 +192,51 @@ def fotos_obra(
     orcamento = orcamentos.obter(sessao, usuario, orcamento_id)
     _ultima(sessao, orcamento, item)
     return obra.fotos_obra(sessao, usuario.perfil, orcamento.codigo, item)
+
+
+def guardar_render(
+    sessao: Session,
+    usuario: Usuario,
+    orcamento_id: uuid.UUID,
+    item: int,
+    pedido: dict,
+    ip: str | None,
+) -> RenderDoItem:
+    """Põe a imagem do render na folha da proposta do item; só no rascunho."""
+    orcamento = orcamentos.rascunho(sessao, usuario, orcamento_id)
+    _ultima(sessao, orcamento, item)
+    entrada = PedidoRender(orcamento=orcamento.codigo, item=item, **pedido)
+    salvo = renders.salvar(sessao, usuario.perfil, usuario.nome[:80], entrada)
+    depois = {"orcamento": orcamento.codigo, "item": item, "render": salvo.id}
+    registrar(sessao, usuario, "render", None, "criar", None, depois, ip)
+    sessao.commit()
+    return salvo
+
+
+def renders_do_orcamento(
+    sessao: Session, usuario: Usuario, orcamento_id: uuid.UUID, item: int | None = None
+) -> list[RenderDoItem]:
+    """Imagens de render do orçamento (ou de um item), para o montador e a proposta."""
+    orcamento = orcamentos.obter(sessao, usuario, orcamento_id)
+    if item is not None:
+        _ultima(sessao, orcamento, item)
+    return renders.do_orcamento(sessao, usuario.perfil, orcamento.codigo, item)
+
+
+def remover_render(
+    sessao: Session,
+    usuario: Usuario,
+    orcamento_id: uuid.UUID,
+    item: int,
+    render_id: int,
+    ip: str | None,
+) -> None:
+    """Tira a imagem da proposta do item; só no rascunho."""
+    orcamento = orcamentos.rascunho(sessao, usuario, orcamento_id)
+    renders.remover(sessao, usuario.perfil, orcamento.codigo, item, render_id)
+    antes = {"orcamento": orcamento.codigo, "item": item, "render": render_id}
+    registrar(sessao, usuario, "render", None, "remover", antes, None, ip)
+    sessao.commit()
 
 
 def _custos_permitidos(sessao: Session, usuario: Usuario, entrada: MovelEntrada) -> ParametrosCusto:

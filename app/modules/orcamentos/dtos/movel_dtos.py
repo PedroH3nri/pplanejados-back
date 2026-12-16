@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -24,6 +24,14 @@ class FotoObraEntrada(BaseModel):
     """Foto da obra (câmera da AR, sem edição) com legenda curta."""
 
     foto: Foto
+    legenda: Annotated[str, Field(max_length=120, pattern=r"^[^<>\x00-\x1f]*$")] = ""
+
+
+class RenderEntrada(BaseModel):
+    """Imagem do modo render para a folha da proposta, com a luz usada e legenda curta."""
+
+    imagem: Foto
+    luz: Literal["dia", "tarde", "noite"] = "dia"
     legenda: Annotated[str, Field(max_length=120, pattern=r"^[^<>\x00-\x1f]*$")] = ""
 
 
