@@ -231,3 +231,36 @@ def test_pedido_fora_das_opcoes_e_recusado(pedido):
     """Resposta que não é uma das opções das perguntas não passa."""
     with pytest.raises(ValidationError):
         Projeto.model_validate(projeto(amb={**AMB, "pedido": pedido}))
+
+
+def aparelho(**o):
+    """Item da casa mínimo para os testes de variantes."""
+    return {"id": "e2", "tipo": "aparelho", "ap": "geladeira", "L": 700, "A": 1800, "P": 700} | o
+
+
+def tampo(**o):
+    """Tampo de pedra deitado mínimo para os testes de cooktop."""
+    base = {"id": "e2", "tipo": "painel", "orient": "horizontal", "papel": "tampo", "mat": "pedra"}
+    return base | {"pedra": "granito", "L": 1800, "A": 600, "P": 600, "e": 20} | o
+
+
+def test_item_da_casa_guarda_acabamento_e_cupula():
+    """Acabamento e cúpula escolhidos na biblioteca entram no projeto."""
+    p = Projeto.model_validate(
+        projeto(elementos=[CAIXA, aparelho(acab="inox-preto", cupula="globo")])
+    )
+    assert (p.elementos[1].acab, p.elementos[1].cupula) == ("inox-preto", "globo")
+
+
+@pytest.mark.parametrize("mudanca", [{"acab": "ouro"}, {"cupula": "estrela"}, {"acab": "<b>"}])
+def test_acabamento_ou_cupula_fora_da_lista_e_recusado(mudanca):
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(elementos=[CAIXA, aparelho(**mudanca)]))
+
+
+def test_cooktop_de_inducao_no_tampo():
+    """Tampo com cooktop aceita indução; sem cooktop, indução é recusada."""
+    p = Projeto.model_validate(projeto(elementos=[CAIXA, tampo(cooktop=4, inducao=True)]))
+    assert p.elementos[1].inducao is True
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(elementos=[CAIXA, tampo(inducao=True)]))

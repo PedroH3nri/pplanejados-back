@@ -71,6 +71,7 @@ class Painel(ElementoBase):
     cooktop: Literal[0, 4, 5] = 0
     cooktop_x: Posicao | None = Field(None, alias="cooktopX")
     cooktop_z: Posicao | None = Field(None, alias="cooktopZ")
+    inducao: bool = False
     cuba: Literal["nenhum", "simples", "dupla", "banho", "tanque", "tanquep"] = "nenhum"
     cuba_x: Posicao | None = Field(None, alias="cubaX")
     cuba_z: Posicao | None = Field(None, alias="cubaZ")
@@ -89,6 +90,8 @@ class Painel(ElementoBase):
             raise ValueError("só prateleira deitada pode ser solta (conteúdo do módulo)")
         if self.forma_l and self.orient != "horizontal":
             raise ValueError("chapa em L só deitada")
+        if self.inducao and not self.cooktop:
+            raise ValueError("indução só em tampo com cooktop")
         return self
 
 
@@ -386,6 +389,8 @@ class Aparelho(ElementoBase):
     formato: Literal["", "retangular", "redondo", "oval", "arco", "arredondado", "organico"] = ""
     moldura: Literal["nenhuma", "madeira", "preta"] = "nenhuma"
     metal: Literal["inox", "preto"] = "inox"
+    acab: Literal["", "inox", "inox-preto", "branco", "preto-fosco", "latao", "cobre"] = ""
+    cupula: Literal["", "domo", "cone", "globo", "lanterna", "simples"] = ""
     redonda: bool = False
     torneira_parede: bool = Field(False, alias="torneiraParede")
     acessorios: Literal["", "esq", "dir"] = ""
