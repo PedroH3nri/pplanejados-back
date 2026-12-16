@@ -34,6 +34,8 @@ from app.modules.montador.services.catalogo import TEXTURAS_PADRAO, modelo_moldu
 from app.modules.montador.services.corte import nome_elemento, numero_js
 from app.modules.montador.services.custo import NOME_MATERIAL, PEDRAS_PADRAO
 from app.modules.montador.services.geometria import (
+    FUNDO_CANAL,
+    FUNDO_RECUO,
     Peca,
     configs_portas,
     pecas_do_elemento,
@@ -192,26 +194,37 @@ def _shaker(el: Elemento, p: Peca) -> str:
     return f"moldura {descrever_moldura(modelo_moldura(el))}"
 
 
+CANAL_DO_FUNDO = f" · canal do fundo de {FUNDO_CANAL} mm a {FUNDO_RECUO} mm da traseira"
+
+
+def _tem_fundo(el: Elemento) -> bool:
+    """A caixa leva fundo no canal."""
+    return isinstance(el, CaixaBase) and bool(el.fundo)
+
+
 def _usinagem_simples(el: Elemento, p: Peca) -> str:
     """Usinagem das peças de corpo, fundo, canto e tampo."""
     raio = el.raio if isinstance(el, CaixaBase | Painel) else 0
     if p.g == "lateral":
         portas = isinstance(el, Caixa) and el.portas > 0 and el.abertura != "correr"
-        return "furação sistema 32 para prateleiras" + (
-            " · calços das dobradiças" if portas else ""
+        return (
+            "furação sistema 32 para prateleiras"
+            + (" · calços das dobradiças" if portas else "")
+            + (CANAL_DO_FUNDO if _tem_fundo(el) else "")
         )
     if p.g == "canto":
         return f"MDF flexível: colar no gabarito do raio {numero_js(raio)} mm"
     if p.g == "frente":
         return "furação do puxador · trilho a 37 mm da base"
     if p.g == "fundo":
-        return "recorte com o raio dos cantos" if raio > 0 else "sobreposto, pregado"
+        return "recorte com o raio dos cantos · entra no canal" if raio > 0 else "entra no canal"
     if p.g == "painel" and isinstance(el, Painel) and el.orient == "horizontal" and not raio:
         return " · ".join(
             f"{r.nome}: recorte {numero_js(r.w)} × {numero_js(r.d)} mm" for r in recortes_tampo(el)
         )
     if p.g == "basetampo":
-        return "cantos arredondados na CNC" if raio > 0 else "cavilhas e minifix"
+        corpo = "cantos arredondados na CNC" if raio > 0 else "cavilhas e minifix"
+        return corpo + (CANAL_DO_FUNDO if _tem_fundo(el) else "")
     return ""
 
 
@@ -471,14 +484,13 @@ def _instrucoes(k: str, el: Elemento, ps: list[Peca]) -> tuple[str, list[str], s
             ferramentas,
         )
     if k == "fundo":
-        f(arred((el.largura + el.altura) / 50), "prego 15 mm ou grampo")
         dica = (
-            "O fundo já vem recortado no raio. Comece pregando pelo centro da curva."
+            "Solte o tampo, corra o fundo recortado no raio pelos canais e feche o tampo de novo."
             if raio > 0
-            else "Use o fundo para acertar o esquadro: alinhe um canto e pregue seguindo pelas "
-            "bordas."
+            else "Solte o tampo, corra o fundo pelos canais das laterais e da base e feche o tampo "
+            "de novo. Confira o esquadro nas diagonais."
         )
-        return dica, ferr, "Grampeador pneumático ou martelo"
+        return dica, ferr, "Martelo de borracha"
     if k == "gavetas":
         g = el.gavetas if isinstance(el, Gaveteiro | Gavetas) else 0
         oculto = isinstance(el, Gaveteiro | Gavetas) and el.trilho == "oculto"
