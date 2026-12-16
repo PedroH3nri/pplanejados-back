@@ -119,3 +119,38 @@ def test_foto_da_obra_fica_no_item(client, auth):
         ).status_code
         == 404
     )
+
+
+def test_render_vai_para_a_proposta_do_item(client, auth):
+    h = auth("vendas")
+    orc = _orcamento(client, h)
+    comodo = _comodo(client, h, orc)
+    _salvar(client, h, orc, comodo)
+    url = f"/orcamentos/{orc['id']}/moveis/1/renders"
+    corpo = {"imagem": "data:image/jpeg;base64,AAAA", "luz": "tarde", "legenda": "Vista da porta"}
+    r = client.post(url, json=corpo, headers=h)
+    assert r.status_code == 201, r.text
+    assert r.json()["luz"] == "tarde"
+    assert [x["legenda"] for x in client.get(url, headers=h).json()] == ["Vista da porta"]
+    todos = client.get(f"/orcamentos/{orc['id']}/renders", headers=h).json()
+    assert [x["item"] for x in todos] == [1]
+    ruim = corpo | {"imagem": "data:image/svg+xml;base64,PHN2Zz4="}
+    assert client.post(url, json=ruim, headers=h).status_code == 422
+    assert client.post(url, json=corpo | {"luz": "lua"}, headers=h).status_code == 422
+    outro = f"/orcamentos/{orc['id']}/moveis/9/renders"
+    assert client.post(outro, json=corpo, headers=h).status_code == 404
+
+
+def test_render_tem_limite_por_item_e_remove(client, auth):
+    h = auth("gerente")
+    orc = _orcamento(client, h)
+    comodo = _comodo(client, h, orc)
+    _salvar(client, h, orc, comodo)
+    url = f"/orcamentos/{orc['id']}/moveis/1/renders"
+    corpo = {"imagem": "data:image/png;base64,AAAA", "luz": "dia", "legenda": ""}
+    ids = [client.post(url, json=corpo, headers=h).json()["id"] for _ in range(6)]
+    assert client.post(url, json=corpo, headers=h).status_code == 422
+    assert client.delete(f"{url}/{ids[0]}", headers=h).status_code == 204
+    assert client.delete(f"{url}/{ids[0]}", headers=h).status_code == 404
+    assert len(client.get(url, headers=h).json()) == 5
+    assert client.post(url, json=corpo, headers=auth("marceneiro")).status_code == 403

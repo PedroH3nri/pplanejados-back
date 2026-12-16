@@ -134,3 +134,30 @@ class FotoObra(Contrato):
     foto: str
     autor: str
     criado_em: datetime
+
+
+LuzRender = Literal["dia", "tarde", "noite"]
+LegendaCurta = Annotated[str, Field(max_length=120, pattern=r"^[^<>\x00-\x1f]*$")]
+
+
+class PedidoRender(Contrato):
+    """Imagem do modo render (feita no navegador) para a folha da proposta do item."""
+
+    orcamento: CodigoOrcamento
+    item: Annotated[int, Field(ge=1)]
+    imagem: Foto
+    luz: LuzRender = "dia"
+    legenda: LegendaCurta = ""
+
+
+class RenderDoItem(Contrato):
+    """Imagem do render guardada no item do orçamento."""
+
+    id: int
+    orcamento: str
+    item: int
+    imagem: str
+    luz: str
+    legenda: str
+    autor: str
+    criado_em: datetime

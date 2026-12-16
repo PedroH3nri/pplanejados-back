@@ -132,3 +132,18 @@ class MontadorFotoObra(Base):
     foto: Mapped[str] = mapped_column(Text)
     autor: Mapped[str] = mapped_column(String(80))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MontadorRender(Base):
+    """Imagem do modo render (path tracing no navegador) que vai na folha da proposta do item."""
+
+    __tablename__ = "montador_render"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    orcamento: Mapped[str] = mapped_column(String(20), index=True)
+    item: Mapped[int] = mapped_column(Integer)
+    imagem: Mapped[str] = mapped_column(Text)
+    luz: Mapped[str] = mapped_column(String(10), default="dia")
+    legenda: Mapped[str] = mapped_column(String(120), default="")
+    autor: Mapped[str] = mapped_column(String(80))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
