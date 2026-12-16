@@ -49,6 +49,9 @@ TRILHOS_GAVETA = (250, 300, 350, 400, 450, 500, 550)
 SOBREPOSICAO_CORRER = 40
 FRESTA_PORTA = 3
 PERFIL_VIDRO = 22
+FUNDO_RECUO = 10  # espaço entre a parede e o fundo, para a parede torta
+FUNDO_E = 3
+FUNDO_CANAL = 8
 
 
 @dataclass(frozen=True)
@@ -394,29 +397,38 @@ def _corpo_caixa(pc: _Pecas, el: CaixaBase, d: int, n: int) -> None:
         pc.add("lateral", largura - e, largura, 0, alt, 0, prof)
         pc.add("basetampo", e, largura - e, rod, rod + e, 0, prof)
         _tampo_da_caixa(pc, el, largura, alt, prof, e)
+    zi = FUNDO_RECUO + FUNDO_E if el.fundo else 0
     larg_vao = (largura - 2 * e - d * e) / (d + 1)
     for i in range(d):
         x = e + (i + 1) * larg_vao + i * e
-        pc.add("divisoria", x, x + e, rod + e, alt - e, 0, prof)
+        pc.add("divisoria", x, x + e, rod + e, alt - e, zi, prof)
     gap = (alt - rod - 2 * e - n * e) / (n + 1)
     gavetas_internas = 0
     for v in range(d + 1):
         x = e + v * (larg_vao + e)
         if el.interno:
-            vao = Vao(x, x + larg_vao, rod + e, alt - e, prof)
+            vao = Vao(x, x + larg_vao, rod + e, alt - e, prof, zi)
             item = item_da_coluna(el, v)
             gavetas_internas += pecas_do_interno(pc.add, vao, item, e, gavetas_internas)
             continue
         for k in range(n):
             y = rod + e + (k + 1) * gap + k * e
-            pc.add("prateleira", x + 1, x + larg_vao - 1, y, y + e, 0, prof - 20)
+            pc.add("prateleira", x + 1, x + larg_vao - 1, y, y + e, zi, prof - 20)
     if rod > 0:
         pc.add("rodape", e, largura - e, 0, rod, prof - 50 - e, prof - 50)
-    if el.fundo and r > 0:
-        contorno = ret_arred(2, largura - 2, rod + 2, alt - 2, max(1, r - 2), 6)
-        pc.solido("fundo", extrudar_z(contorno, -3, 0))
-    elif el.fundo:
-        pc.add("fundo", 2, largura - 2, rod + 2, alt - 2, -3, 0)
+    if el.fundo:
+        _fundo_no_canal(pc, largura, alt, rod, e, r)
+
+
+def _fundo_no_canal(pc: _Pecas, largura: float, alt: float, rod: float, e: float, r: float) -> None:
+    """Fundo de 3 mm encaixado no canal das laterais, da base e do tampo, recuado da parede."""
+    c = e - min(FUNDO_CANAL, e / 2)
+    z0, z1 = FUNDO_RECUO, FUNDO_RECUO + FUNDO_E
+    if r > 0:
+        contorno = ret_arred(c, largura - c, rod + c, alt - c, max(1, r - c), 6)
+        pc.solido("fundo", extrudar_z(contorno, z0, z1))
+    else:
+        pc.add("fundo", c, largura - c, rod + c, alt - c, z0, z1)
 
 
 def _tampo_da_caixa(

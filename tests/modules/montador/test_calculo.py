@@ -50,15 +50,15 @@ def test_calculo_igual_ao_caso_compartilhado(caso):
 
 
 def test_lista_de_corte_da_caixa():
-    """Caixa simples: 2 laterais, base, tampo, prateleira e fundo HDF de 3 mm."""
+    """Caixa simples: 2 laterais, base, tampo, prateleira na frente do fundo e fundo no canal."""
     pecas = lista_de_corte(projeto(caixa()))
     assert [(p.nome, p.c, p.l, p.esp, p.mat) for p in pecas] == [
         ("Lateral 1", 700, 500, 18, "mdf"),
         ("Lateral 2", 700, 500, 18, "mdf"),
         ("Base", 764, 500, 18, "mdf"),
         ("Tampo", 764, 500, 18, "mdf"),
-        ("Prateleira 1", 762, 480, 18, "mdf"),
-        ("Fundo 1", 796, 696, 3, "hdf"),
+        ("Prateleira 1", 762, 467, 18, "mdf"),
+        ("Fundo 1", 780, 680, 3, "hdf"),
     ]
     assert [p.n for p in pecas] == [1, 2, 3, 4, 5, 6]
     assert pecas[0].fita == 700 and pecas[-1].fita == 0

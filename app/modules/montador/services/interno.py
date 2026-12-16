@@ -40,6 +40,7 @@ class Vao:
     y0: float
     y1: float
     prof: float
+    z0: float = 0
 
 
 def item_da_coluna(el: CaixaBase, v: int) -> ItemInterno:
@@ -56,7 +57,7 @@ def trilho_interno(prof: float, e: float) -> int:
 
 def _prateleira(add: Adicionar, c: Vao, y: float, e: float) -> None:
     """Prateleira inteira na coluna, 20 mm mais rasa que a caixa."""
-    add("prateleira", c.x0 + 1, c.x1 - 1, y, y + e, 0, c.prof - RECUO)
+    add("prateleira", c.x0 + 1, c.x1 - 1, y, y + e, c.z0, c.prof - RECUO)
 
 
 def _prateleiras_entre(add: Adicionar, c: Vao, y0: float, y1: float, n: int, e: float) -> None:
@@ -89,8 +90,8 @@ def _gavetas_internas(add: Adicionar, c: Vao, g: int, e: float, k0: int) -> floa
     x0, x1, zf = c.x0 + CALCO, c.x1 - CALCO, c.prof - RECUO
     tl = trilho_interno(c.prof, e)
     topo = c.y0 + g * ALTURA_GAVETA + (g - 1) * 3
-    add("calco", c.x0, x0, c.y0, topo, 0, zf)
-    add("calco", x1, c.x1, c.y0, topo, 0, zf)
+    add("calco", c.x0, x0, c.y0, topo, c.z0, zf)
+    add("calco", x1, c.x1, c.y0, topo, c.z0, zf)
     for k in range(g):
         y0 = c.y0 + k * (ALTURA_GAVETA + 3)
         y1, sai = y0 + ALTURA_GAVETA, {"gaveta": k0 + k + 1}
@@ -132,7 +133,7 @@ def pecas_do_interno(add: Adicionar, c: Vao, item: ItemInterno, e: float, k0: in
     elif tipo == "cabideiro_gaveteiro":
         g = min(4, max(1, item.gavetas))
         base = _gavetas_internas(add, c, g, e, k0)
-        sub = Vao(c.x0, c.x1, base, c.y1, c.prof)
+        sub = Vao(c.x0, c.x1, base, c.y1, c.prof, c.z0)
         _cabide_no_topo(add, sub, c.y1, min(1000, c.y1 - base - DO_TUBO), e)
         return g
     elif tipo == "sapateira":
