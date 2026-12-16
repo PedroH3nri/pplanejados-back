@@ -49,3 +49,9 @@ No interno do guarda-roupa:
 
 - `geometria.json` ganhou dois casos "guarda-roupa com interno: ..." (cabideiros, gaveteiro interno e
   sapateira) e `calculo.json` um caso com os dois juntos (tubo oval, suportes e corrediças), gerados pelo back.
+
+Nos pontos da parede com tamanho:
+
+- `conexoes.json` ganhou o caso "planta: pontos com tamanho e zona morta" (recorte da tomada com a medida,
+  zona morta do interruptor e da luz, frente livre do quadro), e o detalhe de cada ponto agora diz onde ele
+  está na parede.
