@@ -2278,7 +2278,7 @@
       "e2"
      ],
      "titulo": "Recorte para tomada",
-     "detalhe": "Tomada da parede A atrás de Móvel m1: recorte no fundo para alcançar.",
+     "detalhe": "Tomada da parede A (700 mm da esquerda, 300 mm do chão) atrás de Móvel m1: recorte no fundo para alcançar.",
      "correcao": null
     }
    ]
@@ -2865,6 +2865,555 @@
      ],
      "titulo": "Cuba longe do esgoto",
      "detalhe": "Nenhum ponto de esgoto marcado na planta para a cuba de Móvel m1 (eletrodoméstico).",
+     "correcao": null
+    }
+   ]
+  }
+ },
+ {
+  "nome": "planta: pontos com tamanho e zona morta",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 3600,
+    "P": 2800,
+    "A": 2700,
+    "planta": {
+     "cantos": [
+      [
+       0,
+       0
+      ],
+      [
+       3600,
+       0
+      ],
+      [
+       3600,
+       2800
+      ],
+      [
+       0,
+       2800
+      ]
+     ],
+     "pe_direito": 2700,
+     "pontos": [
+      {
+       "id": "q1",
+       "parede": 0,
+       "tipo": "tomada",
+       "x": 700,
+       "y": 300,
+       "variante": "4x2",
+       "ocupa": {
+        "largura": 100,
+        "altura": 50
+       },
+       "sai": 10
+      },
+      {
+       "id": "q2",
+       "parede": 0,
+       "tipo": "interruptor",
+       "x": 2500,
+       "y": 960,
+       "ocupa": {
+        "largura": 50,
+        "altura": 100
+       },
+       "zona": 150
+      },
+      {
+       "id": "q3",
+       "parede": 0,
+       "tipo": "quadro",
+       "x": 3000,
+       "y": 1500,
+       "variante": "24",
+       "ocupa": {
+        "largura": 400,
+        "altura": 500
+       }
+      },
+      {
+       "id": "q4",
+       "parede": 0,
+       "tipo": "luz",
+       "x": 1000,
+       "y": 2100,
+       "variante": "arandela",
+       "ocupa": {
+        "largura": 150,
+        "altura": 150
+       },
+       "zona": 150,
+       "sai": 120
+      },
+      {
+       "id": "q5",
+       "parede": 0,
+       "tipo": "tomada",
+       "x": 1600,
+       "y": 1100,
+       "ocupa": {
+        "largura": 100,
+        "altura": 100
+       },
+       "zona": 30
+      }
+     ]
+    }
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Cozinha"
+    },
+    {
+     "id": "m2",
+     "nome": "Torre"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "L": 2200,
+     "A": 850,
+     "P": 540,
+     "x": 500,
+     "y": 0,
+     "z": 0
+    },
+    {
+     "id": "e2",
+     "movel": "m1",
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "L": 800,
+     "A": 700,
+     "P": 350,
+     "x": 600,
+     "y": 1800,
+     "z": 0
+    },
+    {
+     "id": "e3",
+     "movel": "m2",
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "L": 400,
+     "A": 1800,
+     "P": 400,
+     "x": 2900,
+     "y": 0,
+     "z": 500
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "4 pontos para conferir",
+   "pontos_para_conferir": 4,
+   "conexoes": [
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Cozinha: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Ponto escondido",
+     "detalhe": "Ponto de luz da parede A (1.000 mm da esquerda, 2.100 mm do chão) fica escondido atrás de Cozinha. A zona morta em volta é de 150 mm.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Recorte para tomada",
+     "detalhe": "Tomada da parede A (700 mm da esquerda, 300 mm do chão) atrás de Cozinha: recorte de 120 × 70 mm no fundo.",
+     "correcao": null
+    },
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e1",
+      "e2"
+     ],
+     "titulo": "Ponto escondido",
+     "detalhe": "Interruptor da parede A (2.500 mm da esquerda, 960 mm do chão) fica escondido atrás de Cozinha. A zona morta em volta é de 150 mm.",
+     "correcao": null
+    },
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e3"
+     ],
+     "titulo": "Afastado da parede",
+     "detalhe": "Torre está a 300 mm da parede B.",
+     "correcao": {
+      "texto": "Encostar na parede",
+      "movel": "m2",
+      "dx": 300.0,
+      "dy": 0,
+      "dz": 0.0
+     }
+    },
+    {
+     "tipo": "aviso",
+     "ids": [
+      "e3"
+     ],
+     "titulo": "Ponto escondido",
+     "detalhe": "Quadro de luz da parede A (3.000 mm da esquerda, 1.500 mm do chão) fica escondido atrás de Torre. A frente dele precisa de 700 mm livres.",
+     "correcao": null
+    }
+   ]
+  }
+ },
+ {
+  "nome": "auditoria: folha da porta, tapete, testeira, mural e revestimento",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 6000,
+    "P": 3000,
+    "A": 2700,
+    "planta": {
+     "cantos": [
+      [
+       0,
+       0
+      ],
+      [
+       6000,
+       0
+      ],
+      [
+       6000,
+       3000
+      ],
+      [
+       0,
+       3000
+      ]
+     ],
+     "pe_direito": 2700,
+     "aberturas": [
+      {
+       "id": "porta",
+       "tipo": "porta",
+       "parede": 0,
+       "x": 200,
+       "largura": 800,
+       "altura": 2100,
+       "peitoril": 0,
+       "lado": "esq",
+       "abre": "dentro"
+      }
+     ]
+    }
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Tapete fora da folha",
+     "solto": "chao"
+    },
+    {
+     "id": "m2",
+     "nome": "Tapete na folha",
+     "solto": "chao"
+    },
+    {
+     "id": "m3",
+     "nome": "Balcão"
+    },
+    {
+     "id": "m4",
+     "nome": "Aéreo"
+    },
+    {
+     "id": "m5",
+     "nome": "Testeira"
+    },
+    {
+     "id": "m6",
+     "nome": "Mural"
+    },
+    {
+     "id": "m7",
+     "nome": "Prateleiras"
+    },
+    {
+     "id": "m8",
+     "nome": "Cimento"
+    },
+    {
+     "id": "m9",
+     "nome": "Mesa"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "tipo": "aparelho",
+     "ap": "tapete",
+     "x": 850,
+     "y": 0,
+     "z": 650,
+     "L": 650,
+     "A": 12,
+     "P": 750
+    },
+    {
+     "id": "e2",
+     "movel": "m2",
+     "tipo": "aparelho",
+     "ap": "tapete",
+     "x": 300,
+     "y": 0,
+     "z": 300,
+     "L": 400,
+     "A": 12,
+     "P": 600
+    },
+    {
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "id": "e3",
+     "movel": "m3",
+     "x": 2000,
+     "y": 0,
+     "z": 0,
+     "L": 800,
+     "A": 850,
+     "P": 550
+    },
+    {
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "id": "e4",
+     "movel": "m4",
+     "x": 2000,
+     "y": 1500,
+     "z": 0,
+     "L": 800,
+     "A": 700,
+     "P": 350
+    },
+    {
+     "id": "e5",
+     "movel": "m5",
+     "tipo": "painel",
+     "orient": "vertical",
+     "x": 2000,
+     "y": 2200,
+     "z": 250,
+     "L": 800,
+     "A": 100,
+     "P": 18,
+     "e": 18
+    },
+    {
+     "id": "e6",
+     "movel": "m6",
+     "tipo": "painel",
+     "orient": "vertical",
+     "x": 3200,
+     "y": 900,
+     "z": 0,
+     "L": 500,
+     "A": 500,
+     "P": 12,
+     "e": 12
+    },
+    {
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "id": "e7",
+     "movel": "m7",
+     "x": 3200,
+     "y": 1450,
+     "z": 0,
+     "L": 500,
+     "A": 350,
+     "P": 300
+    },
+    {
+     "id": "e8",
+     "movel": "m8",
+     "tipo": "aparelho",
+     "ap": "parede",
+     "x": 4200,
+     "y": 0,
+     "z": 0,
+     "L": 800,
+     "A": 2700,
+     "P": 8
+    },
+    {
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "id": "e9",
+     "movel": "m9",
+     "x": 4200,
+     "y": 0,
+     "z": 8,
+     "L": 800,
+     "A": 750,
+     "P": 600
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "1 ponto para conferir",
+   "pontos_para_conferir": 1,
+   "conexoes": [
+    {
+     "tipo": "ok",
+     "ids": [
+      "e4",
+      "e5"
+     ],
+     "titulo": "Apoio",
+     "detalhe": "Testeira apoiada sobre Aéreo. Fixar com cantoneira por baixo e silicone.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e3",
+      "e4"
+     ],
+     "titulo": "Vão de 650 mm",
+     "detalhe": "Entre Balcão e Aéreo. Dentro do mínimo do projeto (600 mm).",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1"
+     ],
+     "titulo": "Solto",
+     "detalhe": "Tapete fora da folha: peças soltas, fora da marcenaria.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Solto",
+     "detalhe": "Tapete na folha: peças soltas, fora da marcenaria.",
+     "correcao": null
+    },
+    {
+     "tipo": "erro",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Na frente da porta",
+     "detalhe": "Tapete na folha fica na passagem da porta da parede A.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e3"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Balcão: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e4"
+     ],
+     "titulo": "Pendurado na parede",
+     "detalhe": "Aéreo: trilho de aço e 2 suportes reguláveis por módulo, bucha 8 na alvenaria.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e5"
+     ],
+     "titulo": "Pendurado na parede",
+     "detalhe": "Testeira: trilho de aço e 2 suportes reguláveis por módulo, bucha 8 na alvenaria.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e6"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Mural: rodabanca de 100 mm e silicone na junta com a parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e7"
+     ],
+     "titulo": "Pendurado na parede",
+     "detalhe": "Prateleiras: trilho de aço e 2 suportes reguláveis por módulo, bucha 8 na alvenaria.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e8"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Cimento: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e9"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Mesa: sapatas reguláveis e 2 cantoneiras na parede.",
      "correcao": null
     }
    ]

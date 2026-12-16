@@ -168,3 +168,42 @@ def test_movel_em_cima_da_coluna_solta():
     assert "Bate na coluna" in titulos(conf, "erro")
     planta["colunas"][0]["x"] = 2000
     assert "Bate na coluna" not in titulos(conferir(projeto([caixa("e1", "m1")], planta=planta)))
+
+
+def _com_ponto(ponto, elemento=None):
+    """Conferência de um balcão de 800 × 850 encostado na parede A com um ponto nela."""
+    planta = {"cantos": [[0, 0], [3000, 0], [3000, 2200], [0, 2200]], "pontos": [ponto]}
+    return conferir(projeto([elemento or caixa("e1", "m1")], planta=planta))
+
+
+def test_ponto_com_tamanho_conta_a_borda_e_nao_so_o_centro():
+    """Quadro com o centro fora do balcão, mas a borda dentro dele, fica escondido."""
+    quadro = {"id": "q", "parede": 0, "x": 900, "y": 1000, "tipo": "quadro"}
+    assert "Ponto escondido" not in titulos(_com_ponto(quadro))
+    com_tamanho = quadro | {"x": 900, "y": 1000, "ocupa": {"largura": 300, "altura": 400}}
+    assert "Ponto escondido" in titulos(_com_ponto(com_tamanho))
+
+
+def test_zona_morta_em_volta_do_ponto_tambem_precisa_ficar_livre():
+    """Interruptor 60 mm acima do balcão passa; com 150 mm de zona morta, fica escondido."""
+    interruptor = {"id": "i", "parede": 0, "x": 400, "y": 960, "tipo": "interruptor"}
+    interruptor["ocupa"] = {"largura": 50, "altura": 100}
+    assert "Ponto escondido" not in titulos(_com_ponto(interruptor))
+    assert "Ponto escondido" in titulos(_com_ponto(interruptor | {"zona": 150}))
+
+
+def test_frente_do_quadro_precisa_de_700_mm_livres():
+    """Mesa a 300 mm da parede, na frente do quadro, tapa o acesso."""
+    quadro = {"id": "q", "parede": 0, "x": 400, "y": 600, "tipo": "quadro"}
+    quadro["ocupa"] = {"largura": 300, "altura": 350}
+    longe = caixa("e1", "m1", z=300, P=400)
+    assert "Ponto escondido" in titulos(_com_ponto(quadro, longe))
+    assert "Ponto escondido" not in titulos(_com_ponto(quadro | {"ocupa": None}, longe))
+
+
+def test_recorte_da_tomada_sai_com_a_medida():
+    """Tomada 4x2 atrás do balcão pede recorte de 120 × 70 mm."""
+    tomada = {"id": "t", "parede": 0, "x": 400, "y": 300, "tipo": "tomada"}
+    tomada["ocupa"] = {"largura": 100, "altura": 50}
+    conf = _com_ponto(tomada)
+    assert any("recorte de 120 × 70 mm" in c.detalhe for c in conf.conexoes)

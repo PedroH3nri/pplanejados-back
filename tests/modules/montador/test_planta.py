@@ -195,3 +195,33 @@ def test_peca_da_hidraulica_com_campo_errado_e_recusada(ponto):
     """Box sem fundo, fundo fora do box, dupla fora da cuba e tipo desconhecido não passam."""
     with pytest.raises(ValidationError):
         _com_pontos({"id": "p1", "parede": 0, "x": 1000, "y": 0} | ponto)
+
+
+def test_ponto_guarda_tamanho_zona_e_quanto_sai():
+    """Tomada 4x2 com zona morta e saída guarda tudo; sem esses campos, nada a mais."""
+    tomada = {"id": "t", "parede": 0, "x": 500, "y": 300, "tipo": "tomada", "variante": "4x2"}
+    tomada |= {"ocupa": {"largura": 100, "altura": 50}, "zona": 20, "sai": 10}
+    ponto = _com_pontos(tomada).model_dump(mode="json")["pontos"][0]
+    assert ponto["ocupa"] == {"largura": 100, "altura": 50} and ponto["zona"] == 20
+
+
+@pytest.mark.parametrize(
+    ("ponto", "erro"),
+    [
+        ({"x": 3580}, "passa do fim"),
+        ({"x": 20}, "passa do começo"),
+        ({"y": 2780}, "passa do teto"),
+        ({"y": 10}, "passaria do chão"),
+    ],
+)
+def test_ponto_com_tamanho_nao_passa_da_parede(ponto, erro):
+    """Um quadro de 300 × 400 não pode sair da parede A (3.600 × 2.700) por nenhum lado."""
+    quadro = {"id": "q", "parede": 0, "x": 1000, "y": 1500, "tipo": "quadro"}
+    with pytest.raises(ValidationError, match=erro):
+        _com_pontos(quadro | {"ocupa": {"largura": 300, "altura": 400}} | ponto)
+
+
+def test_tamanho_do_ponto_nao_vale_para_peca():
+    """Vaso não tem tamanho de ponto nem zona morta (a peça tem as próprias medidas)."""
+    with pytest.raises(ValidationError):
+        _com_pontos({"id": "v", "parede": 0, "x": 1000, "y": 0, "tipo": "vaso", "zona": 100})
