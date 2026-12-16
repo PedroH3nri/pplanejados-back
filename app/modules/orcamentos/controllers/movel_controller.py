@@ -7,14 +7,16 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
-from app.modules.montador.dtos.orcamento import FotoObra, Retrato
+from app.modules.montador.dtos.orcamento import FotoObra, RenderDoItem, Retrato
 from app.modules.montador.models.orcamento import MontadorRetrato
+from app.modules.montador.services import renders
 from app.modules.orcamentos.dtos.movel_dtos import (
     DiferencaMovel,
     FotoObraEntrada,
     MovelEntrada,
     MovelSaida,
     ProjetoMovel,
+    RenderEntrada,
 )
 from app.modules.orcamentos.services import movel_service as servico
 from app.modules.orcamentos.services import orcamento_service as orcamentos
@@ -130,6 +132,56 @@ def fotos_obra(
         return servico.fotos_obra(sessao, usuario, orcamento_id, item)
 
 
+@router.post("/{orcamento_id}/moveis/{item}/renders", status_code=status.HTTP_201_CREATED)
+def guardar_render(
+    orcamento_id: uuid.UUID,
+    item: int,
+    entrada: RenderEntrada,
+    usuario: Editor,
+    sessao: SessaoBanco,
+    request: Request,
+) -> RenderDoItem:
+    """Põe a imagem do render na folha da proposta do item."""
+    with _erros():
+        return servico.guardar_render(
+            sessao, usuario, orcamento_id, item, entrada.model_dump(), ip_cliente(request)
+        )
+
+
+@router.get("/{orcamento_id}/moveis/{item}/renders")
+def renders_do_item(
+    orcamento_id: uuid.UUID, item: int, usuario: Leitor, sessao: SessaoBanco
+) -> list[RenderDoItem]:
+    """Imagens de render do item."""
+    with _erros():
+        return servico.renders_do_orcamento(sessao, usuario, orcamento_id, item)
+
+
+@router.get("/{orcamento_id}/renders")
+def renders_do_orcamento(
+    orcamento_id: uuid.UUID, usuario: Leitor, sessao: SessaoBanco
+) -> list[RenderDoItem]:
+    """Imagens de render de todos os itens, para a folha da proposta."""
+    with _erros():
+        return servico.renders_do_orcamento(sessao, usuario, orcamento_id)
+
+
+@router.delete(
+    "/{orcamento_id}/moveis/{item}/renders/{render_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+def remover_render(
+    orcamento_id: uuid.UUID,
+    item: int,
+    render_id: int,
+    usuario: Editor,
+    sessao: SessaoBanco,
+    request: Request,
+) -> None:
+    """Tira a imagem da proposta do item."""
+    with _erros():
+        servico.remover_render(sessao, usuario, orcamento_id, item, render_id, ip_cliente(request))
+
+
 def _saida(sessao: SessaoBanco, usuario: Usuario, retrato: Retrato) -> MovelSaida:
     """Item para a tela; custo e margem só para quem vê custos."""
     ve_custos = pode(usuario.perfil, Acao.VER_CUSTOS)
@@ -162,6 +214,9 @@ def _erros() -> Iterator[None]:
         orcamentos.ComodoNaoEncontrado: (404, "Cômodo não encontrado."),
         servico.ItemNaoEncontrado: (404, "Móvel não encontrado neste orçamento."),
         orcamentos.OrcamentoFechado: (409, "Orçamento já enviado: não muda mais."),
+        renders.LimiteDeRendersError: (422, "Este móvel já tem 6 imagens na proposta."),
+        renders.RenderNaoEncontradoError: (404, "Imagem não encontrada neste móvel."),
+        renders.SemPermissaoError: (403, "Seu perfil não usa o montador."),
     }
     try:
         yield
