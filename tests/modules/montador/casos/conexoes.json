@@ -3093,5 +3093,330 @@
     }
    ]
   }
+ },
+ {
+  "nome": "auditoria: folha da porta, tapete, testeira, mural e revestimento",
+  "projeto": {
+   "nome": "Teste",
+   "amb": {
+    "L": 6000,
+    "P": 3000,
+    "A": 2700,
+    "planta": {
+     "cantos": [
+      [
+       0,
+       0
+      ],
+      [
+       6000,
+       0
+      ],
+      [
+       6000,
+       3000
+      ],
+      [
+       0,
+       3000
+      ]
+     ],
+     "pe_direito": 2700,
+     "aberturas": [
+      {
+       "id": "porta",
+       "tipo": "porta",
+       "parede": 0,
+       "x": 200,
+       "largura": 800,
+       "altura": 2100,
+       "peitoril": 0,
+       "lado": "esq",
+       "abre": "dentro"
+      }
+     ]
+    }
+   },
+   "moveis": [
+    {
+     "id": "m1",
+     "nome": "Tapete fora da folha",
+     "solto": "chao"
+    },
+    {
+     "id": "m2",
+     "nome": "Tapete na folha",
+     "solto": "chao"
+    },
+    {
+     "id": "m3",
+     "nome": "Balcão"
+    },
+    {
+     "id": "m4",
+     "nome": "Aéreo"
+    },
+    {
+     "id": "m5",
+     "nome": "Testeira"
+    },
+    {
+     "id": "m6",
+     "nome": "Mural"
+    },
+    {
+     "id": "m7",
+     "nome": "Prateleiras"
+    },
+    {
+     "id": "m8",
+     "nome": "Cimento"
+    },
+    {
+     "id": "m9",
+     "nome": "Mesa"
+    }
+   ],
+   "elementos": [
+    {
+     "id": "e1",
+     "movel": "m1",
+     "tipo": "aparelho",
+     "ap": "tapete",
+     "x": 850,
+     "y": 0,
+     "z": 650,
+     "L": 650,
+     "A": 12,
+     "P": 750
+    },
+    {
+     "id": "e2",
+     "movel": "m2",
+     "tipo": "aparelho",
+     "ap": "tapete",
+     "x": 300,
+     "y": 0,
+     "z": 300,
+     "L": 400,
+     "A": 12,
+     "P": 600
+    },
+    {
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "id": "e3",
+     "movel": "m3",
+     "x": 2000,
+     "y": 0,
+     "z": 0,
+     "L": 800,
+     "A": 850,
+     "P": 550
+    },
+    {
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "id": "e4",
+     "movel": "m4",
+     "x": 2000,
+     "y": 1500,
+     "z": 0,
+     "L": 800,
+     "A": 700,
+     "P": 350
+    },
+    {
+     "id": "e5",
+     "movel": "m5",
+     "tipo": "painel",
+     "orient": "vertical",
+     "x": 2000,
+     "y": 2200,
+     "z": 250,
+     "L": 800,
+     "A": 100,
+     "P": 18,
+     "e": 18
+    },
+    {
+     "id": "e6",
+     "movel": "m6",
+     "tipo": "painel",
+     "orient": "vertical",
+     "x": 3200,
+     "y": 900,
+     "z": 0,
+     "L": 500,
+     "A": 500,
+     "P": 12,
+     "e": 12
+    },
+    {
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "id": "e7",
+     "movel": "m7",
+     "x": 3200,
+     "y": 1450,
+     "z": 0,
+     "L": 500,
+     "A": 350,
+     "P": 300
+    },
+    {
+     "id": "e8",
+     "movel": "m8",
+     "tipo": "aparelho",
+     "ap": "parede",
+     "x": 4200,
+     "y": 0,
+     "z": 0,
+     "L": 800,
+     "A": 2700,
+     "P": 8
+    },
+    {
+     "tipo": "caixa",
+     "e": 18,
+     "N": 1,
+     "n": 0,
+     "fundo": false,
+     "id": "e9",
+     "movel": "m9",
+     "x": 4200,
+     "y": 0,
+     "z": 8,
+     "L": 800,
+     "A": 750,
+     "P": 600
+    }
+   ]
+  },
+  "esperado": {
+   "resumo": "1 ponto para conferir",
+   "pontos_para_conferir": 1,
+   "conexoes": [
+    {
+     "tipo": "ok",
+     "ids": [
+      "e4",
+      "e5"
+     ],
+     "titulo": "Apoio",
+     "detalhe": "Testeira apoiada sobre Aéreo. Fixar com cantoneira por baixo e silicone.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e3",
+      "e4"
+     ],
+     "titulo": "Vão de 650 mm",
+     "detalhe": "Entre Balcão e Aéreo. Dentro do mínimo do projeto (600 mm).",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e1"
+     ],
+     "titulo": "Solto",
+     "detalhe": "Tapete fora da folha: peças soltas, fora da marcenaria.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Solto",
+     "detalhe": "Tapete na folha: peças soltas, fora da marcenaria.",
+     "correcao": null
+    },
+    {
+     "tipo": "erro",
+     "ids": [
+      "e2"
+     ],
+     "titulo": "Na frente da porta",
+     "detalhe": "Tapete na folha fica na passagem da porta da parede A.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e3"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Balcão: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e4"
+     ],
+     "titulo": "Pendurado na parede",
+     "detalhe": "Aéreo: trilho de aço e 2 suportes reguláveis por módulo, bucha 8 na alvenaria.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e5"
+     ],
+     "titulo": "Pendurado na parede",
+     "detalhe": "Testeira: trilho de aço e 2 suportes reguláveis por módulo, bucha 8 na alvenaria.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e6"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Mural: rodabanca de 100 mm e silicone na junta com a parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e7"
+     ],
+     "titulo": "Pendurado na parede",
+     "detalhe": "Prateleiras: trilho de aço e 2 suportes reguláveis por módulo, bucha 8 na alvenaria.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e8"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Cimento: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    },
+    {
+     "tipo": "ok",
+     "ids": [
+      "e9"
+     ],
+     "titulo": "Encostado na parede",
+     "detalhe": "Mesa: sapatas reguláveis e 2 cantoneiras na parede.",
+     "correcao": null
+    }
+   ]
+  }
  }
 ]

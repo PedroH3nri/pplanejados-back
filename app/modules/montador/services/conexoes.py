@@ -4,6 +4,7 @@ Segue as regras do protótipo aprovado. Os vãos mínimos (bancada e aéreo, sob
 são do projeto, não fixos.
 """
 
+import math
 import re
 from dataclasses import dataclass
 
@@ -28,6 +29,10 @@ CORREDOR_MIN, CORREDOR_BOM, CORREDOR_LONGE = 900, 1000, 1300
 LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 ENCOSTADO = 30
 FRENTE_JANELA, PASSAGEM, ALCANCE_TETO = 100, 600, 700
+# tapete e o que fica rente ao chão não fecham a passagem; só a folha da porta, rente ao piso
+RENTE_AO_CHAO = 20
+# livre na frente da porta, como o batente dos motores (a folha que abre para dentro conta à parte)
+FRENTE_PORTA = 400
 CUBA_ATE, COOKTOP_ATE = 600, 1000
 NOME_PONTO = {
     "tomada": "Tomada",
@@ -258,12 +263,18 @@ def _vaos(amb: _Ambiente) -> list[Conexao]:
     return out
 
 
+def _chapa_em_pe(el: Elemento) -> bool:
+    """Chapa em pé (painel de parede, mural, pé lateral): não é bancada para medir vão."""
+    return isinstance(el, Painel) and el.orient != "horizontal"
+
+
 def _logo_abaixo(amb: _Ambiente, up: Elemento, u: Caixa) -> Elemento | None:
     """Elemento de outro móvel mais alto que fica embaixo do suspenso."""
     abaixo = [
         o
         for o in amb.els
         if amb.movel_de(o) != amb.movel_de(up)
+        and not _chapa_em_pe(o)
         and o.id in amb.caixa
         and amb.caixa[o.id].y1 <= u.y0 + 1
         and _sobre(amb.caixa[o.id], u)
@@ -277,6 +288,8 @@ def _vao(amb: _Ambiente, up: Elemento, u: Caixa, baixo: Elemento) -> list[Conexa
     if _ap(baixo, "geladeira"):
         return [_sobre_geladeira(amb, up, vao, mid, ids)]
     if isinstance(baixo, Aparelho) and baixo.ap != "fogao":
+        return []
+    if vao <= 2:
         return []
     if _ap(up, "pendente", "barra", "parede", "tv"):
         return []
@@ -523,11 +536,35 @@ def _parede_mais_perto(amb: _Ambiente, c: Caixa) -> tuple[Parede, float]:
     )
 
 
+def _no_revestimento(amb: _Ambiente, m: Movel, c: Caixa) -> bool:
+    """O móvel encosta num revestimento de parede (cimento, tijolinho) de outro móvel."""
+    for e in amb.els:
+        b = amb.caixa.get(e.id)
+        if amb.movel_de(e) == m.id or not b or not _ap(e, "parede"):
+            continue
+        folga = max(b.x0 - c.x1, c.x0 - b.x1, b.z0 - c.z1, c.z0 - b.z1)
+        if folga <= 2 and min(b.y1, c.y1) - max(b.y0, c.y0) > 2:
+            return True
+    return False
+
+
+def _apoiado_em_outro(amb: _Ambiente, m: Movel, c: Caixa) -> bool:
+    """O móvel está apoiado sobre outro (testeira sobre o armário): preso nele, não na parede."""
+    return any(
+        amb.movel_de(e) != m.id
+        and e.id in amb.caixa
+        and abs(amb.caixa[e.id].y1 - c.y0) <= 2
+        and _sobre(amb.caixa[e.id], c)
+        for e in amb.els
+    )
+
+
 def _na_parede_da_planta(amb: _Ambiente, m: Movel, c: Caixa, ids: list[str], nome: str) -> Conexao:
     """Móvel preso na parede mais perto dele na planta; avisa se ficou afastado."""
     p, d = _parede_mais_perto(amb, c)
     dentro_todo = all(dentro(amb.amb.planta, x, z) for x, z in _cantos(c))
-    if d > 2 and dentro_todo:
+    solto_da_parede = not _no_revestimento(amb, m, c) and not _apoiado_em_outro(amb, m, c)
+    if d > 2 and dentro_todo and solto_da_parede:
         reta = abs(p.u[0]) > 0.999 or abs(p.u[1]) > 0.999
         correcao = (
             Correcao(
@@ -567,10 +604,12 @@ def _contra_a_planta(amb: _Ambiente, m: Movel, ids: list[str], nome: str) -> lis
     """
     planta, out = amb.amb.planta, []
     ps = paredes(planta.cantos)
+    cortina = all(_ap(e, "cortina") for e in amb.els if amb.movel_de(e) == m.id)
     for c in amb.caixas_do_movel(m.id):
         out += _pilares_e_colunas(planta, ps, c, ids, nome)
         for o in planta.aberturas:
-            out += _abertura(ps[o.parede], o, c, ids, nome)
+            if not (cortina and o.tipo == "janela"):
+                out += _abertura(ps[o.parede], o, c, ids, nome)
         for d in planta.detalhes:
             if d.tipo in ("viga", "rebaixo"):
                 out += _teto_baixo(planta, ps[d.parede], d, c, m.id, ids, nome)
@@ -595,6 +634,15 @@ def _pilares_e_colunas(planta, ps: list[Parede], c: Caixa, ids: list[str], nome:
     return out
 
 
+def _na_folha(p: Parede, o, c: Caixa) -> bool:
+    """A folha da porta varre a caixa (quarto de círculo a partir da dobradiça), olhando de cima."""
+    q = _faixa(p, o.x, o.x + o.largura, 0, o.largura)
+    x0, x1, z0, z1 = max(c.x0, q.x0), min(c.x1, q.x1), max(c.z0, q.z0), min(c.z1, q.z1)
+    hx, hz = p.ponto(o.x if o.lado == "esq" else o.x + o.largura, 0)
+    dx, dz = min(max(hx, x0), x1) - hx, min(max(hz, z0), z1) - hz
+    return math.hypot(dx, dz) < o.largura - 2
+
+
 def _abertura(p: Parede, o, c: Caixa, ids: list[str], nome: str) -> list[Conexao]:
     """Móvel na passagem de porta ou vão, ou na frente da janela."""
     letra = LETRAS[p.i]
@@ -607,8 +655,15 @@ def _abertura(p: Parede, o, c: Caixa, ids: list[str], nome: str) -> list[Conexao
             f"{nome} fica na frente da janela da parede {letra} (peitoril de {mm(o.peitoril)} mm)."
         )
         return [Conexao(tipo="aviso", ids=ids, titulo="Cobre a janela", detalhe=detalhe)]
-    fundo = o.largura if o.tipo == "porta" and o.abre == "dentro" else PASSAGEM
-    if not _no_piso(c, _faixa(p, o.x, o.x + o.largura, 0, fundo)) or c.y0 >= o.altura:
+    giro = o.tipo == "porta" and o.abre == "dentro"
+    frente = FRENTE_PORTA if o.tipo == "porta" else PASSAGEM
+    if c.y0 >= o.altura:
+        return []
+    na_frente = c.y1 > RENTE_AO_CHAO and _no_piso(c, _faixa(p, o.x, o.x + o.largura, 0, frente))
+    na_folha = (
+        giro and _no_piso(c, _faixa(p, o.x, o.x + o.largura, 0, o.largura)) and _na_folha(p, o, c)
+    )
+    if not na_frente and not na_folha:
         return []
     detalhe = f"{nome} fica na passagem {NOME_ABERTURA[o.tipo]} da parede {letra}."
     return [Conexao(tipo="erro", ids=ids, titulo="Na frente da porta", detalhe=detalhe)]
