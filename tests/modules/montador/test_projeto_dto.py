@@ -198,8 +198,34 @@ def test_ambiente_aceita_o_pedido_do_cliente_e_os_tipos_novos():
         assert p.ambiente.pedido.cama == "king"
 
 
+def test_pedido_livre_aceita_texto_itens_com_prioridade_e_largura_da_mesa():
+    """O texto do cliente, os itens com prioridade e a largura da mesa passam no contrato."""
+    pedido = {
+        "texto": "Cama king, TV de 65 e uma poltrona de leitura perto da janela.",
+        "itens": {"cama": "obrigatoria", "tv": "obrigatoria", "poltrona": "se_couber"},
+        "cama": "king",
+        "tv": 65,
+        "mesa_largura": 1400,
+    }
+    p = Projeto.model_validate(projeto(amb={**AMB, "tipo": "quarto_casal", "pedido": pedido}))
+    assert p.ambiente.pedido.itens["poltrona"] == "se_couber"
+    assert p.ambiente.pedido.mesa_largura == 1400
+
+
 @pytest.mark.parametrize(
-    "pedido", [{"cama": "solteiro"}, {"tv": 90}, {"lugares": 3}, {"outra": 1}, {"pessoas": 9}]
+    "pedido",
+    [
+        {"cama": "solteiro"},
+        {"tv": 90},
+        {"lugares": 3},
+        {"outra": 1},
+        {"pessoas": 9},
+        {"itens": {"bicicleta": "obrigatoria"}},
+        {"itens": {"poltrona": "talvez"}},
+        {"texto": "<script>"},
+        {"texto": "x" * 601},
+        {"mesa_largura": 900},
+    ],
 )
 def test_pedido_fora_das_opcoes_e_recusado(pedido):
     """Resposta que não é uma das opções das perguntas não passa."""
