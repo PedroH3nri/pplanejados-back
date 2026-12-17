@@ -214,9 +214,9 @@ def test_pedido_livre_aceita_texto_itens_com_prioridade_e_largura_da_mesa():
 
 def test_pedido_aceita_os_itens_padrao_que_o_cliente_tirou():
     """Cama, criados, guarda-roupa e TV podem sair do pedido (lista "sem")."""
-    pedido = {"sem": ["tv", "criados", "guarda_roupa"]}
+    pedido = {"sem": ["tv", "criados", "guarda_roupa", "brincar"]}
     p = Projeto.model_validate(projeto(amb={**AMB, "tipo": "quarto_casal", "pedido": pedido}))
-    assert p.ambiente.pedido.sem == {"tv", "criados", "guarda_roupa"}
+    assert p.ambiente.pedido.sem == {"tv", "criados", "guarda_roupa", "brincar"}
 
 
 @pytest.mark.parametrize(
