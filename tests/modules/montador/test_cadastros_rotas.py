@@ -42,6 +42,15 @@ def test_marceneiro_cadastra_textura_e_vendas_so_le(client, auth):
     assert r.status_code == 403
 
 
+def test_veio_da_madeira_no_render_e_lamina_fina_ou_marcada(client, auth):
+    h = auth("gerente")
+    url = "/montador/cadastros/texturas/louro-freijo"
+    assert client.put(url, json=TEXTURA, headers=h).json()["lamina"] == "fina"
+    r = client.put(url, json=TEXTURA | {"lamina": "marcada"}, headers=h)
+    assert r.status_code == 200 and r.json()["lamina"] == "marcada"
+    assert client.put(url, json=TEXTURA | {"lamina": "catedral"}, headers=h).status_code == 422
+
+
 def test_id_da_rota_precisa_bater_com_o_corpo(client, auth):
     r = client.put("/montador/cadastros/texturas/outra", json=TEXTURA, headers=auth("gerente"))
     assert r.status_code == 422
