@@ -45,7 +45,7 @@ from app.modules.montador.services.geometria import (
 )
 from app.modules.montador.services.interno import trilho_interno
 
-AREA_CHAPA_PADRAO = 2750 * 1840
+AREA_CHAPA_PADRAO = 2750 * 1850
 PRECO_CHAPA = {
     "mdf": {18: 289, 15: 249, 25: 389},
     "mdp": {18: 219, 15: 189, 25: 279},

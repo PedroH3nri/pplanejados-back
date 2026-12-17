@@ -34,15 +34,15 @@ from app.modules.montador.services.geometria import Peca, corpo_de, pecas_do_ele
 SERRA, REFILO = 4, 10
 SOBRA_MIN_L, SOBRA_MIN_A = 300, 200
 CHAPAS_NOVAS = {
-    "mdf": (2750, 1840),
+    "mdf": (2750, 1850),
     "mdp": (2750, 1850),
     "compensado": (2200, 1600),
-    "hdf": (2750, 1840),
-    "flexivel": (2750, 1840),
+    "hdf": (2750, 1850),
+    "flexivel": (2750, 1850),
 }
 MATERIAIS_CHAPA = set(CHAPAS_NOVAS)
 ESTOQUE_EXEMPLO = (
-    ItemEstoque(id="s1", tipo="chapa", mat="mdf", esp=18, L=2750, A=1840, local="Depósito"),
+    ItemEstoque(id="s1", tipo="chapa", mat="mdf", esp=18, L=2750, A=1850, local="Depósito"),
     ItemEstoque(
         id="s2", tipo="retalho", mat="mdf", esp=18, L=1200, A=900, local="Prateleira de retalhos"
     ),
@@ -54,7 +54,7 @@ ESTOQUE_EXEMPLO = (
         id="s4", tipo="retalho", mat="hdf", esp=3, L=1300, A=900, local="Prateleira de retalhos"
     ),
     ItemEstoque(
-        id="s5", tipo="chapa", mat="mdf", esp=18, tex="freijo", L=2750, A=1840, qtd=2,
+        id="s5", tipo="chapa", mat="mdf", esp=18, tex="freijo", L=2750, A=1850, qtd=2,
         local="Depósito",
     ),
 )  # fmt: skip
@@ -329,6 +329,15 @@ def _fontes(estoque: list[ItemEstoque], mat: str, esp: float, tex: str) -> list[
     ]
 
 
+def medida_da_chapa_nova(
+    estoque: list[ItemEstoque], mat: str, esp: float, tex: str, novas: dict
+) -> tuple[float, float]:
+    """Medida da chapa a comprar: a do produto cadastrado (mesmo sem saldo), senão a padrão."""
+    chapas = [s for s in estoque if s.tipo == "chapa" and s.mat == mat and s.esp == esp]
+    produto = next((s for s in chapas if s.tex == tex), None) or next(iter(chapas), None)
+    return (produto.largura, produto.altura) if produto else novas.get(mat, (2750, 1850))
+
+
 def plano_corte(
     pecas: list[PecaCorte],
     estoque: list[ItemEstoque],
@@ -340,7 +349,7 @@ def plano_corte(
     for p in pecas:
         grupos.setdefault(f"{p.mat}|{numero_js(p.esp)}|{p.tex}", []).append(p)
     fonte = estoque if usar_estoque else []
-    return [_plano_grupo(k, ps, fonte, chapas_novas) for k, ps in grupos.items()]
+    return [_plano_grupo(k, ps, fonte, chapas_novas, estoque) for k, ps in grupos.items()]
 
 
 def numero_js(v: float) -> str:
@@ -349,12 +358,16 @@ def numero_js(v: float) -> str:
 
 
 def _plano_grupo(
-    k: str, pecas: list[PecaCorte], estoque: list[ItemEstoque], novas: dict
+    k: str,
+    pecas: list[PecaCorte],
+    estoque: list[ItemEstoque],
+    novas: dict,
+    cadastro: list[ItemEstoque],
 ) -> GrupoCorte:
     """Plano de um grupo: peças da maior para a menor, abrindo chapas quando não cabem."""
     mat, esp, tex = pecas[0].mat, pecas[0].esp, pecas[0].tex
     fontes = _fontes(estoque, mat, esp, tex)
-    nl, na = novas.get(mat, (2750, 1840))
+    nl, na = medida_da_chapa_nova(cadastro, mat, esp, tex, novas)
     chapas: list[_Chapa] = []
     nao_cabe: list[int] = []
     ordem = sorted(pecas, key=lambda p: (-max(p.c, p.l), -p.c * p.l))

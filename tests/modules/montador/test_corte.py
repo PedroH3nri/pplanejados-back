@@ -30,3 +30,20 @@ def test_plano_igual_ao_prototipo(caso):
             c["sobras"] = [list(s) for s in c["sobras"]]
             c.pop("local")
     assert saida == caso["saida"]
+
+
+def test_chapa_nova_usa_a_medida_do_produto_cadastrado():
+    """Sem saldo, o produto cadastrado dá a medida da chapa a comprar; sem ele, 2750 × 1850."""
+    peca = _peca(
+        {"n": 1, "mat": "mdf", "esp": 18, "tex": "padrao", "c": 2600, "l": 1700, "girar": True}
+    )
+    cadastro = [ItemEstoque(id="p1", tipo="chapa", mat="mdf", esp=18, L=2440, A=1830, qtd=0)]
+    assert plano_corte([peca], [], False)[0].chapas[0].largura == 2750
+    assert plano_corte([peca], [], False)[0].chapas[0].altura == 1850
+    plano = plano_corte([peca], cadastro, False)[0]
+    assert plano.nao_cabe == [1] and not plano.chapas
+    menor = _peca(
+        {"n": 2, "mat": "mdf", "esp": 18, "tex": "padrao", "c": 2000, "l": 1000, "girar": True}
+    )
+    chapa = plano_corte([menor], cadastro, True)[0].chapas[0]
+    assert (chapa.origem, chapa.largura, chapa.altura) == ("comprar", 2440, 1830)
