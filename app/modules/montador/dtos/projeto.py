@@ -127,6 +127,7 @@ class CaixaBase(ElementoBase):
     mat_caixa: Literal["mdf", "mdp", "compensado"] = Field("mdf", alias="matCaixa")
     travessas: bool = False
     interno: Annotated[list[ItemInterno], Field(max_length=11)] | None = None
+    medida_total: bool = Field(False, alias="medidaTotal")
 
     @model_validator(mode="after")
     def checar_minimo_fisico(self) -> Self:

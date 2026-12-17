@@ -29,7 +29,7 @@ from app.modules.montador.dtos.projeto import (
 from app.modules.montador.services.aparelhos import arred
 from app.modules.montador.services.catalogo import TEXTURAS_PADRAO
 from app.modules.montador.services.conexoes import NOME_TIPO
-from app.modules.montador.services.geometria import Peca, pecas_do_elemento
+from app.modules.montador.services.geometria import Peca, corpo_de, pecas_do_elemento
 
 SERRA, REFILO = 4, 10
 SOBRA_MIN_L, SOBRA_MIN_A = 300, 200
@@ -230,7 +230,7 @@ def _niveis(el: Elemento) -> int:
 def _medidas(el: Elemento, p: Peca, mat: str) -> tuple[float, float, float]:
     """Comprimento, largura e espessura da peça (o canto curvo é a chapa flexível aberta)."""
     if p.g == "canto" and isinstance(el, CaixaBase):
-        return arred(el.profundidade), arred(pi / 2 * el.raio), 10
+        return arred(corpo_de(el)), arred(pi / 2 * el.raio), 10
     d = sorted((p.x1 - p.x0, p.y1 - p.y0, p.z1 - p.z0), reverse=True)
     return arred(d[0]), arred(d[1]), 3 if mat == "hdf" else arred(d[2])
 
