@@ -494,6 +494,7 @@ ItemDoPedido = Literal[
     "comoda",
     "estante",
     "espelho",
+    "brincar",
 ]
 PesoDoItem = Literal["obrigatoria", "se_couber"]
 
@@ -503,6 +504,7 @@ class PedidoDoMotor(Contrato):
 
     texto: Annotated[TextoIa, Field(max_length=600)] = ""
     itens: Annotated[dict[ItemDoPedido, PesoDoItem], Field(max_length=20)] | None = None
+    sem: Annotated[set[ItemDoPedido], Field(max_length=20)] | None = None
     mesa_largura: Annotated[int, Field(ge=1000, le=1800)] | None = None
 
     cama: Literal["casal", "queen", "king"] | None = None
