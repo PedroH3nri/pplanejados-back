@@ -71,7 +71,7 @@ REGRAS = (
     ("Dobradiças por altura da porta", "2 até 900, 3 até 1600, 4 até 2200, 5 acima", "Ferragens"),
     ("Fita de borda", "0,45 ou 1 mm, +10% de sobra", "Custo e etiquetas"),
     ("Serra e refilo", "4 mm e 10 mm", "Plano de corte"),
-    ("Chapa nova", "2750 × 1840 mm", "Plano de corte"),
+    ("Chapa nova", "2750 × 1850 mm", "Plano de corte"),
     ("Retalho aproveitável", "a partir de 300 × 200 mm", "Estoque"),
     ("Prateleira", "recuada 20 mm e 2 mm mais estreita", "Montar no vão"),
     ("Força do pistão pela massa da porta", "60, 80, 100 ou 120 N", "Portas basculantes"),

@@ -39,7 +39,7 @@ def retalhos_livres(sessao: Session) -> list[ItemEstoque]:
 
 
 def chapas_inteiras(sessao: Session) -> list[ItemEstoque]:
-    """Chapas inteiras livres (saldo menos reservado) com material, espessura e tamanho."""
+    """Chapas cadastradas; qtd = livres (com zero, ainda dão a medida da chapa nova)."""
     produtos = sessao.scalars(
         select(Produto)
         .where(
@@ -61,9 +61,8 @@ def chapas_inteiras(sessao: Session) -> list[ItemEstoque]:
             tex=produto.textura_id or "padrao",
             L=produto.chapa_largura,
             A=produto.chapa_altura,
-            qtd=min(math.floor(produto.livre), 1000),
+            qtd=max(0, min(math.floor(produto.livre), 1000)),
             local=produto.codigo,
         )
         for produto in produtos
-        if produto.livre >= 1
     ]
