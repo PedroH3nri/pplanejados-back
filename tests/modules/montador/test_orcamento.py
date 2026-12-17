@@ -37,7 +37,7 @@ def test_salvar_cria_item_e_editar_cria_versao_seguinte(sessao):
     v1 = orcamento.salvar_no_orcamento(sessao, "vendas", "ana", pedido(quantidade=2))
     assert (v1.item, v1.versao, v1.quantidade) == (1, 1, 2)
     assert v1.preco_total == pytest.approx(2 * v1.preco_unitario)
-    assert v1.medidas == "800 × 700 × 350 mm"
+    assert v1.medidas == "800 × 700 × 368 mm"
     assert [g.nome for g in v1.materiais][:1] == ["Chapas"]
     maior = {**CAIXA, "L": 1200}
     v2 = orcamento.salvar_no_orcamento(
@@ -119,3 +119,17 @@ def test_biblioteca_guarda_lista_e_abre_copia(sessao):
     assert biblioteca.abrir_movel(sessao, "gerente", 999) is None
     with pytest.raises(biblioteca.SemPermissaoError):
         biblioteca.listar_moveis(sessao, "cliente")
+
+
+def test_medidas_pelas_pecas_sem_puxador_e_sem_nan():
+    """Lateral mede a espessura na largura; porta entra; puxador e geladeira não."""
+    lat = {"tipo": "painel", "orient": "lateral", "y": 0, "z": 0,
+           "L": 600, "A": 820, "P": 560, "e": 18}  # fmt: skip
+    porta = {"id": "e3", "tipo": "porta", "x": 2, "y": 102, "z": 560, "L": 796, "A": 716,
+             "e": 18, "n": 1, "R": 0, "puxModelo": "alca-160"}  # fmt: skip
+    geladeira = {"id": "e4", "tipo": "aparelho", "ap": "geladeira", "x": 900,
+                 "L": 700, "A": 1800, "P": 700}  # fmt: skip
+    elementos = [{**lat, "id": "e1", "x": 0}, {**lat, "id": "e2", "x": 782}, porta, geladeira]
+    projeto = pedido(projeto={"nome": "B", "elementos": elementos}).projeto
+    assert orcamento.medidas_totais(projeto) == "800 × 820 × 578 mm"
+    assert biblioteca.medidas(projeto) == "800 × 820 × 578"
