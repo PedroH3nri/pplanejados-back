@@ -440,18 +440,49 @@ def _corpo_caixa(pc: _Pecas, el: CaixaBase, d: int, n: int) -> None:
     if rod > 0:
         pc.add("rodape", e, largura - e, 0, rod, prof - 50 - e, prof - 50)
     if el.fundo:
-        _fundo_no_canal(pc, largura, alt, rod, e, r)
+        meios = [e + (i + 1) * larg_vao + i * e + e / 2 for i in range(d)]
+        _fundo_no_canal(pc, (largura, alt, rod, e, r), meios)
 
 
-def _fundo_no_canal(pc: _Pecas, largura: float, alt: float, rod: float, e: float, r: float) -> None:
-    """Fundo de 3 mm encaixado no canal das laterais, da base e do tampo, recuado da parede."""
+HDF_UTIL = (2730, 1830)
+
+
+def faixas_do_fundo(
+    x0: float, x1: float, altura: float, meios: list[float]
+) -> list[tuple[float, float]]:
+    """Faixas do fundo: inteiro se cabe na chapa; senão emendado no meio de uma divisória."""
+    g, p = HDF_UTIL
+
+    def cabe(w: float) -> bool:
+        """A faixa de largura w cabe numa chapa de HDF, deitada ou em pé."""
+        return (w <= g and altura <= p) or (w <= p and altura <= g)
+
+    if cabe(x1 - x0) or altura > g:
+        return [(x0, x1)]
+    maximo = g if altura <= p else p
+    faixas, ini = [], x0
+    while x1 - ini > maximo:
+        cabem = [m for m in meios if ini + 1 < m <= ini + maximo]
+        fim = cabem[-1] if cabem else ini + maximo
+        faixas.append((ini, fim))
+        ini = fim
+    faixas.append((ini, x1))
+    return faixas
+
+
+def _fundo_no_canal(
+    pc: _Pecas, medidas: tuple[float, float, float, float, float], meios: list[float]
+) -> None:
+    """Fundo de 3 mm no canal das laterais, da base e do tampo, emendado atrás de divisória."""
+    largura, alt, rod, e, r = medidas
     c = e - min(FUNDO_CANAL, e / 2)
     z0, z1 = FUNDO_RECUO, FUNDO_RECUO + FUNDO_E
     if r > 0:
         contorno = ret_arred(c, largura - c, rod + c, alt - c, max(1, r - c), 6)
         pc.solido("fundo", extrudar_z(contorno, z0, z1))
-    else:
-        pc.add("fundo", c, largura - c, rod + c, alt - c, z0, z1)
+        return
+    for a, b in faixas_do_fundo(c, largura - c, alt - rod - 2 * c, meios):
+        pc.add("fundo", a, b, rod + c, alt - c, z0, z1)
 
 
 def _tampo_da_caixa(
