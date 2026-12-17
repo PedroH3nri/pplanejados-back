@@ -38,6 +38,7 @@ from app.modules.montador.services.corte import nome_elemento, numero_js
 from app.modules.montador.services.geometria import (
     TRILHOS_GAVETA,
     configs_portas,
+    corpo_de,
     modelo_puxador,
     pecas_do_elemento,
     recortes_tampo,
@@ -153,7 +154,8 @@ def _portas_giro(el: Elemento) -> list[ConfigPorta]:
 
 def _trilho(el: Gaveteiro | Gavetas) -> int:
     """Tamanho da corrediça: a maior de 250 a 550 que cabe na profundidade − 10."""
-    return max((t for t in TRILHOS_GAVETA if t <= el.profundidade - 10), default=0)
+    prof = corpo_de(el) if isinstance(el, Gaveteiro) else el.profundidade
+    return max((t for t in TRILHOS_GAVETA if t <= prof - 10), default=0)
 
 
 @dataclass
@@ -219,6 +221,11 @@ def _ferragens_gavetas(fz: _Ferragens, el: Gaveteiro | Gavetas) -> None:
         _grampos(fz, el)
 
 
+def _prof_corpo(el: Caixa | Nicho | Cabideiro) -> float:
+    """Profundidade atrás das frentes (o cabideiro avulso não tem frente)."""
+    return el.profundidade if isinstance(el, Cabideiro) else corpo_de(el)
+
+
 def _espessura(el: Caixa | Nicho | Cabideiro) -> float:
     """Espessura da chapa do elemento (o cabideiro avulso não tem chapa: usa 18)."""
     return 18 if isinstance(el, Cabideiro) else el.espessura
@@ -239,7 +246,7 @@ def _ferragens_interno(fz: _Ferragens, el: Caixa | Nicho | Cabideiro) -> None:
     fz.add("Suporte de tubo oval (flange)", 2 * len(tubos), "un", "um em cada ponta")
     g, tl = (
         sum(1 for p in pecas if p.g == "gav-frente"),
-        trilho_interno(el.profundidade, _espessura(el)),
+        trilho_interno(_prof_corpo(el), _espessura(el)),
     )
     if tl:
         fz.add(f"Corrediça telescópica {tl} mm (par)", g, "par", "um par por gaveta")
@@ -439,7 +446,7 @@ def _custo_interno(ln: _Linhas, cont: _Contagem, el: Caixa | Nicho | Cabideiro) 
     ln.add("Ferragens", "Suporte de tubo oval (par)", pares, "par", 3.5)
     g = sum(1 for p in pecas if p.g == "gav-frente")
     cont.gavetas += g
-    nome = f"Par de trilhos telescópicos {trilho_interno(el.profundidade, _espessura(el))} mm"
+    nome = f"Par de trilhos telescópicos {trilho_interno(_prof_corpo(el), _espessura(el))} mm"
     ln.add("Ferragens", nome, g, "par", 38)
 
 

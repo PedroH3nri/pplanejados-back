@@ -101,10 +101,33 @@ def modelo_puxador(el: Acabamento, puxadores: dict[str, ModeloPuxador] | None) -
     return escolhido or next(iter(catalogo.values()), SEM_PUXADOR)
 
 
+def frente_de(el: Caixa | Nicho | Gaveteiro) -> float:
+    """Quanto as frentes saem na frente do corpo: porta de giro ou gaveta, ou o trilho de correr."""
+    if isinstance(el, Gaveteiro):
+        return el.espessura
+    if not isinstance(el, Caixa) or el.portas <= 0:
+        return 0
+    return 2 * el.espessura + 14 if el.abertura == "correr" else el.espessura
+
+
+def corpo_de(el: Caixa | Nicho | Gaveteiro) -> float:
+    """Profundidade do corpo: com medidaTotal, o P guardado é o do móvel inteiro com as frentes."""
+    return el.profundidade - frente_de(el) if el.medida_total else el.profundidade
+
+
+def _com_corpo[T: (Caixa, Nicho, Gaveteiro)](el: T) -> T:
+    """O elemento com a profundidade do corpo, para desenhar as peças atrás das frentes."""
+    if not el.medida_total or not frente_de(el):
+        return el
+    return el.model_copy(update={"profundidade": corpo_de(el)})
+
+
 def pecas_do_elemento(
     el: Elemento, puxadores: dict[str, ModeloPuxador] | None = None
 ) -> list[Peca]:
     """Devolve as peças do elemento sem giro; puxadores é o catálogo da empresa."""
+    if isinstance(el, Caixa | Nicho | Gaveteiro):
+        el = _com_corpo(el)
     if isinstance(el, Painel):
         return _pecas_painel(el)
     if isinstance(el, Nicho):
