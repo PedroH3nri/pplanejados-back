@@ -20,6 +20,7 @@ class MontadorTextura(Base):
     base: Mapped[str] = mapped_column(String(7))
     veio: Mapped[str] = mapped_column(String(7), default="")
     metal: Mapped[bool] = mapped_column(Boolean, default=False)
+    lamina: Mapped[str] = mapped_column(String(10), default="fina", server_default="fina")
     espessuras: Mapped[str] = mapped_column(String(40), default="")
     adicional: Mapped[float | None] = mapped_column(Numeric(5, 2), nullable=True)
     foto: Mapped[str | None] = mapped_column(Text, nullable=True)
