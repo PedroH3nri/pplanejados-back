@@ -444,7 +444,7 @@ def _corpo_caixa(pc: _Pecas, el: CaixaBase, d: int, n: int) -> None:
         _fundo_no_canal(pc, (largura, alt, rod, e, r), meios)
 
 
-HDF_UTIL = (2730, 1820)
+HDF_UTIL = (2730, 1830)
 
 
 def faixas_do_fundo(

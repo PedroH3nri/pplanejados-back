@@ -42,7 +42,7 @@ def test_fundo_largo_emenda_no_meio_da_divisoria():
     meios = {round((d.x0 + d.x1) / 2, 2) for d in divisorias}
     assert round(f[0].x1, 2) in meios
     assert f[0].x1 == f[1].x0
-    assert all(p.x1 - p.x0 <= 1820 for p in f)
+    assert all(p.x1 - p.x0 <= 1830 for p in f)
 
 
 def test_sem_divisoria_emenda_no_limite_da_chapa():
