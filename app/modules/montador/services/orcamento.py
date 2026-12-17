@@ -25,6 +25,7 @@ from app.modules.montador.models.orcamento import MontadorRetrato
 from app.modules.montador.services.calculo import calcular
 from app.modules.montador.services.catalogo import TEXTURAS_PADRAO, com_molduras
 from app.modules.montador.services.custo import GRUPOS
+from app.modules.montador.services.geometria import pecas_no_ambiente
 from app.modules.montador.services.producao import fmt
 from app.shared.permissoes import pode
 
@@ -37,14 +38,20 @@ class RetratoNaoEncontradoError(LookupError):
     """Não existe retrato com esse id."""
 
 
+FORA_DA_MEDIDA = frozenset({"puxador", "cooktop", "queimador", "cuba", "rodabanca", "recorte"})
+
+
 def medidas_totais(projeto: Projeto) -> str:
-    """Largura × altura × profundidade da caixa de todos os elementos, em mm."""
-    els = projeto.elementos
+    """Largura × altura × profundidade do móvel pelas peças, sem puxadores nem acessórios, em mm."""
+    els = [e for e in projeto.elementos if e.tipo != "aparelho"]
     if not els:
         return "sem elementos"
-    lx = max(e.x + e.largura for e in els) - min(e.x for e in els)
-    ly = max(e.y + e.altura for e in els) - min(e.y for e in els)
-    lz = max(e.z + e.profundidade for e in els) - min(e.z for e in els)
+    pecas = [p for e in els for p in pecas_no_ambiente(e) if p.g not in FORA_DA_MEDIDA]
+    if not pecas:
+        return "a conferir"
+    lx = max(p.x1 for p in pecas) - min(p.x0 for p in pecas)
+    ly = max(p.y1 for p in pecas) - min(p.y0 for p in pecas)
+    lz = max(p.z1 for p in pecas) - min(p.z0 for p in pecas)
     return f"{fmt(lx)} × {fmt(ly)} × {fmt(lz)} mm"
 
 

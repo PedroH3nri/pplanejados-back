@@ -12,6 +12,8 @@ from app.modules.montador.dtos.projeto import Projeto
 from app.modules.montador.models.orcamento import MontadorMovelSalvo
 from app.modules.montador.services import cadastros
 from app.modules.montador.services.calculo import calcular
+from app.modules.montador.services.geometria import pecas_no_ambiente
+from app.modules.montador.services.orcamento import FORA_DA_MEDIDA
 from app.shared.permissoes import pode
 
 
@@ -90,17 +92,14 @@ def foto_do_movel(sessao: Session, papel: str, movel_id: int) -> str | None:
 
 
 def medidas(projeto: Projeto) -> str:
-    """Largura × altura × profundidade do conjunto em mm (girado troca largura e fundo)."""
-    if not projeto.elementos:
+    """Largura × altura × profundidade do conjunto em mm, pelas peças (mesma regra do orçamento)."""
+    els = [e for e in projeto.elementos if e.tipo != "aparelho"]
+    pecas = [p for e in els for p in pecas_no_ambiente(e) if p.g not in FORA_DA_MEDIDA]
+    if not pecas:
         return ""
-    caixas = []
-    for el in projeto.elementos:
-        girado = getattr(el, "rot", 0) in (90, 270)
-        frente, fundo = (el.profundidade, el.largura) if girado else (el.largura, el.profundidade)
-        caixas.append((el.x, el.x + frente, el.y, el.y + el.altura, el.z, el.z + (fundo or 0)))
-    largura = max(c[1] for c in caixas) - min(c[0] for c in caixas)
-    altura = max(c[3] for c in caixas) - min(c[2] for c in caixas)
-    fundo = max(c[5] for c in caixas) - min(c[4] for c in caixas)
+    largura = max(p.x1 for p in pecas) - min(p.x0 for p in pecas)
+    altura = max(p.y1 for p in pecas) - min(p.y0 for p in pecas)
+    fundo = max(p.z1 for p in pecas) - min(p.z0 for p in pecas)
     return f"{largura:.0f} × {altura:.0f} × {fundo:.0f}"
 
 

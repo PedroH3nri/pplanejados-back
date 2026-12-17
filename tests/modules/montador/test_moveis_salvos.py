@@ -15,7 +15,7 @@ def test_guarda_com_medidas_preco_e_autor(client, auth):
     r = _salvar(client, h, ambiente="Cozinhas", foto=FOTO)
     assert r.status_code == 201, r.text
     movel = r.json()
-    assert movel["medidas"] == "800 × 700 × 350"
+    assert movel["medidas"] == "800 × 700 × 368"
     assert movel["preco"] > 0 and movel["usos"] == 0 and movel["tem_foto"]
     assert movel["ambiente"] == "Cozinhas" and movel["autor"]
     assert client.get(f"/montador/moveis-salvos/{movel['id']}/foto", headers=h).json() == {
