@@ -156,7 +156,7 @@ def _reservar(
         if pedido > reservar:
             comprar[f"{produto.nome} (faltou no estoque)"] += pedido - reservar
         sobra = item.qtd - reservar
-        restante[sid] = item.model_copy(update={"qtd": sobra}) if sobra else None
+        restante[sid] = item.model_copy(update={"qtd": sobra})  # com zero, segue dando a medida
     for sid in uso.retalhos:
         retalho = sessao.get(Retalho, uuid.UUID(hex=sid[1:]), with_for_update=True)
         retalho.situacao = SituacaoRetalho.RESERVADO

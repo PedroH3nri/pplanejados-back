@@ -136,7 +136,8 @@ def test_chapas_livres_para_o_plano_de_corte(client, auth):
         f"/catalogo/produtos/{fundo['id']}", json={"textura_id": "nao-existe"}, headers=h
     )
     assert r.status_code == 422
-    assert client.get("/estoque/chapas", headers=h).json() == []
+    sem_saldo = client.get("/estoque/chapas", headers=h).json()
+    assert [(c["mat"], c["L"], c["A"], c["qtd"]) for c in sem_saldo] == [("mdf", 2750.0, 1850.0, 0)]
     itens = [{"produto_id": chapa["id"], "quantidade": "3", "custo_unitario": "300"}]
     _nota(client, h, forn, itens)
     chapas = client.get("/estoque/chapas", headers=auth("vendas")).json()
