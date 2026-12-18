@@ -242,6 +242,14 @@ def _coifa(el: Aparelho, b: Desenho) -> None:
     _teclas_coifa(b, lg, p, 25, hb - 25, 15)
 
 
+def grade_da_colmeia(
+    lg: float, a: float, cols: int, rows: int, cw: float, rh: float, dv: float
+) -> list[tuple[float, float, float, float]]:
+    """Prateleiras entre as linhas e divisórias entre as colunas da colmeia de vinhos."""
+    linhas = [(0, lg, i * (rh + dv) - dv, i * (rh + dv)) for i in range(1, rows)]
+    return linhas + [(j * (cw + dv) - dv, j * (cw + dv), 0, a) for j in range(1, cols)]
+
+
 def _vinhos(el: Aparelho, b: Desenho) -> None:
     """Garrafas deitadas na colmeia, gargalo para a frente; casas vazias ficam sem garrafa."""
     lg, a, p = el.largura, el.altura, el.profundidade
@@ -249,11 +257,14 @@ def _vinhos(el: Aparelho, b: Desenho) -> None:
     dv = 18 if el.divisoria is None else el.divisoria
     cw, rh = (lg - dv * (cols - 1)) / cols, (a - dv * (rows - 1)) / rows
     r, vazias = min(37, cw / 2 - 4, rh / 2 - 4), set(el.vazias)
+    if el.colmeia:
+        for x0, x1, y0, y1 in grade_da_colmeia(lg, a, cols, rows, cw, rh, dv):
+            b("ap-madeira", x0, x1, y0, y1, 0, p)
     for i in range(rows):
         for j in range(cols):
             if i * cols + j in vazias:
                 continue
-            cx, cy = j * (cw + dv) + cw / 2, i * (rh + dv) + r + 2
+            cx, cy = j * (cw + dv) + cw / 2, i * (rh + dv) + r
             for g, f, z0, z1 in (
                 ("ap-garrafa", 1, 10, p - 120),
                 ("ap-garrafa", 0.65, p - 120, p - 85),
