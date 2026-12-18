@@ -219,6 +219,13 @@ def test_pedido_aceita_os_itens_padrao_que_o_cliente_tirou():
     assert p.ambiente.pedido.sem == {"tv", "criados", "guarda_roupa", "brincar"}
 
 
+def test_pedido_da_cozinha_tira_os_itens_que_o_motor_monta():
+    """Torre quente, despenseiro, lava-louças, lugar de comer e adega podem sair da cozinha."""
+    sem = ["torre", "despensa", "lava_loucas", "comer", "personalidade"]
+    p = Projeto.model_validate(projeto(amb={**AMB, "tipo": "cozinha", "pedido": {"sem": sem}}))
+    assert p.ambiente.pedido.sem == set(sem)
+
+
 @pytest.mark.parametrize(
     "pedido",
     [
