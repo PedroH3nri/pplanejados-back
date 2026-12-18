@@ -379,6 +379,7 @@ class Aparelho(ElementoBase):
     linhas: Annotated[int, Field(ge=1, le=20)] = Field(3, alias="rows")
     divisoria: Annotated[float, Field(ge=0, le=60)] | None = Field(None, alias="div")
     vazias: Annotated[list[Annotated[int, Field(ge=0, le=400)]], Field(max_length=400)] = []
+    colmeia: bool = True
     chaise: Literal["nenhuma", "esquerda", "direita"] = "nenhuma"
     prof_assento: Annotated[float, Field(gt=0, le=3000)] | None = Field(None, alias="profAss")
     chaise_largura: Annotated[float, Field(gt=0, le=5000)] | None = Field(None, alias="chaiseL")
