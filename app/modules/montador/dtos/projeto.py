@@ -522,6 +522,7 @@ class PedidoDoMotor(Contrato):
     leitura: bool | None = None
     pessoas: Literal[1, 2, 4, 6] | None = None
     bicama: bool | None = None
+    prioridade: Literal["armazenamento", "comodidade", "minimalismo"] | None = None
 
 
 class Ambiente(Contrato):
