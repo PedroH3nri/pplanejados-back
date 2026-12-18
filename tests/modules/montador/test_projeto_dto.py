@@ -226,9 +226,18 @@ def test_pedido_da_cozinha_tira_os_itens_que_o_motor_monta():
     assert p.ambiente.pedido.sem == set(sem)
 
 
+def test_pedido_aceita_a_prioridade_do_comodo():
+    """A prioridade do cômodo (armazenamento, comodidade, minimalismo) entra no pedido."""
+    p = Projeto.model_validate(
+        projeto(amb={**AMB, "tipo": "cozinha", "pedido": {"prioridade": "armazenamento"}})
+    )
+    assert p.ambiente.pedido.prioridade == "armazenamento"
+
+
 @pytest.mark.parametrize(
     "pedido",
     [
+        {"prioridade": "luxo"},
         {"cama": "solteiro"},
         {"tv": 90},
         {"lugares": 3},
