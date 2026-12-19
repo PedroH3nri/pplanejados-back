@@ -113,3 +113,11 @@ def test_canal_da_base_da_gaveta_na_etiqueta(fundo, lateral, base):
     usin = {e.id: e.usinagem for e in r.etiquetas}
     assert usin["gav-lateral-1"] == lateral and usin["gav-traseira-2"] == lateral
     assert usin["gav-fundo-1"] == base
+
+
+def test_canal_da_gaveta_com_as_medidas_da_gaveta():
+    """A etiqueta segue o canal configurado na gaveta."""
+    gav = {"id": "g1", "tipo": "gaveteiro", "L": 600, "A": 880, "P": 560, "e": 18, "G": 2,
+           "canalProf": 6, "canalAlt": 12}  # fmt: skip
+    usin = {e.id: e.usinagem for e in gerar(projeto(gav)).etiquetas}
+    assert usin["gav-lateral-1"] == "canal da base de 6 × 6 mm a 12 mm da borda de baixo"
