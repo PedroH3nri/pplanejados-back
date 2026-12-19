@@ -38,3 +38,37 @@ def test_pecas_no_ambiente_somam_a_posicao():
     )
     (p,) = pecas_no_ambiente(el)
     assert (p.x0, p.x1, p.y0, p.y1, p.z0, p.z1) == (100, 900, 850, 868, 10, 560)
+
+
+@pytest.mark.parametrize(
+    ("fundo", "esp", "mat"), [("hdf3", 3, "hdf"), ("mdf6", 6, "mdf"), ("mdf15", 15, "mdf")]
+)
+def test_fundo_da_gaveta_pelo_peso(fundo, esp, mat):
+    """(Pedro, 19/12) fundo no canal de 8 mm (3 e 6 mm) ou entre as laterais, parafusado (15 mm)."""
+    from app.modules.montador.dtos.projeto import Projeto
+    from app.modules.montador.services.corte import lista_de_corte
+
+    base = {
+        "id": "g1",
+        "tipo": "gaveteiro",
+        "L": 600,
+        "A": 800,
+        "P": 560,
+        "e": 18,
+        "R": 100,
+        "G": 2,
+    }
+    base["fundo"] = False
+    el = elemento.validate_python(base | {"fundoGav": fundo})
+    pecas = pecas_giradas(el)
+    fundos = [p for p in pecas if p.g == "gav-fundo"]
+    lat = next(p for p in pecas if p.g == "gav-lateral")
+    assert len(fundos) == 2
+    f = fundos[0]
+    assert f.y1 - f.y0 == esp
+    canal = 8 if esp < 15 else 0
+    assert f.y0 == lat.y0 + (10 if canal else 0)
+    assert f.x0 == pytest.approx(lat.x1 - canal)
+    pj = Projeto.model_validate({"nome": "t", "elementos": [base | {"fundoGav": fundo}]})
+    corte = [p for p in lista_de_corte(pj) if p.nome.startswith("Fundo")]
+    assert {(p.esp, p.mat) for p in corte} == {(esp, mat)}
