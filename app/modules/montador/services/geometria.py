@@ -36,6 +36,7 @@ from app.modules.montador.services.catalogo import (
 from app.modules.montador.services.interno import (
     Vao,
     fundo_da_gaveta,
+    fundo_do_elemento,
     item_da_coluna,
     pecas_do_interno,
 )
@@ -783,9 +784,11 @@ def _gavetas(
             pc.add("gav-traseira", xb0 + t, xb1 - t, yb, y1, z0, z0 + t, **sai)
         pc.add("gav-traseira", xb0 + t, xb1 - t, yb, y1, zf - t, zf, **sai)
         if em_u:
-            _caixa_em_u(pc, (xb0, xb1, yb, y1, z0, zf), t, sai, el.fundo_gav)
+            _caixa_em_u(pc, (xb0, xb1, yb, y1, z0, zf), t, sai, fundo_do_elemento(el))
         else:
-            fundo_da_gaveta(pc.add, el.fundo_gav, (xb0 + t, xb1 - t, z0 + t, zf - t), yb, **sai)
+            fundo_da_gaveta(
+                pc.add, fundo_do_elemento(el), (xb0 + t, xb1 - t, z0 + t, zf - t), yb, **sai
+            )
         if trilho == "oculto":
             for x in (xb0 + 4, xb1 - 30):
                 pc.add("trilho", x, x + 26, yb - 10, yb, z0, zf, **sai)
@@ -795,7 +798,7 @@ def _gavetas(
                 pc.add("trilho", a0, a1, ty - 22.5, ty + 22.5, z0, zf, **sai)
 
 
-def _caixa_em_u(pc: _Pecas, caixa: tuple, t: float, sai: dict, fundo: str) -> None:
+def _caixa_em_u(pc: _Pecas, caixa: tuple, t: float, sai: dict, fundo: dict) -> None:
     """Traseira e fundo da gaveta em U: recorte no meio, atrás, para o sifão passar."""
     xb0, xb1, yb, y1, z0, zf = caixa
     cx = (xb0 + xb1) / 2

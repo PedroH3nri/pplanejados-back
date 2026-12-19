@@ -217,6 +217,8 @@ class GavetasBase(Acabamento):
     trilho: Trilho = "telescopico"
     mat_frentes: Literal["mdf", "mdp", "compensado"] = Field("mdf", alias="matFrentes")
     fundo_gav: Literal["hdf3", "mdf6", "mdf15"] = Field("mdf6", alias="fundoGav")
+    canal_prof: int | None = Field(None, ge=4, le=10, alias="canalProf")
+    canal_alt: int | None = Field(None, ge=5, le=30, alias="canalAlt")
 
 
 class Gaveteiro(CaixaBase, GavetasBase):

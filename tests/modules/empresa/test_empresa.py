@@ -40,14 +40,24 @@ def test_cnpj_invalido(client, auth):
 
 def test_ajustes_da_equipe(client, auth):
     padrao = client.get("/empresa/ajustes", headers=auth("vendas")).json()
-    assert padrao == {"unidade_medida": "mm", "lembrete_agenda_min": 60, "meta_mensal": None}
-    corpo = {"unidade_medida": "cm", "lembrete_agenda_min": None, "meta_mensal": "180000"}
+    assert padrao == {
+        "unidade_medida": "mm",
+        "lembrete_agenda_min": 60,
+        "meta_mensal": None,
+        "canal_gaveta_prof": 8,
+        "canal_gaveta_alt": 10,
+    }
+    corpo = {"unidade_medida": "cm", "lembrete_agenda_min": None, "meta_mensal": "180000",
+             "canal_gaveta_prof": 7, "canal_gaveta_alt": 12}  # fmt: skip
     assert client.put("/empresa/ajustes", json=corpo, headers=auth("marceneiro")).status_code == 403
     r = client.put("/empresa/ajustes", json=corpo, headers=auth("gerente"))
     assert r.status_code == 200, r.text
     lido = client.get("/empresa/ajustes", headers=auth("marceneiro")).json()
     assert lido["unidade_medida"] == "cm" and lido["lembrete_agenda_min"] is None
     assert lido["meta_mensal"] == "180000.00"
-    for ruim in ({"unidade_medida": "m"}, {"lembrete_agenda_min": 45}, {"meta_mensal": "-1"}):
+    assert (lido["canal_gaveta_prof"], lido["canal_gaveta_alt"]) == (7, 12)
+    ruins = ({"unidade_medida": "m"}, {"lembrete_agenda_min": 45}, {"meta_mensal": "-1"},
+             {"canal_gaveta_prof": 12}, {"canal_gaveta_alt": 2})  # fmt: skip
+    for ruim in ruins:
         assert client.put("/empresa/ajustes", json=ruim, headers=auth("gerente")).status_code == 422
     assert client.get("/empresa/ajustes").status_code == 401

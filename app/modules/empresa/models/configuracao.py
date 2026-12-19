@@ -37,3 +37,5 @@ class ConfiguracaoEmpresa(Entidade, Base):
         Integer, default=60, server_default="60"
     )
     meta_mensal: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    canal_gaveta_prof: Mapped[int] = mapped_column(Integer, default=8, server_default="8")
+    canal_gaveta_alt: Mapped[int] = mapped_column(Integer, default=10, server_default="10")

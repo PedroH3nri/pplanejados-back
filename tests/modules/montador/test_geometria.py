@@ -72,3 +72,19 @@ def test_fundo_da_gaveta_pelo_peso(fundo, esp, mat):
     pj = Projeto.model_validate({"nome": "t", "elementos": [base | {"fundoGav": fundo}]})
     corte = [p for p in lista_de_corte(pj) if p.nome.startswith("Fundo")]
     assert {(p.esp, p.mat) for p in corte} == {(esp, mat)}
+
+
+def test_canal_da_gaveta_configuravel():
+    """Fundo e altura do canal vêm da gaveta; fora da faixa (4 a 10, 5 a 30 mm) é recusado."""
+    base = {"id": "g1", "tipo": "gaveteiro", "L": 600, "A": 800, "P": 560, "e": 18, "R": 100}
+    el = elemento.validate_python(
+        base | {"G": 1, "fundoGav": "hdf3", "canalProf": 6, "canalAlt": 14}
+    )
+    pecas = pecas_giradas(el)
+    f = next(p for p in pecas if p.g == "gav-fundo")
+    lat = next(p for p in pecas if p.g == "gav-lateral")
+    assert f.x0 == lat.x1 - 6 and f.y0 == lat.y0 + 14 and f.y1 - f.y0 == 3
+    with pytest.raises(ValueError):
+        elemento.validate_python(base | {"G": 1, "canalProf": 12})
+    with pytest.raises(ValueError):
+        elemento.validate_python(base | {"G": 1, "canalAlt": 2})

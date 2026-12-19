@@ -41,7 +41,7 @@ from app.modules.montador.services.geometria import (
     pecas_do_elemento,
     recortes_tampo,
 )
-from app.modules.montador.services.interno import fundo_gaveta
+from app.modules.montador.services.interno import fundo_do_elemento
 
 MIOLO = {"chapa": "Mesma chapa", "palhinha": "Palhinha", "vidro": "Vidro 4 mm"}
 MIOLO_PERFURADO = "Chapa perfurada"
@@ -205,7 +205,7 @@ def _tem_fundo(el: Elemento) -> bool:
 
 def _canal_da_gaveta(el: Elemento, p: Peca) -> str:
     """Canal da base da gaveta nas laterais, traseira e frente interna, ou como a base entra."""
-    f = fundo_gaveta(getattr(el, "fundo_gav", "hdf3"))
+    f = fundo_do_elemento(el)
     if p.g == "gav-fundo":
         return "entra no canal das laterais" if f["canal"] else "parafusada entre as laterais"
     if not f["canal"]:

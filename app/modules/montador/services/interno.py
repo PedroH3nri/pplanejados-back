@@ -32,7 +32,8 @@ Adicionar = Callable[..., None]
 
 # Fundo da gaveta pelo peso (Pedro, 19/12): HDF 3 para coisa leve, MDF 6 para panelas (padrão),
 # MDF 15 para gavetão muito pesado. O de 3 e o de 6 entram num canal de 8 mm a 10 mm da base;
-# o de 15 vai entre as laterais, rente à base, parafusado. Mesma conta em nucleo/interno.js.
+# o de 15 vai entre as laterais, rente à base, parafusado. Fundo e altura do canal vêm da gaveta
+# (padrão dos Ajustes da empresa quando ela é criada). Mesma conta em nucleo/interno.js.
 FUNDOS_GAVETA = {
     "hdf3": {"esp": 3, "canal": 8, "base": 10},
     "mdf6": {"esp": 6, "canal": 8, "base": 10},
@@ -40,17 +41,25 @@ FUNDOS_GAVETA = {
 }
 
 
-def fundo_gaveta(tipo: str | None) -> dict:
-    """Medidas do fundo da gaveta escolhido (mdf6 quando não diz)."""
-    return FUNDOS_GAVETA.get(tipo or "mdf6", FUNDOS_GAVETA["mdf6"])
+def fundo_gaveta(tipo: str | None, canal: int | None = None, altura: int | None = None) -> dict:
+    """Medidas do fundo da gaveta escolhido (mdf6 quando não diz), com o canal da gaveta."""
+    f = FUNDOS_GAVETA.get(tipo or "mdf6", FUNDOS_GAVETA["mdf6"])
+    if not f["canal"]:
+        return f
+    return {**f, "canal": canal or f["canal"], "base": altura or f["base"]}
+
+
+def fundo_do_elemento(el: object) -> dict:
+    """Fundo da gaveta do gaveteiro ou das gavetas no vão (o interno do roupeiro usa HDF 3)."""
+    tipo = getattr(el, "fundo_gav", "hdf3")
+    return fundo_gaveta(tipo, getattr(el, "canal_prof", None), getattr(el, "canal_alt", None))
 
 
 def fundo_da_gaveta(
-    add: Adicionar, tipo: str | None, caixa: tuple, yb: float, lados: tuple = (1, 1, 1, 1), **sai
+    add: Adicionar, f: dict, caixa: tuple, yb: float, lados: tuple = (1, 1, 1, 1), **sai
 ) -> None:
     """Fundo da gaveta entre as faces internas (x0, x1, z0, z1), no canal dos lados com parede."""
     x0, x1, z0, z1 = caixa
-    f = fundo_gaveta(tipo)
     e, d, t, fr = (f["canal"] if lado else 0 for lado in lados)
     y0 = yb + f["base"]
     add("gav-fundo", x0 - e, x1 + d, y0, y0 + f["esp"], z0 - t, z1 + fr, **sai)
@@ -130,7 +139,7 @@ def _gavetas_internas(add: Adicionar, c: Vao, g: int, e: float, k0: int) -> floa
         add("gav-lateral", xb0, xb0 + t, yb, ya, z0, zf - e, **sai)
         add("gav-lateral", xb1 - t, xb1, yb, ya, z0, zf - e, **sai)
         add("gav-traseira", xb0 + t, xb1 - t, yb, ya, z0, z0 + t, **sai)
-        fundo_da_gaveta(add, "hdf3", (xb0 + t, xb1 - t, z0 + t, zf - e), yb, **sai)
+        fundo_da_gaveta(add, fundo_gaveta("hdf3"), (xb0 + t, xb1 - t, z0 + t, zf - e), yb, **sai)
         for a0, a1 in ((x0, xb0), (xb1, x1)):
             add("trilho", a0, a1, y0 + 37 - 22.5, y0 + 37 + 22.5, z0, zf - e, **sai)
     _prateleira(add, c, topo + 3, e)
