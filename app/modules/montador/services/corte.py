@@ -124,7 +124,12 @@ def material_da_peca(el: Elemento, p: Peca) -> str:
 
 def _material_chapa(el: Elemento, p: Peca) -> str:
     """Material das peças em chapa conforme o grupo e os campos do elemento."""
-    if p.g in ("fundo", "gav-fundo"):
+    if p.g == "fundo":
+        return "hdf"
+    if p.g == "gav-fundo":
+        # fundo da gaveta pelo peso; a gaveta interna do roupeiro é de HDF
+        if isinstance(el, Gaveteiro | Gavetas):
+            return "hdf" if el.fundo_gav == "hdf3" else "mdf"
         return "hdf"
     if p.g in ("frente", "quadro-frente") and isinstance(el, Gaveteiro | Gavetas):
         return el.mat_frentes
