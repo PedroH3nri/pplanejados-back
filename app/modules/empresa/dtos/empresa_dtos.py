@@ -37,13 +37,15 @@ class DadosFiscaisSaida(BaseModel):
 
 
 class AjustesEntrada(BaseModel):
-    """Ajustes que o gerente salva: unidade de medida, lembrete padrão e meta do mês."""
+    """Ajustes que o gerente salva: unidade, lembrete, meta do mês e canal da gaveta."""
 
     model_config = ConfigDict(extra="forbid")
 
     unidade_medida: Literal["mm", "cm"] = "mm"
     lembrete_agenda_min: Literal[30, 60, 90] | None = 60
     meta_mensal: Decimal | None = Field(default=None, ge=0, le=99_999_999, decimal_places=2)
+    canal_gaveta_prof: int = Field(default=8, ge=4, le=10)
+    canal_gaveta_alt: int = Field(default=10, ge=5, le=30)
 
 
 class AjustesSaida(BaseModel):
@@ -54,3 +56,5 @@ class AjustesSaida(BaseModel):
     unidade_medida: str
     lembrete_agenda_min: int | None
     meta_mensal: Decimal | None
+    canal_gaveta_prof: int
+    canal_gaveta_alt: int
