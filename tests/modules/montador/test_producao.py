@@ -92,3 +92,24 @@ def test_montagem_pula_aparelho_e_pedra():
     els = {p.el for p in r.montagem}
     assert "e6" not in els and "e12" not in els
     assert r.montagem[0].titulo == "Montar a estrutura"
+
+
+NO_CANAL = "entra no canal das laterais"
+
+
+@pytest.mark.parametrize(
+    ("fundo", "lateral", "base"),
+    [
+        ("hdf3", "canal da base de 3 × 8 mm a 10 mm da borda de baixo", NO_CANAL),
+        ("mdf6", "canal da base de 6 × 8 mm a 10 mm da borda de baixo", NO_CANAL),
+        ("mdf15", "base da gaveta parafusada entre as laterais", "parafusada entre as laterais"),
+    ],
+)
+def test_canal_da_base_da_gaveta_na_etiqueta(fundo, lateral, base):
+    """Laterais e traseiras da gaveta levam o canal da base pela espessura escolhida."""
+    gav = {"id": "g1", "tipo": "gaveteiro", "L": 600, "A": 880, "P": 560, "e": 18, "G": 3,
+           "fundoGav": fundo}  # fmt: skip
+    r = gerar(projeto(gav))
+    usin = {e.id: e.usinagem for e in r.etiquetas}
+    assert usin["gav-lateral-1"] == lateral and usin["gav-traseira-2"] == lateral
+    assert usin["gav-fundo-1"] == base
