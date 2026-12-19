@@ -216,6 +216,7 @@ class GavetasBase(Acabamento):
     gavetas: Annotated[int, Field(ge=1, le=8)] = Field(alias="G")
     trilho: Trilho = "telescopico"
     mat_frentes: Literal["mdf", "mdp", "compensado"] = Field("mdf", alias="matFrentes")
+    fundo_gav: Literal["hdf3", "mdf6", "mdf15"] = Field("mdf6", alias="fundoGav")
 
 
 class Gaveteiro(CaixaBase, GavetasBase):

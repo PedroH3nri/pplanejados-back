@@ -33,7 +33,12 @@ from app.modules.montador.services.catalogo import (
     puxadores_por_id,
     tem_miolo,
 )
-from app.modules.montador.services.interno import Vao, item_da_coluna, pecas_do_interno
+from app.modules.montador.services.interno import (
+    Vao,
+    fundo_da_gaveta,
+    item_da_coluna,
+    pecas_do_interno,
+)
 from app.modules.montador.services.solidos import (
     altura_puxador,
     envolvente,
@@ -778,9 +783,9 @@ def _gavetas(
             pc.add("gav-traseira", xb0 + t, xb1 - t, yb, y1, z0, z0 + t, **sai)
         pc.add("gav-traseira", xb0 + t, xb1 - t, yb, y1, zf - t, zf, **sai)
         if em_u:
-            _caixa_em_u(pc, (xb0, xb1, yb, y1, z0, zf), t, sai)
+            _caixa_em_u(pc, (xb0, xb1, yb, y1, z0, zf), t, sai, el.fundo_gav)
         else:
-            pc.add("gav-fundo", xb0 + t, xb1 - t, yb, yb + 6, z0 + t, zf - t, **sai)
+            fundo_da_gaveta(pc.add, el.fundo_gav, (xb0 + t, xb1 - t, z0 + t, zf - t), yb, **sai)
         if trilho == "oculto":
             for x in (xb0 + 4, xb1 - 30):
                 pc.add("trilho", x, x + 26, yb - 10, yb, z0, zf, **sai)
@@ -790,7 +795,7 @@ def _gavetas(
                 pc.add("trilho", a0, a1, ty - 22.5, ty + 22.5, z0, zf, **sai)
 
 
-def _caixa_em_u(pc: _Pecas, caixa: tuple, t: float, sai: dict) -> None:
+def _caixa_em_u(pc: _Pecas, caixa: tuple, t: float, sai: dict, fundo: str) -> None:
     """Traseira e fundo da gaveta em U: recorte no meio, atrás, para o sifão passar."""
     xb0, xb1, yb, y1, z0, zf = caixa
     cx = (xb0 + xb1) / 2
@@ -801,9 +806,9 @@ def _caixa_em_u(pc: _Pecas, caixa: tuple, t: float, sai: dict) -> None:
     pc.add("gav-lateral", a - t, a, yb, y1, z0, zn + t, **sai)
     pc.add("gav-lateral", b, b + t, yb, y1, z0, zn + t, **sai)
     pc.add("gav-traseira", a, b, yb, y1, zn, zn + t, **sai)
-    pc.add("gav-fundo", xb0 + t, a - t, yb, yb + 6, z0 + t, zf - t, **sai)
-    pc.add("gav-fundo", b + t, xb1 - t, yb, yb + 6, z0 + t, zf - t, **sai)
-    pc.add("gav-fundo", a - t, b + t, yb, yb + 6, zn + t, zf - t, **sai)
+    fundo_da_gaveta(pc.add, fundo, (xb0 + t, a - t, z0 + t, zf - t), yb, (1, 0, 1, 1), **sai)
+    fundo_da_gaveta(pc.add, fundo, (b + t, xb1 - t, z0 + t, zf - t), yb, (0, 1, 1, 1), **sai)
+    fundo_da_gaveta(pc.add, fundo, (a - t, b + t, zn + t, zf - t), yb, (0, 0, 1, 1), **sai)
 
 
 def _pecas_gavetas(el: Gavetas, pux: ModeloPuxador) -> list[Peca]:
