@@ -320,6 +320,15 @@ def test_vistas_do_render_no_projeto():
         Projeto.model_validate(projeto(vistas=[vista] * 13))
 
 
+def test_beliche_entra_como_aparelho_e_no_pedido():
+    """O beliche (comprado pronto) é aparelho e o pedido do quarto infantil pode pedir um."""
+    beliche = {"id": "e2", "tipo": "aparelho", "ap": "beliche", "L": 960, "A": 1650, "P": 1960}
+    p = Projeto.model_validate(projeto(elementos=[CAIXA, beliche]))
+    assert p.elementos[1].ap == "beliche"
+    amb = {**AMB, "tipo": "quarto_infantil", "pedido": {"pessoas": 2, "beliche": True}}
+    assert Projeto.model_validate(projeto(amb=amb)).ambiente.pedido.beliche is True
+
+
 def test_peca_da_bicama_guarda_o_sentido_e_se_esta_aberta():
     """A peça da bicama leva o sentido em que sai (1 ou -1) e se está puxada; outro é recusado."""
     peca = {
