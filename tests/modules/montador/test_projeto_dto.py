@@ -336,3 +336,13 @@ def test_peca_da_bicama_guarda_o_sentido_e_se_esta_aberta():
     assert (p.elementos[1].bicama, p.elementos[1].aberta) == (-1, True)
     with pytest.raises(ValidationError):
         Projeto.model_validate(projeto(elementos=[CAIXA, {**peca, "bicama": 2}]))
+
+
+def test_peca_fechada_guarda_sem_vao():
+    """Peça fechada (cama, criado atrás da cabeceira) leva semVao: o mapa dos vãos não monta."""
+    peca = {"id": "e2", "tipo": "painel", "orient": "horizontal", "L": 900, "A": 25, "P": 150}
+    peca = {**peca, "e": 25}
+    p = Projeto.model_validate(projeto(elementos=[CAIXA, {**peca, "semVao": True}]))
+    assert p.elementos[1].sem_vao is True
+    assert p.model_dump(by_alias=True)["elementos"][1]["semVao"] is True
+    assert Projeto.model_validate(projeto(elementos=[CAIXA, peca])).elementos[1].sem_vao is False
