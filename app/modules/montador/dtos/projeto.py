@@ -505,6 +505,7 @@ ItemDoPedido = Literal[
     "lava_loucas",
     "comer",
     "personalidade",
+    "tijolinho",
 ]
 PesoDoItem = Literal["obrigatoria", "se_couber"]
 
