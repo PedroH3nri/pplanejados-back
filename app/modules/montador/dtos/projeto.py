@@ -314,6 +314,7 @@ ModeloAparelhoComum = Literal[
     "parede",
     "tapete",
     "cama",
+    "beliche",
     "cuba",
     "cubadupla",
     "churrasqueira",
@@ -531,6 +532,7 @@ class PedidoDoMotor(Contrato):
     leitura: bool | None = None
     pessoas: Literal[1, 2, 4, 6] | None = None
     bicama: bool | None = None
+    beliche: bool | None = None
     prioridade: Literal["armazenamento", "comodidade", "minimalismo"] | None = None
 
 

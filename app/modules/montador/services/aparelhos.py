@@ -18,6 +18,7 @@ MEDIDAS_PADRAO: dict[str, dict[str, float]] = {
     "parede": {"L": 1500, "A": 1000, "P": 15},
     "tapete": {"L": 2400, "A": 12, "P": 1700},
     "cama": {"L": 1580, "A": 550, "P": 1980},
+    "beliche": {"L": 960, "A": 1650, "P": 1960},
     "geladeira": {"L": 700, "A": 1800, "P": 700},
     "fogao": {"L": 760, "A": 900, "P": 600},
     "forno": {"L": 450, "A": 300, "P": 380},
@@ -59,6 +60,7 @@ FAIXAS: dict[str, dict[str, tuple[int, int]]] = {  # mín. e máx. de L, A e P (
     "tv": {"L": (700, 2000), "A": (400, 1150), "P": (30, 120)},
     "sofa": {"L": (1400, 4000), "A": (700, 1000), "P": (800, 2200)},
     "cama": {"L": (800, 2000), "A": (350, 700), "P": (1880, 2200)},
+    "beliche": {"L": (880, 1100), "A": (1450, 1800), "P": (1880, 2100)},
     "geladeira": {"L": (550, 950), "A": (1500, 2000), "P": (600, 800)},
     "fogao": {"L": (500, 1000), "A": (850, 950), "P": (550, 700)},
     "lavadora": {"L": (550, 700), "A": (800, 1000), "P": (500, 700)},
@@ -426,6 +428,25 @@ def _cama(el: Aparelho, b: Desenho) -> None:
     b("ap-tapete2", 0, lg, a - 200, a + 15, p * 0.45, p)
 
 
+def _beliche(el: Aparelho, b: Desenho) -> None:
+    """Beliche comprado pronto: 4 colunas, duas camas, grade em cima e escada nos pés."""
+    lg, a, p = el.largura, el.altura, el.profundidade
+    c, y1, y2, colchao = 60, 250, a - 480, 150
+    for x, z in ((0, 0), (lg - c, 0), (0, p - c), (lg - c, p - c)):
+        b("ap-madeira", x, x + c, 0, a, z, z + c)
+    for y in (y1, y2):
+        b("ap-madeira", 0, lg, y - 60, y, c, p - c)
+        b("ap-papel", 30, lg - 30, y, y + colchao, c + 10, p - c - 10)
+        b("ap-papel", 60, lg - 60, y + colchao, y + colchao + 100, c + 30, c + 430)
+    for x in (0, lg - 40):
+        b("ap-madeira", x, x + 40, a - 60, a, c, p - c)
+    b("ap-madeira", c, lg - c, a - 60, a, 0, c)
+    y = y1 + 200
+    while y < y2 + colchao:
+        b("ap-madeira", c, lg - c, y, y + 40, p - c, p)
+        y += 300
+
+
 def _tapete(el: Aparelho, b: Desenho) -> None:
     """Tapete com a faixa interna em outro tom."""
     lg, a, p = el.largura, el.altura, el.profundidade
@@ -759,6 +780,7 @@ _DESENHOS: dict[str, Callable[[Aparelho, Desenho], None]] = {
     "parede": _parede,
     "tapete": _tapete,
     "cama": _cama,
+    "beliche": _beliche,
     "pendente": _pendente,
     "churrasqueira": _churrasqueira,
     "frigobar": _frigobar,
