@@ -226,6 +226,14 @@ def test_pedido_da_cozinha_tira_os_itens_que_o_motor_monta():
     assert p.ambiente.pedido.sem == set(sem)
 
 
+def test_pedido_aceita_a_parede_de_tijolinho():
+    """O tijolinho só entra quando o cliente pede: item do pedido no quarto e na cozinha."""
+    for tipo in ("quarto_casal", "cozinha"):
+        pedido = {"itens": {"tijolinho": "obrigatoria"}}
+        p = Projeto.model_validate(projeto(amb={**AMB, "tipo": tipo, "pedido": pedido}))
+        assert p.ambiente.pedido.itens == {"tijolinho": "obrigatoria"}
+
+
 def test_pedido_aceita_a_prioridade_do_comodo():
     """A prioridade do cômodo (armazenamento, comodidade, minimalismo) entra no pedido."""
     p = Projeto.model_validate(
