@@ -318,3 +318,21 @@ def test_vistas_do_render_no_projeto():
             Projeto.model_validate(projeto(vistas=[vista | ruim]))
     with pytest.raises(ValidationError):
         Projeto.model_validate(projeto(vistas=[vista] * 13))
+
+
+def test_peca_da_bicama_guarda_o_sentido_e_se_esta_aberta():
+    """A peça da bicama leva o sentido em que sai (1 ou -1) e se está puxada; outro é recusado."""
+    peca = {
+        "id": "e2",
+        "tipo": "painel",
+        "orient": "lateral",
+        "L": 18,
+        "A": 200,
+        "P": 1800,
+        "e": 18,
+    }
+    peca = {**peca, "bicama": -1, "aberta": True}
+    p = Projeto.model_validate(projeto(elementos=[CAIXA, peca]))
+    assert (p.elementos[1].bicama, p.elementos[1].aberta) == (-1, True)
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(elementos=[CAIXA, {**peca, "bicama": 2}]))

@@ -36,6 +36,9 @@ class ElementoBase(Contrato):
     bloco: Identificador | None = None
     grupo: Identificador | None = None
     nome: NomeCurto | None = None
+    # peça da bicama: sentido em que ela sai (1 ou -1 no eixo do móvel) e se está puxada
+    bicama: Literal[-1, 1] | None = None
+    aberta: bool = False
 
 
 class FormaL(Contrato):
