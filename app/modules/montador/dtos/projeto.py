@@ -39,6 +39,8 @@ class ElementoBase(Contrato):
     # peça da bicama: sentido em que ela sai (1 ou -1 no eixo do móvel) e se está puxada
     bicama: Literal[-1, 1] | None = None
     aberta: bool = False
+    # peça fechada (cama, bicama, criado atrás da cabeceira): o mapa dos vãos não monta nela
+    sem_vao: bool = Field(False, alias="semVao")
 
 
 class FormaL(Contrato):
