@@ -189,7 +189,7 @@ def ferragens(
             fz.add("Parafuso 3,5 × 16 (dobradiça e calço)", dob * 4, "un", "4 por dobradiça")
             if isinstance(el, Caixa) and el.abertura == "correr" and el.portas:
                 fz.add("Kit de porta de correr (trilhos e roldanas)", 1, "kit")
-        if isinstance(el, Caixa | Nicho):
+        if isinstance(el, Caixa | Nicho) and not getattr(el, "embutido", None):
             d, n = el.divisorias, el.prateleiras
             fz.add("Parafuso 4,0 × 50 (estrutura)", 8 + 4 * d, "un")
             pinos = _prateleiras_internas(el) if el.interno else n * (d + 1)

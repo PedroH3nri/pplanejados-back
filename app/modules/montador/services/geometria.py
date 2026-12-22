@@ -58,6 +58,8 @@ PERFIL_VIDRO = 22
 FUNDO_RECUO = 10  # espaço entre a parede e o fundo, para a parede torta
 FUNDO_E = 3
 FUNDO_CANAL = 8
+# a lava-louças comprada pronta: aparece no 3D, fora do corte, da montagem e da AR
+PECAS_DA_MAQUINA = {"ap-corpo", "ap-porta", "ap-cesto"}
 
 
 @dataclass(frozen=True)
@@ -389,6 +391,8 @@ def _ripas(pc: _Pecas, el: Painel) -> None:
 
 def _pecas_caixa(el: Caixa | Nicho, pux: ModeloPuxador) -> list[Peca]:
     """Corpo da caixa, as portas de giro ou de correr e o LED."""
+    if isinstance(el, Caixa) and el.embutido:
+        return _pecas_lavalouca(el, pux)
     pc = _Pecas()
     _corpo_caixa(pc, el, el.divisorias, el.prateleiras)
     if isinstance(el, Caixa) and el.portas > 0 and el.abertura == "correr":
@@ -397,6 +401,29 @@ def _pecas_caixa(el: Caixa | Nicho, pux: ModeloPuxador) -> list[Peca]:
         porta = _Porta(el.largura, el.altura, el.profundidade, el.espessura, el.rodape, el.y)
         _portas_giro(pc, porta, configs_portas(el.config_portas, el.portas, el), el, pux, _raio(el))
     _led(pc, el, el.divisorias)
+    return pc.lista
+
+
+def _pecas_lavalouca(el: Caixa, pux: ModeloPuxador) -> list[Peca]:
+    """Lava-louças de embutir: frente e rodapé de MDF, e a máquina com porta e dois cestos."""
+    pc = _Pecas()
+    lg, alt, prof, e, rod = el.largura, el.altura, el.profundidade, el.espessura, el.rodape
+    if rod > 0:
+        pc.add("rodape", 0, lg, 0, rod, prof - 50 - e, prof - 50)
+    corpo = _Porta(lg, alt, prof, e, rod, el.y)
+    _portas_giro(pc, corpo, configs_portas(el.config_portas, 1, el), el, pux, 0)
+    x0, x1, y0, y1, z0, z1, t = 4, lg - 4, rod + 4, alt - 6, 20, prof - 24, 20
+    pc.add("ap-corpo", x0, x0 + t, y0, y1, z0, z1)
+    pc.add("ap-corpo", x1 - t, x1, y0, y1, z0, z1)
+    pc.add("ap-corpo", x0 + t, x1 - t, y0, y0 + 50, z0, z1)
+    pc.add("ap-corpo", x0 + t, x1 - t, y1 - t, y1, z0, z1)
+    pc.add("ap-corpo", x0 + t, x1 - t, y0 + 50, y1 - t, z0, z0 + 12)
+    pc.add("ap-porta", x0, x1, y0, y1, prof - 22, prof, porta=1)
+    vao = y1 - t - (y0 + 50)
+    for base in (0.08, 0.54):
+        y = y0 + 50 + vao * base
+        cesto = (x0 + t + 16, x1 - t - 16, y, y + vao * 0.3, z0 + 30, z1 - 12)
+        pc.add("ap-cesto", *cesto, porta=1)
     return pc.lista
 
 
@@ -526,6 +553,9 @@ def configs_portas(
     cfgs: list[ConfigPorta], n: int, el: Caixa | Porta | None = None
 ) -> list[ConfigPorta]:
     """Configuração de cada porta: lado padrão para fora do meio, dobradiças pela altura."""
+    if isinstance(el, Caixa) and el.embutido:
+        # a frente vai presa na porta da máquina, que desce: sem dobradiça da marcenaria
+        return [ConfigPorta(dob=0, pistao=False).model_copy(update={"lado": "baixo"})]
     saida = []
     for i in range(n):
         c = cfgs[i] if i < len(cfgs) else ConfigPorta()
@@ -596,10 +626,20 @@ def _portas_giro(
             pc.add("dobradica", *_dobradica(c, k, x, wd, py0, py1, prof, e, margem), **meta)
         if pux.forma != "toque":
             cima = c.lado == "cima"
-            borda = "baixo" if cima else "dir" if c.lado == "esquerda" else "esq"
-            sc = wd / 2 if cima else altura_puxador(c0.y, c0.altura, py0, py1 - py0, _comp(pux))
+            desce = c.lado == "baixo"
+            borda = _borda_do_puxador(c.lado)
+            sc = (
+                wd / 2
+                if cima or desce
+                else altura_puxador(c0.y, c0.altura, py0, py1 - py0, _comp(pux))
+            )
             for g, pts in pecas_puxador(pux, wd, py1 - py0, borda, sc, False):
                 pc.solido(g, [(x + u, py0 + v, prof + e + t) for u, v, t in pts], **meta)
+
+
+def _borda_do_puxador(lado: str | None) -> str:
+    """Borda da folha em que o puxador fica: a oposta ao lado que gira."""
+    return {"cima": "baixo", "baixo": "cima", "esquerda": "dir"}.get(lado or "", "esq")
 
 
 def _comp(pux: ModeloPuxador) -> float:
