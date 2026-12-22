@@ -516,6 +516,9 @@ ItemDoPedido = Literal[
 PesoDoItem = Literal["obrigatoria", "se_couber"]
 
 
+FormatoDaMesa = Literal["auto", "reta", "L", "corrida", "compacta"]
+
+
 class PedidoDoMotor(Contrato):
     """Respostas do pedido do cliente que o gerador sem IA usa; sem resposta, vale o padrão."""
 
@@ -533,6 +536,7 @@ class PedidoDoMotor(Contrato):
     pessoas: Literal[1, 2, 4, 6] | None = None
     bicama: bool | None = None
     beliche: bool | None = None
+    mesa_formato: FormatoDaMesa | None = Field(None, alias="mesaFormato")
     prioridade: Literal["armazenamento", "comodidade", "minimalismo"] | None = None
 
 
