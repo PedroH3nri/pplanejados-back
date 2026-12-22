@@ -432,3 +432,13 @@ def test_formatos_do_guarda_roupa_de_solteiro_entram_no_pedido(formato):
     """O pedido do quarto de solteiro aceita os formatos do guarda-roupa."""
     amb = {**AMB, "tipo": "quarto_solteiro", "pedido": {"guardaFormato": formato}}
     assert Projeto.model_validate(projeto(amb=amb)).ambiente.pedido.guarda_formato == formato
+
+
+@pytest.mark.parametrize("formato", ["reta", "banco", "torre", "baixa"])
+def test_formatos_da_estante_de_brinquedos_entram_no_pedido(formato):
+    """O pedido do quarto de solteiro aceita os formatos da estante e recusa outro valor."""
+    amb = {**AMB, "tipo": "quarto_solteiro", "pedido": {"estanteFormato": formato}}
+    assert Projeto.model_validate(projeto(amb=amb)).ambiente.pedido.estante_formato == formato
+    ruim = {**AMB, "tipo": "quarto_solteiro", "pedido": {"estanteFormato": "redonda"}}
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(amb=ruim))
