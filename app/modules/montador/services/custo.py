@@ -139,7 +139,7 @@ def _qtd_frentes(el: Elemento) -> int:
     if isinstance(el, Porta):
         return 1
     if isinstance(el, Gaveteiro | Gavetas):
-        return el.gavetas
+        return 0 if getattr(el, "bandeja", False) else el.gavetas
     return 0
 
 
@@ -216,6 +216,8 @@ def _ferragens_gavetas(fz: _Ferragens, el: Gaveteiro | Gavetas) -> None:
     fz.add("Parafuso 3,5 × 12 (fixar corrediça)", g * 14, "un", "7 por corrediça")
     fz.add("Parafuso 3,5 × 35 (caixa da gaveta)", g * 8, "un")
     fz.add("Parafuso 3,5 × 25 (frente na caixa)", g * 4, "un", "regulagem da frente")
+    if isinstance(el, Gavetas) and el.bandeja:
+        fz.add("Parafuso 3,5 × 30 (calço da corrediça)", g * 4, "un", "2 por calço")
     if isinstance(el, Gaveteiro):
         fz.add("Parafuso 4,0 × 50 (estrutura)", 8, "un")
         _grampos(fz, el)

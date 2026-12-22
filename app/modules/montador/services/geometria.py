@@ -854,8 +854,32 @@ def _caixa_em_u(pc: _Pecas, caixa: tuple, t: float, sai: dict, fundo: dict) -> N
     fundo_da_gaveta(pc.add, fundo, (a - t, b + t, zn + t, zf - t), yb, (0, 0, 1, 1), **sai)
 
 
+def _pecas_bandejas(el: Gavetas) -> list[Peca]:
+    """Prateleiras deslizantes: calço que passa da dobradiça, corrediça e bandeja de borda baixa."""
+    pc, prof, t = _Pecas(), el.profundidade, 15
+    x0, x1 = 18, el.largura - 18
+    tl = max((c for c in TRILHOS_GAVETA if c <= prof - 10), default=0)
+    z0, passo = prof - tl, (el.altura + 3) / el.gavetas
+    xb0, xb1 = x0 + 12.5, x1 - 12.5
+    for k in range(el.gavetas):
+        y0, sai = k * passo, {"gaveta": k + 1}
+        yb, ya = y0 + 12, y0 + 72
+        for a0, a1 in ((0, x0), (x1, el.largura)):
+            pc.add("calco", a0, a1, yb, ya, z0, prof, **sai)
+        pc.add("gav-frente", x0 + 2, x1 - 2, yb, yb + 90, prof, prof + 18, **sai)
+        pc.add("gav-lateral", xb0, xb0 + t, yb, ya, z0, prof, **sai)
+        pc.add("gav-lateral", xb1 - t, xb1, yb, ya, z0, prof, **sai)
+        pc.add("gav-traseira", xb0 + t, xb1 - t, yb, ya, z0, z0 + t, **sai)
+        fundo_da_gaveta(pc.add, fundo_do_elemento(el), (xb0 + t, xb1 - t, z0 + t, prof), yb, **sai)
+        for a0, a1 in ((x0, xb0), (xb1, x1)):
+            pc.add("trilho", a0, a1, y0 + 14.5, y0 + 59.5, z0, prof, **sai)
+    return pc.lista
+
+
 def _pecas_gavetas(el: Gavetas, pux: ModeloPuxador) -> list[Peca]:
     """Gavetas num vão de chapas: as do gaveteiro sem a caixa, com a frente sobreposta ao vão."""
+    if el.bandeja:
+        return _pecas_bandejas(el)
     pc = _Pecas()
     _gavetas(pc, el, el.largura + 36, el.frente_y1 - el.frente_y0 + 4, 18, 0, pux)
     pecas = [_deslocar(p, -18, el.frente_y0 - 2, 0) for p in pc.lista]
