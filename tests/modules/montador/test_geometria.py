@@ -88,3 +88,13 @@ def test_canal_da_gaveta_configuravel():
         elemento.validate_python(base | {"G": 1, "canalProf": 12})
     with pytest.raises(ValueError):
         elemento.validate_python(base | {"G": 1, "canalAlt": 2})
+
+
+@pytest.mark.parametrize(("extra", "pe"), [({}, 100), ({"y": 1500}, 0), ({"pendurado": True}, 0)])
+def test_metalon_na_parede_nao_tem_pes(extra, pe):
+    """A estrutura no chão fica sobre pés de 100; presa na parede, começa na prateleira de baixo."""
+    base = {"id": "e1", "tipo": "metalon", "x": 0, "y": 0, "z": 0, "L": 900, "A": 640, "P": 200}
+    el = TypeAdapter(Elemento).validate_python({**base, "e": 18, "N": 1, **extra})
+    pecas = pecas_no_ambiente(el)
+    travessa = min(p.y0 for p in pecas if p.g == "travessa-fr")
+    assert travessa - min(p.y0 for p in pecas if p.g == "montante") == pe
