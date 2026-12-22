@@ -520,7 +520,7 @@ PesoDoItem = Literal["obrigatoria", "se_couber"]
 FormatoDaMesa = Literal["auto", "reta", "L", "integrada", "corrida", "compacta", "penteadeira"]
 FormatoDaTv = Literal["auto", "compacta", "parede", "torre", "rasa"]
 FormatoDaCama = Literal["auto", "reta", "inteira", "comoda", "ponte", "nicho", "canto", "nichos"]
-FormatoDaGuarda = Literal["auto", "reta", "inteira", "L", "abrir", "tv"]
+FormatoDaGuarda = Literal["auto", "reta", "inteira", "L", "abrir", "tv", "mesa"]
 
 
 class PedidoDoMotor(Contrato):
