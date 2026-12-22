@@ -39,6 +39,7 @@ from app.modules.montador.services.geometria import (
     TRILHOS_GAVETA,
     configs_portas,
     corpo_de,
+    metalon_na_parede,
     modelo_puxador,
     pecas_do_elemento,
     recortes_tampo,
@@ -431,7 +432,7 @@ def _por_elemento(
     if isinstance(el, CaixaBase) and el.raio > 0:
         nome = f"Curvatura dos cantos ({nome_elemento(projeto, el)})"
         ln.add("Usinagem", nome, 4, "canto", 18)
-    if isinstance(el, Metalon) and not (el.suspenso or el.pendurado):
+    if isinstance(el, Metalon) and not el.suspenso and not metalon_na_parede(el):
         ln.add("Ferragens", "Sapata niveladora", 4, "un", 3.5)
     if isinstance(el, Pes):
         nome = f"Pé palito de metal preto {numero_js(el.altura)} mm, com placa e parafusos"

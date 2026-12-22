@@ -890,10 +890,19 @@ def _pecas_gavetas(el: Gavetas, pux: ModeloPuxador) -> list[Peca]:
     ]
 
 
+PE_METALON = 100
+
+
+def metalon_na_parede(el: Metalon) -> bool:
+    """Estrutura presa na parede : começa na prateleira de baixo, sem pés nem sapatas."""
+    return el.pendurado or el.y > PE_METALON
+
+
 def niveis_metalon(el: Metalon) -> tuple[list[float], float]:
-    """Alturas das travessas (do chão) e espessura da prateleira da estrutura de piso."""
+    """Alturas das travessas (da base) e espessura da prateleira da estrutura de piso ou parede."""
     e = 8 if el.mat_prat == "vidro" else el.espessura
-    base, topo = 100.0, el.altura - e - el.tubo
+    base = 0.0 if metalon_na_parede(el) else float(PE_METALON)
+    topo = el.altura - e - el.tubo
     meio = [base + (topo - base) * k / (el.prateleiras + 1) for k in range(1, el.prateleiras + 1)]
     return [base, *meio, topo], e
 
