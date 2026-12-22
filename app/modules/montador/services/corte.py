@@ -93,6 +93,11 @@ NOMES = {
     "batente": "Batente da sapateira",
     "canto": "Canto arredondado",
 }
+NOMES_BANDEJA = {
+    "gav-frente": "Frente",
+    "gav-traseira": "Traseira",
+    "calco": "Calço da corrediça",
+}
 NOMES_CHAPA = {
     "horizontal": "Chapa deitada",
     "lateral": "Chapa lateral",
@@ -131,7 +136,7 @@ def _material_chapa(el: Elemento, p: Peca) -> str:
         if isinstance(el, Gaveteiro | Gavetas):
             return "hdf" if el.fundo_gav == "hdf3" else "mdf"
         return "hdf"
-    if p.g in ("frente", "quadro-frente") and isinstance(el, Gaveteiro | Gavetas):
+    if p.g in ("frente", "quadro-frente", "gav-frente") and isinstance(el, Gaveteiro | Gavetas):
         return el.mat_frentes
     if p.g in ("porta", "quadro-porta") and isinstance(el, Caixa | Porta):
         return el.mat_portas
@@ -171,6 +176,8 @@ def nome_da_peca(el: Elemento, p: Peca, n_niveis: int = 0) -> str:
     if p.g == "painel" and isinstance(el, Painel):
         return NOMES_CHAPA[el.orient]
     nome = NOMES.get(p.g, p.g)
+    if getattr(el, "bandeja", False):
+        return f"{NOMES_BANDEJA.get(p.g, nome)} da prateleira {p.gaveta}"
     return f"{nome} da gaveta {p.gaveta}" if p.gaveta else f"{nome} {i}"
 
 

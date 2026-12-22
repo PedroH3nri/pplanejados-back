@@ -256,6 +256,7 @@ class Gavetas(ElementoBase, GavetasBase):
     tipo: Literal["gavetas"]
     espessura: Espessura = Field(18, alias="e")
     interna: bool = False
+    bandeja: bool = False
     frente_x0: Posicao = Field(alias="fx0")
     frente_x1: Posicao = Field(alias="fx1")
     frente_y0: Posicao = Field(alias="fy0")
@@ -266,6 +267,17 @@ class Gavetas(ElementoBase, GavetasBase):
         """A frente sobreposta precisa ter largura e altura."""
         if self.frente_x1 <= self.frente_x0 or self.frente_y1 <= self.frente_y0:
             raise ValueError("frente das gavetas sem largura ou altura")
+        return self
+
+    @model_validator(mode="after")
+    def checar_bandeja(self) -> Self:
+        """Prateleira deslizante fica atrás da porta e precisa de espaço para a corrediça."""
+        if not self.bandeja:
+            return self
+        if not self.interna or self.trilho != "telescopico":
+            raise ValueError("prateleira deslizante é interna, com corrediça telescópica")
+        if self.largura < 200 or self.profundidade < 260 or self.altura / self.gavetas < 120:
+            raise ValueError("vão pequeno para as prateleiras deslizantes")
         return self
 
 
