@@ -399,3 +399,13 @@ def test_formatos_da_escrivaninha_do_casal_entram_no_pedido(formato):
     """O pedido do quarto de casal aceita os formatos aprovados da escrivaninha."""
     amb = {**AMB, "tipo": "quarto_casal", "pedido": {"mesaFormato": formato}}
     assert Projeto.model_validate(projeto(amb=amb)).ambiente.pedido.mesa_formato == formato
+
+
+@pytest.mark.parametrize("formato", ["auto", "reta", "inteira", "comoda", "ponte", "nicho"])
+def test_formatos_da_cabeceira_do_casal_entram_no_pedido(formato):
+    """O pedido do quarto de casal aceita os formatos da cabeceira e recusa os que não existem."""
+    amb = {**AMB, "tipo": "quarto_casal", "pedido": {"camaFormato": formato}}
+    assert Projeto.model_validate(projeto(amb=amb)).ambiente.pedido.cama_formato == formato
+    ruim = {**AMB, "tipo": "quarto_casal", "pedido": {"camaFormato": "redonda"}}
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(amb=ruim))
