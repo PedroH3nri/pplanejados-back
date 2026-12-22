@@ -193,6 +193,8 @@ class Caixa(CaixaBase, Frentes):
     folhas_correr: Annotated[list[Literal["mdf", "vidro"]], Field(max_length=4)] = Field(
         [], alias="folhasCorrer"
     )
+    # lava-louças de embutir: sem corpo de MDF, só a frente presa na porta da máquina e o rodapé
+    embutido: Literal["lavalouca"] | None = None
 
     @model_validator(mode="after")
     def checar_portas(self) -> Self:
@@ -201,6 +203,21 @@ class Caixa(CaixaBase, Frentes):
             raise ValueError("porta de correr precisa de 2 a 4 folhas")
         if len(self.config_portas) > max(self.portas, 0):
             raise ValueError("há mais configurações de porta que portas")
+        return self
+
+    @model_validator(mode="after")
+    def checar_embutido(self) -> Self:
+        """A lava-louças embutida tem uma frente só, vão de 440 a 640 mm e nada por dentro."""
+        if not self.embutido:
+            return self
+        if self.portas != 1 or self.abertura != "giro" or self.raio:
+            raise ValueError("lava-louças embutida leva uma frente reta só")
+        if self.divisorias or self.prateleiras or self.interno:
+            raise ValueError("lava-louças embutida não tem divisória, prateleira nem interno")
+        if not 440 <= self.largura <= 640 or not 700 <= self.altura - self.rodape <= 850:
+            raise ValueError("vão da lava-louças: 440 a 640 mm de largura e 700 a 850 mm de altura")
+        if self.profundidade < 550:
+            raise ValueError("lava-louças embutida pede 550 mm de profundidade")
         return self
 
 

@@ -59,6 +59,11 @@ NOME_TIPO = {
 }
 
 
+def nome_tipo(el: Elemento) -> str:
+    """Nome do tipo do elemento; a caixa com a lava-louças embutida tem o nome dela."""
+    return "Lava-louças embutida" if getattr(el, "embutido", None) else NOME_TIPO[el.tipo]
+
+
 @dataclass
 class Caixa:
     """Caixa que envolve um elemento ou um móvel no ambiente."""
@@ -82,7 +87,9 @@ class Caixa:
         )
 
 
-_SEM_TIPO = re.compile(r" \((?:" + "|".join(n.lower() for n in NOME_TIPO.values()) + r")\)")
+_SEM_TIPO = re.compile(
+    r" \((?:" + "|".join(n.lower() for n in (*NOME_TIPO.values(), "Lava-louças embutida")) + r")\)"
+)
 
 
 def mm(v: float) -> str:
@@ -148,7 +155,7 @@ class _Ambiente:
         """Nome do móvel, com o tipo do elemento quando o móvel tem mais de um."""
         mid = self.movel_de(el)
         varios = sum(1 for o in self.els if self.movel_de(o) == mid) > 1
-        return self.nome_movel(mid) + (f" ({NOME_TIPO[el.tipo].lower()})" if varios else "")
+        return self.nome_movel(mid) + (f" ({nome_tipo(el).lower()})" if varios else "")
 
     def caixa_movel(self, mid: str) -> Caixa | None:
         """Caixa que envolve todos os elementos do móvel."""
