@@ -60,8 +60,10 @@ NOME_TIPO = {
 
 
 def nome_tipo(el: Elemento) -> str:
-    """Nome do tipo do elemento; a caixa com a lava-louças embutida tem o nome dela."""
-    return "Lava-louças embutida" if getattr(el, "embutido", None) else NOME_TIPO[el.tipo]
+    """Nome do tipo do elemento; lava-louças embutida e prateleiras deslizantes têm o nome delas."""
+    if getattr(el, "embutido", None):
+        return "Lava-louças embutida"
+    return "Prateleiras deslizantes" if getattr(el, "bandeja", False) else NOME_TIPO[el.tipo]
 
 
 @dataclass

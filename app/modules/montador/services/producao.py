@@ -198,6 +198,11 @@ def _shaker(el: Elemento, p: Peca) -> str:
     return f"moldura {descrever_moldura(modelo_moldura(el))}"
 
 
+DICA_BANDEJAS = (
+    "Parafuse os calços nas laterais, na mesma altura dos dois lados, e fixe as corrediças neles. "
+    "Encaixe as prateleiras e confira: com a porta aberta a 90 graus elas precisam sair sem raspar "
+    "na dobradiça."
+)
 CANAL_DO_FUNDO = f" · canal do fundo de {FUNDO_CANAL} mm a {FUNDO_RECUO} mm da traseira"
 
 
@@ -218,7 +223,10 @@ def _canal_da_gaveta(el: Elemento, p: Peca) -> str:
 
 def _usinagem_simples(el: Elemento, p: Peca) -> str:
     """Usinagem das peças de corpo, fundo, canto e tampo."""
-    if p.g in ("gav-lateral", "gav-traseira", "gav-fundo"):
+    bandeja = isinstance(el, Gavetas) and el.bandeja
+    if bandeja and p.g == "calco":
+        return "2 furos escareados para fixar na lateral"
+    if p.g in ("gav-lateral", "gav-traseira", "gav-fundo") or (bandeja and p.g == "gav-frente"):
         return _canal_da_gaveta(el, p)
     raio = el.raio if isinstance(el, CaixaBase | Painel) else 0
     if p.g == "lateral":
@@ -514,6 +522,9 @@ def _instrucoes(k: str, el: Elemento, ps: list[Peca]) -> tuple[str, list[str], s
         oculto = isinstance(el, Gaveteiro | Gavetas) and el.trilho == "oculto"
         f(g, "par de corrediças " + ("ocultas" if oculto else "telescópicas"))
         f(8 * g, "parafuso 3,5 × 16")
+        if isinstance(el, Gavetas) and el.bandeja:
+            f(4 * g, "parafuso 3,5 × 30")
+            return DICA_BANDEJAS, ferr, ferramentas
         return (
             "Fixe os trilhos na lateral pela linha de 37 mm, monte as caixas e encaixe. Regule a "
             "frente pelos parafusos excêntricos.",
