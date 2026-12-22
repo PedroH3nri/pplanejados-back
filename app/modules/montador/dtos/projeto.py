@@ -518,6 +518,7 @@ PesoDoItem = Literal["obrigatoria", "se_couber"]
 
 FormatoDaMesa = Literal["auto", "reta", "L", "corrida", "compacta"]
 FormatoDaTv = Literal["auto", "compacta", "parede", "torre", "rasa"]
+FormatoDaGuarda = Literal["auto", "reta", "inteira", "abrir", "tv"]
 
 
 class PedidoDoMotor(Contrato):
@@ -539,6 +540,7 @@ class PedidoDoMotor(Contrato):
     beliche: bool | None = None
     mesa_formato: FormatoDaMesa | None = Field(None, alias="mesaFormato")
     tv_formato: FormatoDaTv | None = Field(None, alias="tvFormato")
+    guarda_formato: FormatoDaGuarda | None = Field(None, alias="guardaFormato")
     prioridade: Literal["armazenamento", "comodidade", "minimalismo"] | None = None
 
 
