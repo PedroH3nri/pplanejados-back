@@ -409,3 +409,12 @@ def test_formatos_da_cabeceira_do_casal_entram_no_pedido(formato):
     ruim = {**AMB, "tipo": "quarto_casal", "pedido": {"camaFormato": "redonda"}}
     with pytest.raises(ValidationError):
         Projeto.model_validate(projeto(amb=ruim))
+
+
+def test_vaso_com_a_papeleira_junto_da_caixa_entra_no_projeto():
+    """O banheiro gerado com a papeleira ao lado da caixa do vaso pode ser salvo."""
+    vaso = {"id": "e2", "tipo": "aparelho", "ap": "vasobanho", "L": 380, "A": 780, "P": 650}
+    p = Projeto.model_validate(
+        projeto(elementos=[vaso | {"acessorios": "esq", "acessoriosJunto": True}])
+    )
+    assert p.elementos[0].acessorios_junto is True
