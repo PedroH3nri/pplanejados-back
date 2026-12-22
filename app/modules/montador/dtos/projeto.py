@@ -407,6 +407,7 @@ class Aparelho(ElementoBase):
     redonda: bool = False
     torneira_parede: bool = Field(False, alias="torneiraParede")
     acessorios: Literal["", "esq", "dir"] = ""
+    acessorios_junto: bool = Field(False, alias="acessoriosJunto")
     porta: Literal["", "esq", "dir"] = ""
     lado_vidro: Literal["nenhum", "esq", "dir"] = Field("nenhum", alias="ladoVidro")
     pedra: bool = False
