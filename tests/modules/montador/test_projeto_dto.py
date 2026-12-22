@@ -364,3 +364,12 @@ def test_formato_da_mesa_entra_no_pedido_e_formato_desconhecido_e_recusado():
     ruim = {**AMB, "tipo": "quarto_solteiro", "pedido": {"mesaFormato": "redonda"}}
     with pytest.raises(ValidationError):
         Projeto.model_validate(projeto(amb=ruim))
+
+
+def test_formato_do_painel_da_tv_entra_no_pedido_e_desconhecido_e_recusado():
+    """O pedido do quarto de casal pode fixar o formato da TV; outro valor é recusado."""
+    amb = {**AMB, "tipo": "quarto_casal", "pedido": {"tvFormato": "torre"}}
+    assert Projeto.model_validate(projeto(amb=amb)).ambiente.pedido.tv_formato == "torre"
+    ruim = {**AMB, "tipo": "quarto_casal", "pedido": {"tvFormato": "redonda"}}
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(amb=ruim))
