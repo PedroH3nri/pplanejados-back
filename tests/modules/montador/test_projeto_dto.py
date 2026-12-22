@@ -418,3 +418,10 @@ def test_vaso_com_a_papeleira_junto_da_caixa_entra_no_projeto():
         projeto(elementos=[vaso | {"acessorios": "esq", "acessoriosJunto": True}])
     )
     assert p.elementos[0].acessorios_junto is True
+
+
+@pytest.mark.parametrize("formato", ["reta", "inteira", "canto", "nichos"])
+def test_formatos_da_cama_de_solteiro_entram_no_pedido(formato):
+    """O pedido do quarto de solteiro aceita os formatos da parede da cama."""
+    amb = {**AMB, "tipo": "quarto_solteiro", "pedido": {"camaFormato": formato}}
+    assert Projeto.model_validate(projeto(amb=amb)).ambiente.pedido.cama_formato == formato
