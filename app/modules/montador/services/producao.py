@@ -36,6 +36,7 @@ from app.modules.montador.services.custo import NOME_MATERIAL, PEDRAS_PADRAO
 from app.modules.montador.services.geometria import (
     FUNDO_CANAL,
     FUNDO_RECUO,
+    PECAS_DA_MAQUINA,
     Peca,
     configs_portas,
     pecas_do_elemento,
@@ -158,6 +159,8 @@ def usinagem(el: Elemento, p: Peca) -> str:
             return "roldanas da porta de correr"
         c = _giro(el)[p.porta - 1]
         base = "sem dobradiça"
+        if isinstance(el, Caixa) and el.embutido:
+            base = "furação pelo gabarito da lava-louças"
         if c.dobradicas:
             base = f"{c.dobradicas} furos de caneco 35 mm" + (
                 " · base do pistão" if c.lado == "cima" else ""
@@ -372,6 +375,8 @@ def _notas_pedra(nome: str, el: Painel, esq: bool, dir_: bool, cuba: bool) -> li
 
 def _etapa(p: Peca) -> str:
     """Passo da montagem em que a peça entra."""
+    if p.g in PECAS_DA_MAQUINA:
+        return "aparelho"
     if p.g in ("prateleira", "prat-met"):
         return "prateleiras"
     if p.g == "fundo":
@@ -531,7 +536,13 @@ def _instrucoes(k: str, el: Elemento, ps: list[Peca]) -> tuple[str, list[str], s
 def _instrucoes_portas(el: Elemento, conta, ferr: list[str], f) -> tuple[str, list[str], str]:
     """Dica e ferragens do passo das portas (de giro ou de correr)."""
     correr = isinstance(el, Caixa) and el.abertura == "correr"
-    if correr:
+    if isinstance(el, Caixa) and el.embutido:
+        f(1, "kit de fixação da frente (vem com a lava-louças)")
+        dica = (
+            "Nivele a lava-louças pelos pés e prenda no tampo. Marque a frente com o gabarito do "
+            "fabricante, fixe na porta da máquina e regule a mola pelo peso da frente."
+        )
+    elif correr:
         f(1, "kit de porta de correr")
         dica = (
             "Fixe o trilho de cima, depois o de baixo, e encaixe as portas de trás para a frente. "

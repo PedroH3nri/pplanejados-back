@@ -28,7 +28,7 @@ from app.modules.montador.dtos.projeto import (
 )
 from app.modules.montador.services.aparelhos import arred
 from app.modules.montador.services.catalogo import TEXTURAS_PADRAO
-from app.modules.montador.services.conexoes import NOME_TIPO
+from app.modules.montador.services.conexoes import nome_tipo
 from app.modules.montador.services.geometria import Peca, corpo_de, pecas_do_elemento
 
 SERRA, REFILO = 4, 10
@@ -151,8 +151,8 @@ def _texturas_madeira(texturas: tuple[Textura, ...]) -> set[str]:
 
 def nome_elemento(projeto: Projeto, el: Elemento) -> str:
     """Nome do elemento como no montador (Caixa em chapa 2, Gaveteiro...)."""
-    mesmos = [o for o in projeto.elementos if o.tipo == el.tipo]
-    nome = NOME_TIPO[el.tipo]
+    nome = nome_tipo(el)
+    mesmos = [o for o in projeto.elementos if nome_tipo(o) == nome]
     return f"{nome} {mesmos.index(el) + 1}" if len(mesmos) > 1 else nome
 
 

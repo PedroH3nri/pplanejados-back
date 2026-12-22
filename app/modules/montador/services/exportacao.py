@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from app.modules.montador.dtos.catalogo import ModeloPuxador, Textura
 from app.modules.montador.dtos.projeto import Painel, Projeto
 from app.modules.montador.services.catalogo import TEXTURAS_PADRAO
-from app.modules.montador.services.geometria import Peca, pecas_no_ambiente
+from app.modules.montador.services.geometria import PECAS_DA_MAQUINA, Peca, pecas_no_ambiente
 
 COR_PADRAO = "#cfcfcc"
 COR_METAL = "#a7a9ad"
@@ -71,7 +71,7 @@ def malhas(
         pedra = isinstance(el, Painel) and el.mat == "pedra"
         for p in pecas_no_ambiente(el, puxadores):
             chave = f"{el.id}/{p.id}"
-            if p.g in FORA or projeto.ocultas.get(chave):
+            if p.g in FORA or p.g in PECAS_DA_MAQUINA or projeto.ocultas.get(chave):
                 continue
             por_cor.setdefault(_cor(p, pedra, projeto.ov.get(chave), base), []).append(p)
     todas = [p for ps in por_cor.values() for p in ps]

@@ -61,3 +61,9 @@ No fundo no canal (decisão do Pedro, 16/12):
 - O fundo da caixa (HDF 3 mm) entra num canal de 8 mm nas laterais, na base e no tampo, a 10 mm da traseira;
   divisórias, prateleiras e o interno começam na frente dele. `geometria.json`, `calculo.json`, `producao.json`
   e `exportacao.json` foram regerados pelo back; o exemplo `sala` encosta a cozinha na parede (era 5 mm).
+
+Na lava-louças embutida (22/12):
+
+- `geometria.json`, `calculo.json` e `producao.json` ganharam o caso "lava-louças embutida com frente de MDF":
+  uma caixa com `embutido: "lavalouca"`, sem corpo de chapa. Só a frente e o rodapé vão para o corte; a
+  máquina (`ap-corpo`, `ap-porta` e `ap-cesto`) aparece no 3D e fica fora do custo, da montagem e da AR.
