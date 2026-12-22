@@ -355,3 +355,12 @@ def test_peca_fechada_guarda_sem_vao():
     assert p.elementos[1].sem_vao is True
     assert p.model_dump(by_alias=True)["elementos"][1]["semVao"] is True
     assert Projeto.model_validate(projeto(elementos=[CAIXA, peca])).elementos[1].sem_vao is False
+
+
+def test_formato_da_mesa_entra_no_pedido_e_formato_desconhecido_e_recusado():
+    """O pedido do quarto pode fixar o formato da mesa; formato que não existe é recusado."""
+    amb = {**AMB, "tipo": "quarto_solteiro", "pedido": {"pessoas": 1, "mesaFormato": "L"}}
+    assert Projeto.model_validate(projeto(amb=amb)).ambiente.pedido.mesa_formato == "L"
+    ruim = {**AMB, "tipo": "quarto_solteiro", "pedido": {"mesaFormato": "redonda"}}
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(amb=ruim))
