@@ -516,7 +516,7 @@ ItemDoPedido = Literal[
 PesoDoItem = Literal["obrigatoria", "se_couber"]
 
 
-FormatoDaMesa = Literal["auto", "reta", "L", "corrida", "compacta"]
+FormatoDaMesa = Literal["auto", "reta", "L", "integrada", "corrida", "compacta", "penteadeira"]
 FormatoDaTv = Literal["auto", "compacta", "parede", "torre", "rasa"]
 FormatoDaGuarda = Literal["auto", "reta", "inteira", "L", "abrir", "tv"]
 
