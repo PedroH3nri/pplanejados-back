@@ -894,7 +894,7 @@ PE_METALON = 100
 
 
 def metalon_na_parede(el: Metalon) -> bool:
-    """Estrutura presa na parede (fora do chão): começa na prateleira de baixo, sem pés nem sapatas."""
+    """Estrutura presa na parede : começa na prateleira de baixo, sem pés nem sapatas."""
     return el.pendurado or el.y > PE_METALON
 
 
