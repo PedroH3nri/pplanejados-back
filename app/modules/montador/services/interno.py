@@ -24,7 +24,9 @@ MINIMO_INTERNO = {
     "cabideiro_gaveteiro": 1800,
 }
 TRILHOS = (250, 300, 350, 400, 450, 500, 550)
-TUBO, DO_TUBO, CALCO, RECUO = 30, 60, 22, 20
+TUBO, DO_TUBO, RECUO = 30, 60, 20
+# O calço passa da dobradiça (25,5 mm da lateral) e termina antes dos 62 mm da frente que ela ocupa.
+CALCO, FUNDO_DOBRADICA = 30, 62
 ALTURA_GAVETA, SAPATO, BATENTE = 180, 180, 20
 PROF_CABIDE, LARGURA_TUBO, GAVETA_MAX = 520, 1000, 1500
 
@@ -120,12 +122,12 @@ def _cabide_no_topo(add: Adicionar, c: Vao, topo: float, livre: float, e: float)
 
 
 def _gavetas_internas(add: Adicionar, c: Vao, g: int, e: float, k0: int) -> float:
-    """Gavetas com frente 20 mm atrás da porta e calço de 22 mm; devolve o topo do gaveteiro."""
+    """Gavetas atrás da porta, com o calço que passa da dobradiça; devolve o topo do gaveteiro."""
     x0, x1, zf = c.x0 + CALCO, c.x1 - CALCO, c.prof - RECUO
     tl = trilho_interno(c.prof, e)
     topo = c.y0 + g * ALTURA_GAVETA + (g - 1) * 3
-    add("calco", c.x0, x0, c.y0, topo, c.z0, zf)
-    add("calco", x1, c.x1, c.y0, topo, c.z0, zf)
+    add("calco", c.x0, x0, c.y0, topo, c.z0, c.prof - FUNDO_DOBRADICA)
+    add("calco", x1, c.x1, c.y0, topo, c.z0, c.prof - FUNDO_DOBRADICA)
     for k in range(g):
         y0 = c.y0 + k * (ALTURA_GAVETA + 3)
         y1, sai = y0 + ALTURA_GAVETA, {"gaveta": k0 + k + 1}

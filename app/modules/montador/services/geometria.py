@@ -34,6 +34,8 @@ from app.modules.montador.services.catalogo import (
     tem_miolo,
 )
 from app.modules.montador.services.interno import (
+    CALCO,
+    FUNDO_DOBRADICA,
     Vao,
     fundo_da_gaveta,
     fundo_do_elemento,
@@ -857,10 +859,15 @@ def _caixa_em_u(pc: _Pecas, caixa: tuple, t: float, sai: dict, fundo: dict) -> N
     fundo_da_gaveta(pc.add, fundo, (a - t, b + t, zn + t, zf - t), yb, (0, 0, 1, 1), **sai)
 
 
+def _fim_do_calco(prof: float) -> float:
+    """Fundo em que termina o calço: a gaveta fica 38 mm atrás da porta e ele para na dobradiça."""
+    return prof + 38 - FUNDO_DOBRADICA
+
+
 def _pecas_bandejas(el: Gavetas) -> list[Peca]:
     """Prateleiras deslizantes: calço que passa da dobradiça, corrediça e bandeja de borda baixa."""
     pc, prof, t = _Pecas(), el.profundidade, 15
-    x0, x1 = 18, el.largura - 18
+    x0, x1 = CALCO, el.largura - CALCO
     tl = max((c for c in TRILHOS_GAVETA if c <= prof - 10), default=0)
     z0, passo = prof - tl, (el.altura + 3) / el.gavetas
     xb0, xb1 = x0 + 12.5, x1 - 12.5
@@ -868,7 +875,7 @@ def _pecas_bandejas(el: Gavetas) -> list[Peca]:
         y0, sai = k * passo, {"gaveta": k + 1}
         yb, ya = y0 + 12, y0 + 72
         for a0, a1 in ((0, x0), (x1, el.largura)):
-            pc.add("calco", a0, a1, yb, ya, z0, prof, **sai)
+            pc.add("calco", a0, a1, yb, ya, z0, _fim_do_calco(prof), **sai)
         pc.add("gav-frente", x0 + 2, x1 - 2, yb, yb + 90, prof, prof + 18, **sai)
         pc.add("gav-lateral", xb0, xb0 + t, yb, ya, z0, prof, **sai)
         pc.add("gav-lateral", xb1 - t, xb1, yb, ya, z0, prof, **sai)
@@ -879,10 +886,28 @@ def _pecas_bandejas(el: Gavetas) -> list[Peca]:
     return pc.lista
 
 
+def _pecas_gavetas_internas(el: Gavetas, pux: ModeloPuxador) -> list[Peca]:
+    """Gavetas atrás da porta: um calço de cada lado, para sair sem bater na dobradiça."""
+    pc, larg, fim = _Pecas(), el.largura, _fim_do_calco(el.profundidade)
+    _gavetas(pc, el, larg - 2 * CALCO + 36, el.frente_y1 - el.frente_y0 + 4, 18, 0, pux)
+    x0, x1 = max(el.frente_x0, CALCO + 2), min(el.frente_x1, larg - CALCO - 2)
+    z0 = min(min(p.z0 for p in pc.lista), fim - 100)
+    pecas = [_deslocar(p, CALCO - 18, el.frente_y0 - 2, 0) for p in pc.lista]
+    calcos = _Pecas()
+    for a0, a1 in ((0, CALCO), (larg - CALCO, larg)):
+        calcos.add("calco", a0, a1, el.frente_y0, el.frente_y1, z0, fim)
+    lisa = el.frente == "lisa"
+    return calcos.lista + [
+        replace(p, x0=x0, x1=x1) if p.g == "frente" and lisa else p for p in pecas
+    ]
+
+
 def _pecas_gavetas(el: Gavetas, pux: ModeloPuxador) -> list[Peca]:
     """Gavetas num vão de chapas: as do gaveteiro sem a caixa, com a frente sobreposta ao vão."""
     if el.bandeja:
         return _pecas_bandejas(el)
+    if el.interna:
+        return _pecas_gavetas_internas(el, pux)
     pc = _Pecas()
     _gavetas(pc, el, el.largura + 36, el.frente_y1 - el.frente_y0 + 4, 18, 0, pux)
     pecas = [_deslocar(p, -18, el.frente_y0 - 2, 0) for p in pc.lista]

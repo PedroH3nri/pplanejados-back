@@ -551,7 +551,7 @@ PesoDoItem = Literal["obrigatoria", "se_couber"]
 
 
 FormatoDaMesa = Literal["auto", "reta", "L", "integrada", "corrida", "compacta", "penteadeira"]
-FormatoDaTv = Literal["auto", "compacta", "parede", "torre", "rasa"]
+FormatoDaTv = Literal["auto", "compacta", "parede", "torre", "rasa", "ponte", "lado", "baixa"]
 FormatoDaCama = Literal["auto", "reta", "inteira", "comoda", "ponte", "nicho", "canto", "nichos"]
 FormatoDaGuarda = Literal["auto", "reta", "inteira", "L", "abrir", "tv", "mesa"]
 FormatoDaEstante = Literal["auto", "reta", "banco", "torre", "baixa", "prateleiras"]
