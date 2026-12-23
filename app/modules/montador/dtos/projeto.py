@@ -550,7 +550,7 @@ FormatoDaMesa = Literal["auto", "reta", "L", "integrada", "corrida", "compacta",
 FormatoDaTv = Literal["auto", "compacta", "parede", "torre", "rasa"]
 FormatoDaCama = Literal["auto", "reta", "inteira", "comoda", "ponte", "nicho", "canto", "nichos"]
 FormatoDaGuarda = Literal["auto", "reta", "inteira", "L", "abrir", "tv", "mesa"]
-FormatoDaEstante = Literal["auto", "reta", "banco", "torre", "baixa"]
+FormatoDaEstante = Literal["auto", "reta", "banco", "torre", "baixa", "prateleiras"]
 FormatoDosAltos = Literal["auto", "reta", "ponte", "canto"]
 
 
