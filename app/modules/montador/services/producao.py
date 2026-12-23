@@ -4,6 +4,8 @@ Segue o protótipo aprovado (v16 a v22). Tudo sai do mesmo cálculo do plano de 
 código P01.. da etiqueta é o mesmo no plano, no PDF e na montagem.
 """
 
+from math import ceil
+
 from app.modules.montador.dtos.calculo import Calculo, PecaCorte
 from app.modules.montador.dtos.catalogo import ModeloPuxador, Textura
 from app.modules.montador.dtos.moldura import ModeloMoldura
@@ -221,6 +223,11 @@ def _canal_da_gaveta(el: Elemento, p: Peca) -> str:
     return f"canal da base de {f['esp']} × {f['canal']} mm a {f['base']} mm da borda de baixo"
 
 
+def _chapa_do_x(el: Elemento) -> bool:
+    """Uma das duas chapas cruzadas do nicho em X."""
+    return isinstance(el, Painel) and el.orient == "inclinada" and el.xis
+
+
 def _usinagem_simples(el: Elemento, p: Peca) -> str:
     """Usinagem das peças de corpo, fundo, canto e tampo."""
     bandeja = isinstance(el, Gavetas) and el.bandeja
@@ -246,6 +253,9 @@ def _usinagem_simples(el: Elemento, p: Peca) -> str:
         return " · ".join(
             f"{r.nome}: recorte {numero_js(r.w)} × {numero_js(r.d)} mm" for r in recortes_tampo(el)
         )
+    if _chapa_do_x(el):
+        rasgo = f"{numero_js(el.espessura)} × {ceil(el.profundidade / 2)}"
+        return f"encaixe a meia madeira no meio: rasgo de {rasgo} mm"
     if p.g == "basetampo":
         corpo = "cantos arredondados na CNC" if raio > 0 else "cavilhas e minifix"
         return corpo + (CANAL_DO_FUNDO if _tem_fundo(el) else "")
@@ -478,6 +488,12 @@ def _instrucoes(k: str, el: Elemento, ps: list[Peca]) -> tuple[str, list[str], s
                 "nível antes de apoiar o tampo.",
                 ferr,
                 ferramentas,
+            )
+        if _chapa_do_x(el):
+            return (
+                "Encaixe as duas chapas do X a meia madeira e corra o X pronto para dentro do vão.",
+                ferr,
+                "Esquadro e martelo de borracha",
             )
         if isinstance(el, Painel):
             f(4, "cantoneira oculta")

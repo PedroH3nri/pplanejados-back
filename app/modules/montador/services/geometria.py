@@ -6,7 +6,7 @@ são conferidos pelos mesmos casos de teste em JSON.
 
 from collections import Counter
 from dataclasses import dataclass, replace
-from math import ceil
+from math import ceil, cos, radians, sin
 
 from app.modules.montador.dtos.catalogo import ModeloPuxador
 from app.modules.montador.dtos.projeto import (
@@ -226,6 +226,8 @@ def _dims_base(el: Elemento) -> tuple[float, float]:
         return el.espessura, el.profundidade
     if isinstance(el, Painel) and el.orient == "vertical":
         return el.largura, el.espessura
+    if isinstance(el, Painel) and el.orient == "inclinada":
+        return el.largura * _rumo(el)[0] + el.espessura * abs(_rumo(el)[1]), el.profundidade
     if isinstance(el, Porta):
         return el.largura, el.espessura
     if isinstance(el, Gavetas):
@@ -251,10 +253,26 @@ def _girar_ponto(x: float, z: float, rot: int, largura: float, prof: float) -> t
     return prof - z, x
 
 
+def _rumo(el: Painel) -> tuple[float, float]:
+    """Cosseno e seno da chapa inclinada (graus, positivo sobe para a direita)."""
+    return cos(radians(el.ang)), sin(radians(el.ang))
+
+
+def _painel_inclinado(pc: _Pecas, el: Painel) -> None:
+    """Chapa inteira girada no plano da frente, com o canto mínimo da pegada em zero."""
+    (c, s), lg, e = _rumo(el), el.largura, el.espessura
+    x0, y0 = max(0, e * s), max(0, -lg * s)
+    cantos = [(0, 0), (lg, 0), (lg, e), (0, e)]
+    contorno = [(x0 + u * c - v * s, y0 + u * s + v * c) for u, v in cantos]
+    pc.solido("painel", extrudar_z(contorno, 0, el.profundidade))
+
+
 def _pecas_painel(el: Painel) -> list[Peca]:
-    """Chapa lateral, deitada ou de frente; a de frente pode ser ripada; tampo de pedra."""
+    """Chapa lateral, deitada, de frente (lisa ou ripada) ou inclinada; tampo de pedra."""
     pc = _Pecas()
-    if el.orient == "lateral":
+    if el.orient == "inclinada":
+        _painel_inclinado(pc, el)
+    elif el.orient == "lateral":
         pc.add("painel", 0, el.espessura, 0, el.altura, 0, el.profundidade)
     elif el.orient == "horizontal" and el.forma_l:
         perna = el.forma_l
