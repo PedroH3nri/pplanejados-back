@@ -156,6 +156,10 @@ class ConfigPorta(Contrato):
     amortecedor: bool = Field(True, alias="amort")
     folha: Literal["chapa", "vidro", "espelho"] = "chapa"
     pistao: bool = True
+    # altura de cada dobradiça, da base da porta: só quando a distribuição padrão cairia numa chapa
+    alturas_dobradicas: (
+        Annotated[list[Annotated[float, Field(ge=0, le=6000)]], Field(max_length=8)] | None
+    ) = Field(None, alias="alturasDob")
 
 
 Modelo = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
