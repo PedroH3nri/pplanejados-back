@@ -5,7 +5,7 @@ protótipo aprovado; o aparelho real segue o manual do fabricante.
 """
 
 from collections.abc import Callable
-from math import floor, sqrt
+from math import floor, hypot, sqrt
 
 from app.modules.montador.dtos.projeto import Aparelho, Pes
 
@@ -252,28 +252,70 @@ def grade_da_colmeia(
     return linhas + [(j * (cw + dv) - dv, j * (cw + dv), 0, a) for j in range(1, cols)]
 
 
-def _vinhos(el: Aparelho, b: Desenho) -> None:
-    """Garrafas deitadas na colmeia, gargalo para a frente; casas vazias ficam sem garrafa."""
-    lg, a, p = el.largura, el.altura, el.profundidade
-    cols, rows = el.colunas, el.linhas
-    dv = 18 if el.divisoria is None else el.divisoria
+RAIO_GARRAFA = 37
+
+
+def _garrafas_na_colmeia(
+    el: Aparelho, dv: float
+) -> tuple[float, list[tuple[float, float, float, float]], list[tuple[float, float]]]:
+    """Raio da garrafa, divisórias e centro de cada garrafa na colmeia."""
+    lg, a, cols, rows = el.largura, el.altura, el.colunas, el.linhas
     cw, rh = (lg - dv * (cols - 1)) / cols, (a - dv * (rows - 1)) / rows
-    r, vazias = min(37, cw / 2 - 4, rh / 2 - 4), set(el.vazias)
-    if el.colmeia:
-        for x0, x1, y0, y1 in grade_da_colmeia(lg, a, cols, rows, cw, rh, dv):
-            b("ap-madeira", x0, x1, y0, y1, 0, p)
-    for i in range(rows):
-        for j in range(cols):
-            if i * cols + j in vazias:
-                continue
-            cx, cy = j * (cw + dv) + cw / 2, i * (rh + dv) + r
-            for g, f, z0, z1 in (
-                ("ap-garrafa", 1, 10, p - 120),
-                ("ap-garrafa", 0.65, p - 120, p - 85),
-                ("ap-garrafa", 0.38, p - 85, p - 30),
-                ("ap-lacre", 0.42, p - 30, p),
-            ):
-                b(g, cx - r * f, cx + r * f, cy - r * f, cy + r * f, z0, z1)
+    r, vazias = min(RAIO_GARRAFA, cw / 2 - 4, rh / 2 - 4), set(el.vazias)
+    centros = [
+        (j * (cw + dv) + cw / 2, i * (rh + dv) + r)
+        for i in range(rows)
+        for j in range(cols)
+        if i * cols + j not in vazias
+    ]
+    return r, grade_da_colmeia(lg, a, cols, rows, cw, rh, dv) if el.colmeia else [], centros
+
+
+def _garrafas_no_xis(
+    lg: float, a: float, r: float, e: float, maximo: int
+) -> list[list[tuple[float, float]]]:
+    """Garrafas apoiadas em cada vão do X (baixo, direita, cima, esquerda), até o máximo por vão."""
+    diagonal = hypot(lg, a)
+    c, s, d, m, passo = lg / diagonal, a / diagonal, r + e / 2, a / lg, 2 * r
+
+    def folga(y: float) -> float:
+        """Distância da parede até a garrafa que encosta na chapa, na altura y."""
+        return (y + d / c) / m
+
+    # no chão do vão, lado a lado, e a segunda fileira no encontro da primeira
+    n, y2 = max(0, min(maximo, 1 + floor((lg - 2 * folga(r)) / passo))), r + r * sqrt(3)
+    baixo = [(lg / 2 + (i - (n - 1) / 2) * passo, r) for i in range(n)]
+    if 1 < n < maximo and folga(y2) <= lg / 2:
+        baixo.append((lg / 2, y2))
+    # no V de cima, a primeira no fundo e as outras subindo pelas duas chapas
+    y0 = a / 2 + d / c
+    cima = [(lg / 2 + k * passo * c, y0 + abs(k) * passo * s) for k in (0, -1, 1)]
+    cima = [q for q in cima if q[1] <= a - r][:maximo]
+    # nos lados, da parede para o meio, deitadas na chapa que sobe
+    lado = [(r + k * passo * c, m * r + d / c + k * passo * s) for k in range(maximo)]
+    lado = [(x, y) for x, y in lado if (a - m * x - y) * c >= d - 0.01]
+    return [baixo, [(lg - x, y) for x, y in lado], cima, lado]
+
+
+def _vinhos(el: Aparelho, b: Desenho) -> None:
+    """Garrafas deitadas na colmeia ou no X, gargalo para a frente; casas vazias sem garrafa."""
+    p, dv = el.profundidade, 18 if el.divisoria is None else el.divisoria
+    if el.xis:
+        vaos = _garrafas_no_xis(el.largura, el.altura, RAIO_GARRAFA, dv, el.colunas)
+        r, grade = RAIO_GARRAFA, []
+        centros = [q for i, vao in enumerate(vaos) if i not in el.vazias for q in vao]
+    else:
+        r, grade, centros = _garrafas_na_colmeia(el, dv)
+    for x0, x1, y0, y1 in grade:
+        b("ap-madeira", x0, x1, y0, y1, 0, p)
+    for cx, cy in centros:
+        for g, f, z0, z1 in (
+            ("ap-garrafa", 1, 10, p - 120),
+            ("ap-garrafa", 0.65, p - 120, p - 85),
+            ("ap-garrafa", 0.38, p - 85, p - 30),
+            ("ap-lacre", 0.42, p - 30, p),
+        ):
+            b(g, cx - r * f, cx + r * f, cy - r * f, cy + r * f, z0, z1)
 
 
 def _barra_utensilios(el: Aparelho, b: Desenho) -> None:

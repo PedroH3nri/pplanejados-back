@@ -52,10 +52,12 @@ class FormaL(Contrato):
 
 
 class Painel(ElementoBase):
-    """Chapa avulsa (lateral, deitada ou de frente), lisa ou ripada."""
+    """Chapa avulsa (lateral, deitada, de frente ou inclinada), lisa ou ripada."""
 
     tipo: Literal["painel"]
-    orient: Literal["lateral", "horizontal", "vertical"]
+    orient: Literal["lateral", "horizontal", "vertical", "inclinada"]
+    # graus da chapa inclinada: positivo sobe para a direita; nela, L é o comprimento da chapa
+    ang: Annotated[float, Field(ge=-85, le=85)] = 45
     espessura: Espessura = Field(alias="e")
     mat: Literal["mdf", "mdp", "compensado", "hdf", "pedra"] = "mdf"
     papel: (
@@ -65,6 +67,8 @@ class Painel(ElementoBase):
     raio: Raio = 0
     cantos: Literal["todos", "frente", "cima"] = "todos"
     solta: bool = False
+    # uma das duas chapas cruzadas do nicho em X (encaixe a meia madeira)
+    xis: bool = False
     espaco_minimo: Annotated[float, Field(ge=60, le=3000)] | None = Field(None, alias="espMin")
     ripado: bool = False
     ripa_largura: Annotated[float, Field(gt=0, le=300)] = Field(40, alias="ripaL")
@@ -422,6 +426,7 @@ class Aparelho(ElementoBase):
     divisoria: Annotated[float, Field(ge=0, le=60)] | None = Field(None, alias="div")
     vazias: Annotated[list[Annotated[int, Field(ge=0, le=400)]], Field(max_length=400)] = []
     colmeia: bool = True
+    xis: bool = False
     chaise: Literal["nenhuma", "esquerda", "direita"] = "nenhuma"
     prof_assento: Annotated[float, Field(gt=0, le=3000)] | None = Field(None, alias="profAss")
     chaise_largura: Annotated[float, Field(gt=0, le=5000)] | None = Field(None, alias="chaiseL")
@@ -554,7 +559,10 @@ FormatoDaMesa = Literal["auto", "reta", "L", "integrada", "corrida", "compacta",
 FormatoDaTv = Literal["auto", "compacta", "parede", "torre", "rasa", "ponte", "lado", "baixa"]
 FormatoDaCama = Literal["auto", "reta", "inteira", "comoda", "ponte", "nicho", "canto", "nichos"]
 FormatoDaGuarda = Literal["auto", "reta", "inteira", "L", "abrir", "tv", "mesa"]
-FormatoDaEstante = Literal["auto", "reta", "banco", "torre", "baixa", "prateleiras"]
+FormatoDaEstante = Literal[
+    "auto", "reta", "banco", "torre", "baixa", "prateleiras", "inteira", "nicho", "canto"
+]
+FormatoDosVinhos = Literal["auto", "armario", "xis"]
 FormatoDaBancada = Literal["auto", "reta", "corrida", "banco", "canto", "janela", "aparador"]
 FormatoDosAltos = Literal["auto", "reta", "ponte", "canto"]
 
@@ -583,6 +591,7 @@ class PedidoDoMotor(Contrato):
     estante_formato: FormatoDaEstante | None = Field(None, alias="estanteFormato")
     altos_formato: FormatoDosAltos | None = Field(None, alias="altosFormato")
     bancada_formato: FormatoDaBancada | None = Field(None, alias="bancadaFormato")
+    vinhos_formato: FormatoDosVinhos | None = Field(None, alias="vinhosFormato")
     porta_canto: Literal["igual", "maior"] | None = Field(None, alias="portaCanto")
     prioridade: Literal["armazenamento", "comodidade", "minimalismo"] | None = None
 
