@@ -331,9 +331,15 @@ def custo(
     ln.add("Usinagem", "Recorte de cooktop ou cuba no tampo", recortes, "un", recorte)
     n_led = _iluminacao(ln, projeto, puxadores)
     ln.add("Ferragens", "Parafusos, cavilhas e cola", len(pecas), "peça", 0.5)
-    n_els = sum(1 for el in projeto.elementos if el.tipo != "aparelho")
+    # barra de metalon é uma peça da estrutura, não um móvel: conta a hora de uma peça
+    n_barras = sum(1 for el in projeto.elementos if isinstance(el, Barra))
+    n_els = sum(1 for el in projeto.elementos if el.tipo != "aparelho") - n_barras
     horas = _r(
-        len(pecas) * 0.1 + n_els * 0.5 + cont.portas * 0.25 + cont.gavetas * 0.3 + n_led * 0.5,
+        (len(pecas) + n_barras) * 0.1
+        + n_els * 0.5
+        + cont.portas * 0.25
+        + cont.gavetas * 0.3
+        + n_led * 0.5,
         1,
     )
     vh = parametros.valor_hora
