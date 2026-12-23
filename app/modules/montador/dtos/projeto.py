@@ -551,6 +551,7 @@ FormatoDaTv = Literal["auto", "compacta", "parede", "torre", "rasa"]
 FormatoDaCama = Literal["auto", "reta", "inteira", "comoda", "ponte", "nicho", "canto", "nichos"]
 FormatoDaGuarda = Literal["auto", "reta", "inteira", "L", "abrir", "tv", "mesa"]
 FormatoDaEstante = Literal["auto", "reta", "banco", "torre", "baixa"]
+FormatoDosAltos = Literal["auto", "reta", "ponte", "canto"]
 
 
 class PedidoDoMotor(Contrato):
@@ -575,6 +576,7 @@ class PedidoDoMotor(Contrato):
     guarda_formato: FormatoDaGuarda | None = Field(None, alias="guardaFormato")
     cama_formato: FormatoDaCama | None = Field(None, alias="camaFormato")
     estante_formato: FormatoDaEstante | None = Field(None, alias="estanteFormato")
+    altos_formato: FormatoDosAltos | None = Field(None, alias="altosFormato")
     porta_canto: Literal["igual", "maior"] | None = Field(None, alias="portaCanto")
     prioridade: Literal["armazenamento", "comodidade", "minimalismo"] | None = None
 
