@@ -382,6 +382,16 @@ def test_pedido_aceita_os_formatos_da_parede_da_tv_da_sala():
         assert Projeto.model_validate(projeto(amb=amb)).ambiente.pedido.tv_formato == formato
 
 
+def test_pedido_aceita_os_formatos_da_bancada_da_sala_e_recusa_outro_valor():
+    """A bancada baixa da sala vira banco, L no canto, aparador, banco sob a janela ou corrida."""
+    for formato in ("auto", "reta", "corrida", "banco", "canto", "janela", "aparador"):
+        amb = {**AMB, "tipo": "sala", "pedido": {"bancadaFormato": formato}}
+        assert Projeto.model_validate(projeto(amb=amb)).ambiente.pedido.bancada_formato == formato
+    ruim = {**AMB, "tipo": "sala", "pedido": {"bancadaFormato": "redonda"}}
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(projeto(amb=ruim))
+
+
 def test_guarda_roupa_em_l_aceita_a_porta_do_canto_e_recusa_outro_valor():
     """O L entra no pedido e a porta do canto só pode ser igual às outras ou maior."""
     amb = {**AMB, "tipo": "quarto_casal", "pedido": {"guardaFormato": "L", "portaCanto": "maior"}}
