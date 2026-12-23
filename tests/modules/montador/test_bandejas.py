@@ -48,3 +48,13 @@ def test_corredicas_no_custo_sem_puxador():
     assert {x.el_nome for x in c.pecas} == {"Prateleiras deslizantes"}
     passo = producao(p, c).montagem[0]
     assert "calços" in passo.dica
+
+
+@pytest.mark.parametrize("bandeja", [True, False])
+def test_gaveta_de_dentro_passa_da_dobradica(bandeja):
+    """Nada que sai fica a menos de 26 mm da lateral, e o calço termina antes da dobradiça."""
+    pecas = pecas_do_elemento(projeto(bandeja=bandeja).elementos[0])
+    saem = [p for p in pecas if p.g in ("frente", "gav-frente", "gav-lateral")]
+    assert saem and min(p.x0 for p in saem) >= 26 and max(p.x1 for p in saem) <= 564 - 26
+    calcos = [p for p in pecas if p.g == "calco"]
+    assert calcos and max(p.z1 for p in calcos) <= 520 + 38 - 62
