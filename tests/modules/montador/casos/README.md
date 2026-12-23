@@ -67,3 +67,9 @@ Na lava-louças embutida (22/12):
 - `geometria.json`, `calculo.json` e `producao.json` ganharam o caso "lava-louças embutida com frente de MDF":
   uma caixa com `embutido: "lavalouca"`, sem corpo de chapa. Só a frente e o rodapé vão para o corte; a
   máquina (`ap-corpo`, `ap-porta` e `ap-cesto`) aparece no 3D e fica fora do custo, da montagem e da AR.
+
+No espaço das dobradiças (23/12):
+
+- O calço das gavetas atrás da porta (interno do roupeiro, prateleiras deslizantes e gavetas internas no vão) tem
+  30 mm e termina 62 mm antes da porta, para nada bater na dobradiça. `geometria.json` ganhou o caso "gavetas
+  internas atrás da porta"; os casos com gaveta interna ou prateleira deslizante foram regerados pelo back.
