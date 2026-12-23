@@ -375,6 +375,13 @@ def test_formato_do_painel_da_tv_entra_no_pedido_e_desconhecido_e_recusado():
         Projeto.model_validate(projeto(amb=ruim))
 
 
+def test_pedido_aceita_os_formatos_da_parede_da_tv_da_sala():
+    """A sala pede estantes em ponte, de um lado só ou o rack corrido."""
+    for formato in ("ponte", "lado", "baixa"):
+        amb = {**AMB, "tipo": "sala", "pedido": {"tvFormato": formato}}
+        assert Projeto.model_validate(projeto(amb=amb)).ambiente.pedido.tv_formato == formato
+
+
 def test_guarda_roupa_em_l_aceita_a_porta_do_canto_e_recusa_outro_valor():
     """O L entra no pedido e a porta do canto só pode ser igual às outras ou maior."""
     amb = {**AMB, "tipo": "quarto_casal", "pedido": {"guardaFormato": "L", "portaCanto": "maior"}}
