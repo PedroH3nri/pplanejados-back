@@ -98,3 +98,17 @@ def test_metalon_na_parede_nao_tem_pes(extra, pe):
     pecas = pecas_no_ambiente(el)
     travessa = min(p.y0 for p in pecas if p.g == "travessa-fr")
     assert travessa - min(p.y0 for p in pecas if p.g == "montante") == pe
+
+
+def _centros_das_dobradicas(alturas):
+    """Altura do centro de cada dobradiça de uma porta de 720 com as alturas pedidas."""
+    porta = {"id": "e1", "tipo": "porta", "L": 400, "A": 720}
+    porta |= {"cfgPortas": [{"dob": 2, "alturasDob": alturas}]}
+    pecas = pecas_giradas(elemento.validate_python(porta))
+    return [(p.y0 + p.y1) / 2 for p in pecas if p.g == "dobradica"]
+
+
+def test_dobradica_fica_na_altura_escolhida():
+    """A altura escolhida (da base da porta) vale; lista de outro tamanho volta ao padrão."""
+    assert _centros_das_dobradicas([160, 600]) == [160, 600]
+    assert _centros_das_dobradicas([160]) == _centros_das_dobradicas(None) == [100, 620]

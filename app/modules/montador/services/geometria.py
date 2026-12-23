@@ -704,7 +704,7 @@ def _dobradica(
     e: float,
     margem: float,
 ) -> tuple[float, float, float, float, float, float]:
-    """Caixa da k-ésima dobradiça da porta, distribuída a partir da margem de cada ponta."""
+    """Caixa da k-ésima dobradiça da porta, a partir das pontas ou na altura escolhida."""
     hx0, hx1, hy0, hy1, hz0, hz1 = _caixa_dobradica(e - 2)
     dob, alt = c.dobradicas, py1 - py0
     if c.lado == "cima":
@@ -713,7 +713,10 @@ def _dobradica(
         by = py1 - (e - 2)
         return xx + hy0, xx + hy1, by - hx1, by - hx0, prof + hz0, prof + hz1
     m = min(margem, alt / 2 - 1)
-    yy = py0 + alt / 2 if dob == 1 else py0 + m + (alt - 2 * m) * k / (dob - 1)
+    if c.alturas_dobradicas and len(c.alturas_dobradicas) == dob:
+        yy = py0 + c.alturas_dobradicas[k]
+    else:
+        yy = py0 + alt / 2 if dob == 1 else py0 + m + (alt - 2 * m) * k / (dob - 1)
     if c.lado == "esquerda":
         bx = x + e - 2
         return bx + hx0, bx + hx1, yy + hy0, yy + hy1, prof + hz0, prof + hz1
