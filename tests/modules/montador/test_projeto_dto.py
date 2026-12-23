@@ -392,6 +392,33 @@ def test_pedido_aceita_os_formatos_da_bancada_da_sala_e_recusa_outro_valor():
         Projeto.model_validate(projeto(amb=ruim))
 
 
+def test_pedido_aceita_os_formatos_da_estante_e_dos_vinhos_da_sala():
+    """A estante corre, leva nicho ou dobra o canto; os vinhos vão no armário ou no X."""
+    certos = {
+        "estanteFormato": ("auto", "reta", "inteira", "nicho", "canto"),
+        "vinhosFormato": ("auto", "armario", "xis"),
+    }
+    for campo, formatos in certos.items():
+        for formato in (*formatos, "redonda"):
+            dados = projeto(amb={**AMB, "tipo": "sala_estar", "pedido": {campo: formato}})
+            if formato == "redonda":
+                with pytest.raises(ValidationError):
+                    Projeto.model_validate(dados)
+            else:
+                pedido = Projeto.model_validate(dados).ambiente.pedido
+                assert pedido.model_dump(by_alias=True)[campo] == formato
+
+
+@pytest.mark.parametrize("angulo", [90, -90, 400])
+def test_chapa_inclinada_recusa_angulo_fora_da_faixa(angulo):
+    """Chapa a 90 graus é a chapa em pé: a inclinada vai até 85 para cada lado."""
+    chapa = {"id": "e1", "tipo": "painel", "orient": "inclinada", "ang": angulo}
+    with pytest.raises(ValidationError):
+        Projeto.model_validate(
+            projeto(elementos=[{**chapa, "L": 480, "A": 352, "P": 315, "e": 18}])
+        )
+
+
 def test_guarda_roupa_em_l_aceita_a_porta_do_canto_e_recusa_outro_valor():
     """O L entra no pedido e a porta do canto só pode ser igual às outras ou maior."""
     amb = {**AMB, "tipo": "quarto_casal", "pedido": {"guardaFormato": "L", "portaCanto": "maior"}}
