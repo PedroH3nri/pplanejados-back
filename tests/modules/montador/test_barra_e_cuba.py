@@ -40,6 +40,14 @@ def test_barra_recusa_bitola_fora_da_lista():
         elemento.validate_python({"id": "e1", "tipo": "barra", "L": 800, "tubo": 33})
 
 
+def test_barra_conta_a_hora_de_uma_peca():
+    """A barra é peça da estrutura (0,1 h), não um móvel (0,5 h); o front confere o mesmo valor."""
+    barras = [{"id": f"e{i}", "tipo": "barra", "L": 900, "tubo": 30} for i in range(1, 22)]
+    projeto = Projeto.model_validate({"nome": "Estante", "elementos": barras})
+    _, preco = custo(projeto, [], [], ParametrosCusto())
+    assert preco.horas_marcenaria == 2.1
+
+
 def test_barras_somam_por_bitola_em_barras_de_6_m():
     projeto = Projeto.model_validate(
         {
